@@ -1,0 +1,44 @@
+import { StatusCards } from "@/components/status-cards";
+import { UploadZone } from "@/components/upload-zone";
+import { FileList } from "@/components/file-list";
+import { ConfigurationPanel } from "@/components/configuration-panel";
+import { Settings, Radio } from "lucide-react";
+
+export default function Home() {
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white shadow-sm border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center">
+                <Radio className="text-white text-lg" />
+              </div>
+              <div>
+                <h1 className="text-xl font-semibold text-gray-900">AI Audio Description</h1>
+                <p className="text-xs text-gray-500">Intelligent audio processing platform</p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2 text-sm text-gray-600">
+                <div className="w-2 h-2 bg-success rounded-full"></div>
+                <span>Connected</span>
+              </div>
+              <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
+                <Settings className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <StatusCards />
+        <UploadZone />
+        <FileList />
+        <ConfigurationPanel />
+      </main>
+    </div>
+  );
+}

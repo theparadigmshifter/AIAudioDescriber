@@ -1,0 +1,113 @@
+# AI Audio Description Platform
+
+## Overview
+
+This is an AI-powered audio description platform built with a modern full-stack architecture. The application allows users to upload audio and video files, process them using OpenAI's services for transcription and description generation, and manage the results through a clean web interface.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Bundler**: Vite for fast development and optimized builds
+- **UI Library**: shadcn/ui components built on Radix UI primitives
+- **Styling**: Tailwind CSS with CSS custom properties for theming
+- **State Management**: TanStack React Query for server state and caching
+- **Routing**: Wouter for lightweight client-side routing
+- **File Upload**: React Dropzone for drag-and-drop file uploads
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js server
+- **Language**: TypeScript with ES modules
+- **Database ORM**: Drizzle ORM with PostgreSQL dialect
+- **Database Provider**: Neon Database (serverless PostgreSQL)
+- **File Upload**: Multer for handling multipart/form-data
+- **Session Management**: connect-pg-simple for PostgreSQL session storage
+
+### Data Storage Solutions
+- **Primary Database**: PostgreSQL via Neon Database
+- **File Storage**: AWS S3 for uploaded media files
+- **Session Store**: PostgreSQL for user sessions
+- **Local Storage**: Temporary file storage during upload processing
+
+### Authentication and Authorization
+- Basic session-based authentication system (implemented via storage layer)
+- User management with username/password authentication
+- No complex JWT or OAuth implementation - simple session cookies
+
+## Key Components
+
+### File Management System
+- **Upload Handler**: Supports audio (MP3, WAV, OGG) and video (MP4, MOV) files up to 500MB
+- **File Validation**: MIME type and file size validation
+- **Processing Pipeline**: Asynchronous file processing with status tracking
+- **S3 Integration**: Secure file storage with presigned URLs for access
+
+### AI Processing Services
+- **OpenAI Integration**: 
+  - Whisper API for audio transcription
+  - GPT-4o for generating audio descriptions
+  - Configurable description styles (concise, detailed, narrative)
+- **Processing Modes**: Balanced processing with configurable quality settings
+- **Progress Tracking**: Real-time processing status updates
+
+### User Interface Components
+- **Upload Zone**: Drag-and-drop file upload with progress tracking
+- **File List**: Display of uploaded files with processing status
+- **Configuration Panel**: Settings for audio quality, processing mode, and description style
+- **Status Cards**: Real-time health monitoring for AWS S3 and OpenAI services
+- **Responsive Design**: Mobile-first approach with Tailwind breakpoints
+
+## Data Flow
+
+1. **File Upload**: User drags/drops or selects files → Frontend validates → Multer processes → Temporary storage
+2. **File Validation**: Server validates file type and size → Stores metadata in database
+3. **S3 Upload**: File transferred to AWS S3 → Database updated with S3 key and URL
+4. **AI Processing**: 
+   - Audio extraction (if video)
+   - Whisper transcription
+   - GPT-4o description generation
+   - Database status updates
+5. **User Interface Updates**: React Query automatically refetches data → UI updates in real-time
+
+## External Dependencies
+
+### Cloud Services
+- **AWS S3**: File storage and management
+- **OpenAI API**: Audio transcription and description generation
+- **Neon Database**: Serverless PostgreSQL hosting
+
+### Key Libraries
+- **Frontend**: React, Vite, TanStack Query, Radix UI, Tailwind CSS
+- **Backend**: Express, Drizzle ORM, Multer, AWS SDK
+- **Development**: TypeScript, ESBuild, PostCSS
+
+### Environment Configuration
+- `DATABASE_URL`: PostgreSQL connection string
+- `AWS_ACCESS_KEY_ID` & `AWS_SECRET_ACCESS_KEY`: AWS credentials
+- `S3_BUCKET_NAME`: S3 bucket for file storage
+- `OPENAI_API_KEY`: OpenAI API access
+
+## Deployment Strategy
+
+### Production Build
+- **Frontend**: Vite builds optimized static assets to `dist/public`
+- **Backend**: ESBuild bundles server code to `dist/index.js`
+- **Database**: Drizzle migrations in `migrations/` directory
+
+### Development Environment
+- **Hot Reload**: Vite dev server with HMR for frontend
+- **Server**: tsx for TypeScript execution without compilation
+- **Database**: Drizzle kit for schema management and migrations
+
+### Hosting Requirements
+- Node.js runtime environment
+- PostgreSQL database access
+- AWS S3 access for file storage
+- OpenAI API access for processing
+- Environment variables properly configured
+
+The application follows a monorepo structure with shared TypeScript schemas between frontend and backend, ensuring type safety across the entire stack. The architecture prioritizes developer experience with hot reloading, type safety, and modern tooling while maintaining production-ready performance and scalability.
