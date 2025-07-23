@@ -86,10 +86,11 @@ Preferred communication style: Simple, everyday language.
 - **Development**: TypeScript, ESBuild, PostCSS
 
 ### Environment Configuration
-- `DATABASE_URL`: PostgreSQL connection string
-- `AWS_ACCESS_KEY_ID` & `AWS_SECRET_ACCESS_KEY`: AWS credentials
-- `S3_BUCKET_NAME`: S3 bucket for file storage
-- `OPENAI_API_KEY`: OpenAI API access
+- `OPENAI_API_KEY`: OpenAI API access (✓ Connected)
+- `AWS_ACCESS_KEY_ID` & `AWS_SECRET_ACCESS_KEY`: AWS credentials (✓ Connected)
+- `AWS_REGION`: AWS region (us-east-1)
+- `S3_BUCKET_NAME`: S3 bucket for file storage (ai-audio-description-uploads) (✓ Connected)
+- `DATABASE_URL`: PostgreSQL connection string (using in-memory storage for development)
 
 ## Deployment Strategy
 
