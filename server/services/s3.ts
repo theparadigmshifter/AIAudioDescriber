@@ -1,8 +1,17 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import AWS from "aws-sdk";
 import { v4 as uuidv4 } from "uuid";
 import fs from "fs";
 import path from "path";
+
+// Legacy AWS SDK v2 setup (as requested)
+AWS.config.update({
+  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+  region: process.env.AWS_REGION
+});
+const s3v2 = new AWS.S3();
 
 const s3Client = new S3Client({
   region: process.env.AWS_REGION || "us-east-1",
@@ -18,6 +27,22 @@ export interface UploadResult {
   key: string;
   url: string;
   size: number;
+}
+
+// Legacy AWS SDK v2 upload function (as requested)
+export async function uploadFileToS3(localFilePath: string, originalFileName: string): Promise<string> {
+  const fileStream = fs.createReadStream(localFilePath);
+
+  const uploadParams = {
+    Bucket: BUCKET_NAME,
+    Key: `${Date.now()}-${originalFileName}`,
+    Body: fileStream,
+    ContentType: 'application/octet-stream',
+  };
+
+  const data = await s3v2.upload(uploadParams).promise();
+  fs.unlinkSync(localFilePath); // clean up local temp
+  return data.Location;
 }
 
 export async function uploadFile(

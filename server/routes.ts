@@ -2,7 +2,7 @@ import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertFileSchema, insertProcessingConfigSchema } from "@shared/schema";
-import { uploadFile, deleteFile as deleteS3File, testS3Connection, validateFileType, validateFileSize } from "./services/s3";
+import { uploadFile, deleteFile as deleteS3File, testS3Connection, validateFileType, validateFileSize, uploadFileToS3 } from "./services/s3";
 import { transcribeAudio, generateAudioDescription, testOpenAIConnection } from "./services/openai";
 import multer from "multer";
 import path from "path";
@@ -87,6 +87,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Upload error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  });
+
+  // Alternative upload endpoint using legacy AWS SDK v2 (as requested)
+  app.post("/api/upload", upload.single('file'), async (req: MulterRequest, res) => {
+    try {
+      const file = req.file;
+      if (!file) return res.status(400).json({ success: false, error: "No file uploaded." });
+
+      // Validate file type
+      if (!validateFileType(file.mimetype)) {
+        fs.unlinkSync(file.path);
+        return res.status(400).json({ 
+          success: false, 
+          error: "Invalid file type. Only video (MP4, MOV) and audio (MP3, WAV, OGG) files are allowed." 
+        });
+      }
+
+      const s3Url = await uploadFileToS3(file.path, file.originalname);
+      
+      // Save file record to storage
+      const fileData = {
+        name: path.parse(file.originalname).name,
+        originalName: file.originalname,
+        size: file.size,
+        mimeType: file.mimetype,
+        s3Key: `${Date.now()}-${file.originalname}`,
+        s3Url: s3Url,
+        status: "uploaded",
+        processingProgress: 0,
+      };
+
+      const validatedData = insertFileSchema.parse(fileData);
+      const savedFile = await storage.createFile(validatedData);
+
+      res.json({ success: true, url: s3Url, file: savedFile });
+    } catch (error) {
+      console.error("Upload error:", error);
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : "Upload failed" });
     }
   });
 

@@ -112,3 +112,13 @@ Preferred communication style: Simple, everyday language.
 - Environment variables properly configured
 
 The application follows a monorepo structure with shared TypeScript schemas between frontend and backend, ensuring type safety across the entire stack. The architecture prioritizes developer experience with hot reloading, type safety, and modern tooling while maintaining production-ready performance and scalability.
+
+## Recent Changes
+
+### January 24, 2025 - AWS S3 Integration Completed
+- ✓ Successfully integrated AWS SDK v2 and v3 for S3 file storage
+- ✓ Added AWS credentials (ACCESS_KEY_ID, SECRET_ACCESS_KEY, REGION, BUCKET_NAME)
+- ✓ Both AWS S3 and OpenAI API connections verified and operational
+- ✓ Created dual upload endpoints: `/api/files/upload` (modern) and `/api/upload` (legacy)
+- ✓ File validation for audio/video types and 500MB size limit implemented
+- ✓ S3 bucket "ai-audio-description-uploads" configured and accessible
