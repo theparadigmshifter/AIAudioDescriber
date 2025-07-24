@@ -1,5 +1,7 @@
 import OpenAI from "openai";
 import fs from "fs";
+import path from "path";
+import { ReadStream } from "fs";
 
 // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ 
@@ -77,6 +79,29 @@ Respond with JSON in this format: { "description": "detailed description text", 
   } catch (error) {
     throw new Error(`Failed to generate audio description: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
+}
+
+export async function transcribeWithWhisper(filePath: string): Promise<string> {
+  const fileStream = fs.createReadStream(filePath) as ReadStream;
+  const transcription = await openai.audio.transcriptions.create({
+    file: fileStream,
+    model: "whisper-1",
+    response_format: "text",
+    language: "en"
+  });
+  return transcription as string;
+}
+
+export async function tagEmotion(line: string): Promise<string> {
+  const prompt = `What is the emotion of this line of dialogue? Reply with just one word like "angry", "sad", "joyful", etc.\n\n"${line}"`;
+
+  const result = await openai.chat.completions.create({
+    model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0.5
+  });
+
+  return result.choices[0].message.content?.trim().toLowerCase() || "neutral";
 }
 
 export async function testOpenAIConnection(): Promise<boolean> {

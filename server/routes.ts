@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { insertFileSchema, insertProcessingConfigSchema } from "@shared/schema";
 import { uploadFile, deleteFile as deleteS3File, testS3Connection, validateFileType, validateFileSize, uploadFileToS3 } from "./services/s3";
 import { transcribeAudio, generateAudioDescription, testOpenAIConnection } from "./services/openai";
+import { transcribeRouter } from "./routes/transcribe";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -261,6 +262,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
+
+  // Register transcribe routes
+  app.use("/api", transcribeRouter);
 
   const httpServer = createServer(app);
   return httpServer;

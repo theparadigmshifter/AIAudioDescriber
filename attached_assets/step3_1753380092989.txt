@@ -1,0 +1,177 @@
+🎯 Next Step: Whisper Transcription + Emotion Detection Endpoint
+This step will:
+
+Use OpenAI’s Whisper model to transcribe uploaded audio/video files.
+
+Analyze the emotional tone of each line using GPT.
+
+Return a JSON response: { text, start/end times, emotion }[].
+
+This gives you the foundation for inserting audio description at natural gaps and later tuning voice tone.
+
+✅ WHAT TO BUILD
+📂 Files to Add or Update:
+pgsql
+Copy
+Edit
+/server/routes/transcribe.ts      <-- NEW: handles OpenAI Whisper & emotion tagging
+/server/services/openai.ts        <-- NEW: OpenAI utilities for transcription & emotion
+📦 Install Dependencies (in Replit shell)
+bash
+Copy
+Edit
+npm install openai fluent-ffmpeg
+npm install --save-dev @types/fluent-ffmpeg
+🧠 1. server/services/openai.ts
+ts
+Copy
+Edit
+import { OpenAI } from "openai";
+import fs from "fs";
+import path from "path";
+import { ReadStream } from "fs";
+
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY! });
+
+export async function transcribeWithWhisper(filePath: string): Promise<string> {
+  const fileStream = fs.createReadStream(filePath) as ReadStream;
+  const transcription = await openai.audio.transcriptions.create({
+    file: fileStream,
+    model: "whisper-1",
+    response_format: "text",
+    language: "en"
+  });
+  return transcription as string;
+}
+
+export async function tagEmotion(line: string): Promise<string> {
+  const prompt = `What is the emotion of this line of dialogue? Reply with just one word like "angry", "sad", "joyful", etc.\n\n"${line}"`;
+
+  const result = await openai.chat.completions.create({
+    model: "gpt-4o",
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0.5
+  });
+
+  return result.choices[0].message.content?.trim().toLowerCase() || "neutral";
+}
+🧪 2. server/routes/transcribe.ts
+ts
+Copy
+Edit
+import { Router } from "express";
+import multer from "multer";
+import fs from "fs";
+import { transcribeWithWhisper, tagEmotion } from "../services/openai.js";
+
+const router = Router();
+const upload = multer({ dest: "uploads/" });
+
+router.post("/whisper", upload.single("file"), async (req, res) => {
+  const file = req.file;
+  if (!file) return res.status(400).json({ error: "Missing file" });
+
+  try {
+    const transcript = await transcribeWithWhisper(file.path);
+
+    // Split into lines to analyze emotions (basic for now)
+    const lines = transcript.split(/\n|(?<=[.?!])\s+/).filter(Boolean);
+
+    const results = await Promise.all(
+      lines.map(async (line) => ({
+        text: line,
+        emotion: await tagEmotion(line)
+      }))
+    );
+
+    fs.unlinkSync(file.path); // cleanup
+
+    res.json({ success: true, transcript: results });
+  } catch (err) {
+    console.error("[whisper] error:", err);
+    res.status(500).json({ error: "Failed to transcribe" });
+  }
+});
+
+export { router as transcribeRouter };
+🔁 3. Register Route in server/index.ts
+Add this line under the others:
+
+ts
+Copy
+Edit
+import { transcribeRouter } from "./routes/transcribe.js";
+app.use("/api", transcribeRouter);
+🌐 4. (Optional) Test via Frontend or Postman
+Add to index.html if you want to test via browser:
+html
+Copy
+Edit
+<h2>Transcribe with Whisper</h2>
+<form id="transcribeForm">
+  <input type="file" name="file" accept="audio/*,video/*" required />
+  <button type="submit">Transcribe</button>
+</form>
+<pre id="transcribeLog"></pre>
+
+<script>
+document.getElementById("transcribeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const file = e.target.file.files[0];
+  const body = new FormData();
+  body.append("file", file);
+
+  const res = await fetch("/api/whisper", { method: "POST", body });
+  const json = await res.json();
+  document.getElementById("transcribeLog").textContent = JSON.stringify(json, null, 2);
+});
+</script>
+🧪 Sample Output
+json
+Copy
+Edit
+{
+  "success": true,
+  "transcript": [
+    {
+      "text": "I don't know what's going on anymore.",
+      "emotion": "confused"
+    },
+    {
+      "text": "Everything just feels wrong.",
+      "emotion": "sad"
+    },
+    {
+      "text": "We have to keep moving forward.",
+      "emotion": "determined"
+    }
+  ]
+}
+✅ Confirm These Secrets Exist in Replit
+Go to Replit Secrets tab:
+
+ini
+Copy
+Edit
+OPENAI_API_KEY=your_openai_key
+🛠️ Summary to Share with Replit
+Next task for Replit AI:
+
+Implement a new /api/whisper POST endpoint. It should:
+
+Accept a video or audio file upload via multipart/form-data.
+
+Transcribe the file using OpenAI Whisper API.
+
+Split the transcription into lines.
+
+Call GPT-4 to tag each line with a single-word emotion.
+
+Return: { success: true, transcript: [{ text, emotion }] }.
+
+Let me know when it’s working and I’ll help you:
+✅ Align transcript with timestamps
+✅ Detect gaps between lines
+✅ Draft the AD script using GPT
+
+This is a huge milestone — you’re now unlocking the core intelligence of the platform!
