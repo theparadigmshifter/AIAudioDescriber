@@ -2,7 +2,8 @@ import { StatusCards } from "@/components/status-cards";
 import { UploadZone } from "@/components/upload-zone";
 import { FileList } from "@/components/file-list";
 import { ConfigurationPanel } from "@/components/configuration-panel";
-import { Settings, Radio } from "lucide-react";
+import { Settings, Radio, TestTube } from "lucide-react";
+import { Link } from "wouter";
 
 export default function Home() {
   return (
@@ -25,6 +26,11 @@ export default function Home() {
                 <div className="w-2 h-2 bg-success rounded-full"></div>
                 <span>Connected</span>
               </div>
+              <Link href="/test">
+                <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors" title="Simple Upload Test">
+                  <TestTube className="w-5 h-5" />
+                </button>
+              </Link>
               <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
                 <Settings className="w-5 h-5" />
               </button>

@@ -29,20 +29,24 @@ export interface UploadResult {
   size: number;
 }
 
-// Legacy AWS SDK v2 upload function (as requested)
+// Legacy AWS SDK v2 upload function (as requested, inspired by attached example)
 export async function uploadFileToS3(localFilePath: string, originalFileName: string): Promise<string> {
   const fileStream = fs.createReadStream(localFilePath);
+  const Key = `${Date.now()}-${path.basename(originalFileName)}`;
 
   const uploadParams = {
     Bucket: BUCKET_NAME,
-    Key: `${Date.now()}-${originalFileName}`,
+    Key,
     Body: fileStream,
+    ACL: "public-read" as const, // Making files publicly accessible like in the example
     ContentType: 'application/octet-stream',
   };
 
   const data = await s3v2.upload(uploadParams).promise();
-  fs.unlinkSync(localFilePath); // clean up local temp
-  return data.Location;
+  fs.unlinkSync(localFilePath); // clean up local temp file
+  
+  // Return direct S3 URL format like in the attached example
+  return `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION || 'us-east-1'}.amazonaws.com/${Key}`;
 }
 
 export async function uploadFile(

@@ -90,13 +90,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Alternative upload endpoint using legacy AWS SDK v2 (as requested)
+  // Alternative upload endpoint using legacy AWS SDK v2 (simplified like attached example)
   app.post("/api/upload", upload.single('file'), async (req: MulterRequest, res) => {
     try {
       const file = req.file;
-      if (!file) return res.status(400).json({ success: false, error: "No file uploaded." });
+      if (!file) return res.status(400).json({ success: false, error: "No file provided" });
 
-      // Validate file type
+      // Validate file type (supporting same types as main endpoint)
       if (!validateFileType(file.mimetype)) {
         fs.unlinkSync(file.path);
         return res.status(400).json({ 
@@ -105,27 +105,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const s3Url = await uploadFileToS3(file.path, file.originalname);
+      // Use the simple upload function inspired by attached example
+      const url = await uploadFileToS3(file.path, file.originalname);
+      // Note: file.path is automatically cleaned up in uploadFileToS3 function
       
-      // Save file record to storage
-      const fileData = {
-        name: path.parse(file.originalname).name,
-        originalName: file.originalname,
-        size: file.size,
-        mimeType: file.mimetype,
-        s3Key: `${Date.now()}-${file.originalname}`,
-        s3Url: s3Url,
-        status: "uploaded",
-        processingProgress: 0,
-      };
+      // Optionally save to our storage system too
+      try {
+        const fileData = {
+          name: path.parse(file.originalname).name,
+          originalName: file.originalname,
+          size: file.size,
+          mimeType: file.mimetype,
+          s3Key: `${Date.now()}-${file.originalname}`,
+          s3Url: url,
+          status: "uploaded",
+          processingProgress: 0,
+        };
+        const validatedData = insertFileSchema.parse(fileData);
+        await storage.createFile(validatedData);
+      } catch (storageError) {
+        console.warn("Failed to save to internal storage:", storageError);
+        // Still return success since S3 upload worked
+      }
 
-      const validatedData = insertFileSchema.parse(fileData);
-      const savedFile = await storage.createFile(validatedData);
-
-      res.json({ success: true, url: s3Url, file: savedFile });
+      res.json({ success: true, url });
     } catch (error) {
-      console.error("Upload error:", error);
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : "Upload failed" });
+      console.error("[upload] error:", error);
+      res.status(500).json({ success: false, error: "Upload failed" });
     }
   });
 
