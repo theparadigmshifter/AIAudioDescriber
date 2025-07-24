@@ -49,10 +49,31 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
 });
 
+export const scriptSegments = pgTable("script_segments", {
+  id: serial("id").primaryKey(),
+  fileId: integer("file_id").references(() => files.id).notNull(),
+  startTime: integer("start_time").notNull(), // in seconds
+  endTime: integer("end_time").notNull(), // in seconds
+  originalText: text("original_text").notNull(),
+  emotion: text("emotion").notNull().default("neutral"),
+  description: text("description").notNull(),
+  order: integer("order").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
 });
 
+export const insertScriptSegmentSchema = createInsertSchema(scriptSegments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type ScriptSegment = typeof scriptSegments.$inferSelect;
+export type InsertScriptSegment = z.infer<typeof insertScriptSegmentSchema>;

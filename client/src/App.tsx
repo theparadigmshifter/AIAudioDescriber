@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
 import TestUpload from "@/pages/test-upload";
+import ScriptEditor from "@/pages/script-editor";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -12,6 +13,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/test" component={TestUpload} />
+      <Route path="/script/:fileId" component={ScriptEditor} />
       <Route component={NotFound} />
     </Switch>
   );

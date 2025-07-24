@@ -1,0 +1,159 @@
+import { Router } from "express";
+import { storage } from "../storage";
+import { insertScriptSegmentSchema } from "../../shared/schema";
+
+const router = Router();
+
+// Get script segments for a file
+router.get("/script/:fileId", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const file = await storage.getFile(fileId);
+    
+    if (!file) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    const segments = await storage.getScriptSegments(fileId);
+    
+    // Calculate total duration from segments
+    const totalDuration = segments.length > 0 
+      ? Math.max(...segments.map(s => s.endTime))
+      : 0;
+
+    res.json({
+      fileId: file.id,
+      fileName: file.name,
+      segments: segments.map(segment => ({
+        id: segment.id,
+        startTime: segment.startTime,
+        endTime: segment.endTime,
+        text: segment.originalText,
+        emotion: segment.emotion,
+        description: segment.description,
+        isEditing: false,
+      })),
+      totalDuration,
+    });
+  } catch (error) {
+    console.error("Error fetching script:", error);
+    res.status(500).json({ error: "Failed to fetch script" });
+  }
+});
+
+// Update script segments
+router.put("/script/:fileId", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const { segments } = req.body;
+    
+    if (!Array.isArray(segments)) {
+      return res.status(400).json({ error: "Invalid segments data" });
+    }
+
+    // Update each segment
+    for (const segment of segments) {
+      await storage.updateScriptSegment(segment.id, {
+        description: segment.description,
+        emotion: segment.emotion,
+      });
+    }
+
+    res.json({ success: true, message: "Script updated successfully" });
+  } catch (error) {
+    console.error("Error updating script:", error);
+    res.status(500).json({ error: "Failed to update script" });
+  }
+});
+
+// Regenerate description for a specific segment
+router.post("/script/:fileId/regenerate/:segmentId", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const segmentId = parseInt(req.params.segmentId);
+    
+    const segment = await storage.getScriptSegment(segmentId);
+    if (!segment || segment.fileId !== fileId) {
+      return res.status(404).json({ error: "Segment not found" });
+    }
+
+    // In a real implementation, this would use AI to regenerate the description
+    // For now, we'll append "regenerated" to indicate it was updated
+    const newDescription = `${segment.description} (regenerated)`;
+    
+    await storage.updateScriptSegment(segmentId, {
+      description: newDescription,
+    });
+
+    res.json({ 
+      success: true, 
+      message: "Description regenerated successfully",
+      newDescription 
+    });
+  } catch (error) {
+    console.error("Error regenerating description:", error);
+    res.status(500).json({ error: "Failed to regenerate description" });
+  }
+});
+
+// Create sample script data for testing
+router.post("/script/:fileId/sample", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    
+    // Check if file exists
+    const file = await storage.getFile(fileId);
+    if (!file) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    // Clear existing segments
+    await storage.deleteScriptSegments(fileId);
+
+    // Create sample segments
+    const sampleSegments = [
+      {
+        fileId,
+        startTime: 0,
+        endTime: 15,
+        originalText: "I am not in danger, Skyler. I am the danger!",
+        emotion: "intense",
+        description: "Walter White stands in the bedroom, his face illuminated by harsh lighting. His expression is stern and unwavering as he delivers his iconic declaration with forceful conviction.",
+        order: 1,
+      },
+      {
+        fileId,
+        startTime: 15,
+        endTime: 28,
+        originalText: "A guy opens his door and gets shot, and you think that of me?",
+        emotion: "menacing",
+        description: "The camera focuses on Walter's eyes, which narrow with intensity. His voice drops to a threatening whisper as he steps closer to Skyler.",
+        order: 2,
+      },
+      {
+        fileId,
+        startTime: 28,
+        endTime: 35,
+        originalText: "No. I am the one who knocks!",
+        emotion: "powerful",
+        description: "Walter raises his voice to emphasize each word, pointing his finger for dramatic effect. The lighting creates dramatic shadows across his face as he delivers the climactic line.",
+        order: 3,
+      },
+    ];
+
+    for (const segment of sampleSegments) {
+      await storage.createScriptSegment(segment);
+    }
+
+    res.json({ 
+      success: true, 
+      message: "Sample script data created successfully",
+      segmentCount: sampleSegments.length
+    });
+  } catch (error) {
+    console.error("Error creating sample script data:", error);
+    res.status(500).json({ error: "Failed to create sample script data" });
+  }
+});
+
+export { router as scriptRouter };

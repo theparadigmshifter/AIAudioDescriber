@@ -1,4 +1,4 @@
-import { files, processingConfigs, users, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser } from "@shared/schema";
+import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment } from "@shared/schema";
 
 export interface IStorage {
   // User methods
@@ -16,23 +16,103 @@ export interface IStorage {
   // Processing config methods
   getProcessingConfig(): Promise<ProcessingConfig | undefined>;
   createOrUpdateProcessingConfig(config: InsertProcessingConfig): Promise<ProcessingConfig>;
+  
+  // Script segment methods
+  getScriptSegments(fileId: number): Promise<ScriptSegment[]>;
+  getScriptSegment(id: number): Promise<ScriptSegment | undefined>;
+  createScriptSegment(segment: InsertScriptSegment): Promise<ScriptSegment>;
+  updateScriptSegment(id: number, updates: Partial<ScriptSegment>): Promise<ScriptSegment>;
+  deleteScriptSegments(fileId: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<number, User>;
   private files: Map<number, File>;
   private processingConfigs: Map<number, ProcessingConfig>;
+  private scriptSegments: Map<number, ScriptSegment>;
   private currentUserId: number;
   private currentFileId: number;
   private currentConfigId: number;
+  private currentSegmentId: number;
 
   constructor() {
     this.users = new Map();
     this.files = new Map();
     this.processingConfigs = new Map();
+    this.scriptSegments = new Map();
     this.currentUserId = 1;
     this.currentFileId = 1;
     this.currentConfigId = 1;
+    this.currentSegmentId = 1;
+    
+    // Initialize with sample data for demo
+    this.initializeSampleData();
+  }
+
+  private async initializeSampleData() {
+    // Create a sample file
+    const sampleFile: File = {
+      id: 1,
+      name: "I Am the Danger - Breaking Bad (1080p-h264).mp4",
+      originalName: "I Am the Danger - Breaking Bad (1080p-h264).mp4",
+      size: 19125106,
+      mimeType: "video/mp4",
+      s3Key: "sample-breaking-bad.mp4",
+      s3Url: "https://example.com/sample-breaking-bad.mp4",
+      status: "completed",
+      processingProgress: 100,
+      description: "Walter White's iconic 'I am the danger' scene from Breaking Bad",
+      metadata: { duration: 35, confidence: 0.95 },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.files.set(1, sampleFile);
+    this.currentFileId = 2;
+
+    // Create sample script segments
+    const sampleSegments = [
+      {
+        id: 1,
+        fileId: 1,
+        startTime: 0,
+        endTime: 15,
+        originalText: "I am not in danger, Skyler. I am the danger!",
+        emotion: "intense",
+        description: "Walter White stands in the bedroom, his face illuminated by harsh lighting. His expression is stern and unwavering as he delivers his iconic declaration with forceful conviction.",
+        order: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      {
+        id: 2,
+        fileId: 1,
+        startTime: 15,
+        endTime: 28,
+        originalText: "A guy opens his door and gets shot, and you think that of me?",
+        emotion: "menacing",
+        description: "The camera focuses on Walter's eyes, which narrow with intensity. His voice drops to a threatening whisper as he steps closer to Skyler.",
+        order: 2,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      {
+        id: 3,
+        fileId: 1,
+        startTime: 28,
+        endTime: 35,
+        originalText: "No. I am the one who knocks!",
+        emotion: "powerful",
+        description: "Walter raises his voice to emphasize each word, pointing his finger for dramatic effect. The lighting creates dramatic shadows across his face as he delivers the climactic line.",
+        order: 3,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ];
+
+    for (const segment of sampleSegments) {
+      this.scriptSegments.set(segment.id, segment);
+    }
+    this.currentSegmentId = 4;
   }
 
   // User methods
@@ -129,6 +209,53 @@ export class MemStorage implements IStorage {
       };
       this.processingConfigs.set(id, config);
       return config;
+    }
+  }
+
+  // Script segment methods
+  async getScriptSegments(fileId: number): Promise<ScriptSegment[]> {
+    return Array.from(this.scriptSegments.values())
+      .filter(segment => segment.fileId === fileId)
+      .sort((a, b) => a.order - b.order);
+  }
+
+  async getScriptSegment(id: number): Promise<ScriptSegment | undefined> {
+    return this.scriptSegments.get(id);
+  }
+
+  async createScriptSegment(insertSegment: InsertScriptSegment): Promise<ScriptSegment> {
+    const id = this.currentSegmentId++;
+    const segment: ScriptSegment = {
+      ...insertSegment,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.scriptSegments.set(id, segment);
+    return segment;
+  }
+
+  async updateScriptSegment(id: number, updates: Partial<ScriptSegment>): Promise<ScriptSegment> {
+    const existing = this.scriptSegments.get(id);
+    if (!existing) {
+      throw new Error(`Script segment with id ${id} not found`);
+    }
+    
+    const updated: ScriptSegment = {
+      ...existing,
+      ...updates,
+      updatedAt: new Date(),
+    };
+    this.scriptSegments.set(id, updated);
+    return updated;
+  }
+
+  async deleteScriptSegments(fileId: number): Promise<void> {
+    const segmentsToDelete = Array.from(this.scriptSegments.entries())
+      .filter(([_, segment]) => segment.fileId === fileId);
+    
+    for (const [id] of segmentsToDelete) {
+      this.scriptSegments.delete(id);
     }
   }
 }

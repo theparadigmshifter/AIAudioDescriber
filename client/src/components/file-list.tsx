@@ -2,7 +2,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { FileVideo, FileAudio, Play, Download, Trash2, RefreshCw, Eye, FolderOpen } from "lucide-react";
+import { FileVideo, FileAudio, Play, Download, Trash2, RefreshCw, Eye, FolderOpen, Edit3 } from "lucide-react";
+import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { File } from "@shared/schema";
@@ -203,13 +204,25 @@ export function FileList() {
                     </Button>
                   )}
                   {file.status === 'completed' && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="p-2 text-gray-400 hover:text-blue-600 transition-colors"
-                    >
-                      <Eye className="w-4 h-4" />
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="p-2 text-gray-400 hover:text-blue-600 transition-colors"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </Button>
+                      <Link href={`/script/${file.id}`}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="p-2 text-gray-400 hover:text-green-600 transition-colors"
+                          title="Edit Script"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </Button>
+                      </Link>
+                    </>
                   )}
                   <Button
                     size="sm"
