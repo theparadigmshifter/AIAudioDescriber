@@ -1,0 +1,114 @@
+3 saved states and AWS upload still fails, it eats away the credits. How can I ask Replit to check and double check code and make sure it works before presenting a result?
+
+
+ChatGPT said:
+To make sure your Replit build is solid and won’t fail at runtime, here are the steps you can take to get Replit to double-check the code before confirming it's working:
+
+1. Use Replit’s AI Agent with replit.md
+Create a file replit.md at the root of your project (if it doesn't exist already) and add this:
+
+markdown
+Copy
+Edit
+## Project
+- Use TypeScript for server code
+- Validate TypeScript types on save
+- Follow express + AWS SDK v3 best practices
+
+## Testing
+- Run `npm run lint && npm run typecheck && npm test` before acting healthy
+This helps the Replit AI (Agent) understand your workflow and enforce checks like linting, type checking, and testing before marking your project as “ready” 
+reddit.com
++1
+bensbites.com
++1
+docs.replit.com
++1
+replit.com
++1
+.
+
+2. Add Linting & Type Checking
+Install ESLint and TypeScript type-checking to catch errors automatically:
+
+In shell:
+
+bash
+Copy
+Edit
+npm install --save-dev eslint @typescript-eslint/parser @typescript-eslint/eslint-plugin
+npm install --save-dev typescript
+.eslintrc.json:
+
+json
+Copy
+Edit
+{
+  "parser": "@typescript-eslint/parser",
+  "extends": ["eslint:recommended", "plugin:@typescript-eslint/recommended"],
+  "env": { "node": true, "es2020": true },
+  "rules": { "no-unused-vars": "warn", "no-console": "off" }
+}
+In package.json:
+
+json
+Copy
+Edit
+"scripts": {
+  "lint": "eslint 'server/**/*.{ts,tsx}'",
+  "typecheck": "tsc --noEmit"
+}
+Now when you run npm run lint && npm run typecheck, you’ll catch missing types or code errors before runtime.
+
+3. Add a Simple S3 Route Test with Jest + Supertest
+Install testing tools:
+
+bash
+Copy
+Edit
+npm install --save-dev jest ts-jest @types/jest supertest @types/supertest
+jest.config.js:
+
+js
+Copy
+Edit
+export default {
+  preset: 'ts-jest',
+  testEnvironment: 'node',
+};
+server/routes/upload.test.ts:
+
+ts
+Copy
+Edit
+import request from 'supertest';
+import express from 'express';
+import { uploadRouter } from './upload';
+
+const app = express();
+app.use(express.json());
+app.use('/api', uploadRouter);
+
+describe('POST /api/upload', () => {
+  it('returns 400 when no file is sent', async () => {
+    const res = await request(app).post('/api/upload');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/No file/);
+  });
+});
+Add to package.json scripts:
+
+json
+Copy
+Edit
+"test": "jest --passWithNoTests"
+Now npm test verifies your upload route logic even before you actually connect AWS.
+
+4. Set Up a Replit Pre-Run Workflow
+Replit allows customizing what happens when you hit Run. You can configure it to first:
+
+bash
+Copy
+Edit
+npm run lint && npm run typecheck && npm test && npm run dev
+This ensures the app only starts if all checks pass.

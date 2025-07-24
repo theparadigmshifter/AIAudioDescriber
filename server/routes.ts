@@ -40,7 +40,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // File upload endpoint
   app.post("/api/files/upload", upload.single('file'), async (req: MulterRequest, res) => {
     try {
+      console.log("Upload request received");
+      console.log("Request file:", req.file ? `${req.file.originalname} (${req.file.size} bytes)` : "No file");
+      
       if (!req.file) {
+        console.log("No file found in request");
         return res.status(400).json({ error: "No file uploaded" });
       }
 
