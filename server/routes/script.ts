@@ -23,18 +23,33 @@ router.get("/script/:fileId", async (req, res) => {
     // Convert transcript to script segments if available
     let segments = [];
     if (file.transcript && Array.isArray(file.transcript)) {
-      segments = file.transcript.map((item: any, index: number) => ({
-        id: index + 1,
-        startTime: item.start || 0,
-        endTime: item.end || item.start + 5,
-        text: item.text || '',
-        emotion: 'neutral',
-        speaker: item.speaker || `Speaker ${index + 1}`,
-        thumbnail: null,
-        description: '',
-        isEditing: false,
-        type: 'dialog' as const
-      }));
+      segments = file.transcript.map((item: any, index: number) => {
+        const speaker = item.speaker || `Speaker ${index + 1}`;
+        
+        // Map speaker to thumbnail from thumbnailMap
+        let thumbnailPath = null;
+        if (file.thumbnailMap && file.thumbnailMap[speaker]) {
+          const fullPath = file.thumbnailMap[speaker];
+          // Extract just the filename from the full path
+          thumbnailPath = fullPath.includes('/') ? fullPath.split('/').pop() : fullPath;
+          console.log(`[SCRIPT] Mapped ${speaker} to thumbnail: ${thumbnailPath}`);
+        } else {
+          console.log(`[SCRIPT] No thumbnail found for ${speaker}, available speakers:`, Object.keys(file.thumbnailMap || {}));
+        }
+        
+        return {
+          id: index + 1,
+          startTime: item.start || 0,
+          endTime: item.end || item.start + 5,
+          text: item.text || '',
+          emotion: 'neutral',
+          speaker,
+          thumbnail: thumbnailPath,
+          description: '',
+          isEditing: false,
+          type: 'dialog' as const
+        };
+      });
     }
     
     console.log(`[SCRIPT] Generated ${segments.length} segments`);
