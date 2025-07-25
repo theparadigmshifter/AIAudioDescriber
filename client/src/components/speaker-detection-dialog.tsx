@@ -1,366 +1,275 @@
 import { useState, useEffect } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useMutation } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { 
-  Users, 
-  Camera, 
-  CheckCircle, 
-  AlertCircle, 
-  Loader2, 
-  User, 
-  Edit3,
-  Save,
-  X
-} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Loader2, Users, Edit2, Check, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
-interface SpeakerSegment {
-  start: number;
-  end: number;
+interface Speaker {
   speaker: string;
   confidence: number;
-}
-
-interface TranscriptSegment {
   start: number;
   end: number;
-  text: string;
-  speaker?: string;
 }
 
 interface SpeakerDetectionResult {
-  success: boolean;
-  speakers: SpeakerSegment[];
-  thumbnails: { [speakerId: string]: string };
+  speakers: Speaker[];
+  thumbnails: Record<string, string>;
   speakerCount: number;
   message: string;
 }
 
 interface SpeakerDetectionDialogProps {
-  fileId: number;
   isOpen: boolean;
   onClose: () => void;
+  fileId: number | null;
   onComplete: () => void;
 }
 
 export function SpeakerDetectionDialog({
-  fileId,
   isOpen,
   onClose,
+  fileId,
   onComplete
 }: SpeakerDetectionDialogProps) {
   const { toast } = useToast();
-  const queryClient = useQueryClient();
-  
-  const [stage, setStage] = useState<'detecting' | 'validating' | 'completed' | 'error'>('detecting');
-  const [progress, setProgress] = useState(0);
   const [detectionResult, setDetectionResult] = useState<SpeakerDetectionResult | null>(null);
-  const [speakerLabels, setSpeakerLabels] = useState<{ [speakerId: string]: string }>({});
+  const [speakerNames, setSpeakerNames] = useState<Record<string, string>>({});
   const [editingSpeaker, setEditingSpeaker] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
 
-  const detectSpeakersMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest('POST', `/api/files/${fileId}/detect-speakers`);
-      return response.json();
-    },
-    onSuccess: (data: SpeakerDetectionResult) => {
-      console.log('Speaker detection completed:', data);
-      setDetectionResult(data);
-      setStage('validating');
-      
-      // Initialize speaker labels
-      const initialLabels: { [speakerId: string]: string } = {};
-      Object.keys(data.thumbnails).forEach((speakerId, index) => {
-        initialLabels[speakerId] = `Speaker ${index + 1}`;
-      });
-      setSpeakerLabels(initialLabels);
-      
-      toast({
-        title: "Speaker Detection Complete",
-        description: `Found ${data.speakerCount} speakers with thumbnails`,
-      });
-    },
-    onError: (error: any) => {
-      console.error('Speaker detection failed:', error);
-      setStage('error');
-      toast({
-        title: "Speaker Detection Failed",
-        description: error.message || "Unknown error occurred",
-        variant: "destructive",
-      });
-    }
-  });
-
-  const validateSpeakersMutation = useMutation({
-    mutationFn: async (corrections: { [timestamp: string]: string }) => {
-      const response = await apiRequest('POST', `/api/files/${fileId}/validate-speakers`, {
-        speakerCorrections: corrections
-      });
-      return response.json();
-    },
-    onSuccess: () => {
-      setStage('completed');
-      toast({
-        title: "Speaker Validation Complete",
-        description: "Speaker assignments have been updated",
-      });
-      
-      // Refresh file data
-      queryClient.invalidateQueries({ queryKey: ["/api/files"] });
-      
-      setTimeout(() => {
-        onComplete();
-        onClose();
-      }, 1500);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Validation Failed",
-        description: error.message || "Unknown error occurred",
-        variant: "destructive",
-      });
-    }
-  });
-
-  // Start detection when dialog opens
+  // Reset state when dialog opens
   useEffect(() => {
-    if (isOpen && stage === 'detecting') {
-      detectSpeakersMutation.mutate();
-      
-      // Simulate progress updates
-      const interval = setInterval(() => {
-        setProgress(prev => {
-          const next = prev + 10;
-          if (next >= 100) {
-            clearInterval(interval);
-            return 100;
-          }
-          return next;
-        });
-      }, 500);
-
-      return () => clearInterval(interval);
+    if (isOpen && fileId) {
+      setDetectionResult(null);
+      setSpeakerNames({});
+      setEditingSpeaker(null);
+      // Auto-trigger speaker detection
+      detectSpeakers();
     }
-  }, [isOpen, stage]);
+  }, [isOpen, fileId]);
 
-  const handleSpeakerLabelChange = (speakerId: string, newLabel: string) => {
-    setSpeakerLabels(prev => ({
+  const detectSpeakers = async () => {
+    if (!fileId) return;
+    
+    setIsProcessing(true);
+    try {
+      const response = await apiRequest('POST', `/api/files/${fileId}/detect-speakers`);
+      const result = await response.json();
+      
+      if (result.success) {
+        setDetectionResult(result);
+        
+        // Initialize speaker names with default values
+        const initialNames: Record<string, string> = {};
+        Object.keys(result.thumbnails).forEach((speaker, index) => {
+          initialNames[speaker] = `Speaker ${index + 1}`;
+        });
+        setSpeakerNames(initialNames);
+        
+        toast({
+          title: "Speakers Detected",
+          description: `Found ${result.speakerCount} speakers with thumbnails`,
+        });
+      } else {
+        throw new Error(result.message || 'Detection failed');
+      }
+    } catch (error) {
+      toast({
+        title: "Detection Failed",
+        description: error instanceof Error ? error.message : 'Unknown error occurred',
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleSpeakerNameChange = (speaker: string, newName: string) => {
+    setSpeakerNames(prev => ({
       ...prev,
-      [speakerId]: newLabel
+      [speaker]: newName
     }));
   };
 
-  const handleValidateAndSave = () => {
-    // For now, we'll save without specific corrections
-    // In a full implementation, you'd track which segments need correction
-    validateSpeakersMutation.mutate({});
+  const startEditingSpeaker = (speaker: string) => {
+    setEditingSpeaker(speaker);
   };
 
-  const renderDetectionStage = () => (
-    <div className="space-y-6">
-      <div className="text-center">
-        <Loader2 className="w-12 h-12 animate-spin text-blue-500 mx-auto mb-4" />
-        <h3 className="text-lg font-semibold mb-2">Detecting Speakers</h3>
-        <p className="text-gray-600 mb-4">
-          Analyzing audio patterns and generating thumbnails...
-        </p>
-      </div>
-      
-      <div className="space-y-2">
-        <div className="flex justify-between text-sm">
-          <span>Processing...</span>
-          <span>{progress}%</span>
-        </div>
-        <Progress value={progress} className="h-2" />
-      </div>
+  const confirmSpeakerName = (speaker: string) => {
+    setEditingSpeaker(null);
+  };
 
-      <div className="bg-blue-50 p-4 rounded-lg">
-        <div className="flex items-center space-x-2 text-blue-700">
-          <Camera className="w-5 h-5" />
-          <span className="font-medium">What's happening:</span>
-        </div>
-        <ul className="mt-2 text-sm text-blue-600 space-y-1">
-          <li>• Analyzing speech gaps and vocal patterns</li>
-          <li>• Capturing video thumbnails for each speaker</li>
-          <li>• Assigning speakers to transcript segments</li>
-        </ul>
-      </div>
-    </div>
-  );
+  const cancelSpeakerEdit = (speaker: string) => {
+    // Reset to original name
+    if (detectionResult) {
+      const index = Object.keys(detectionResult.thumbnails).indexOf(speaker);
+      setSpeakerNames(prev => ({
+        ...prev,
+        [speaker]: `Speaker ${index + 1}`
+      }));
+    }
+    setEditingSpeaker(null);
+  };
 
-  const renderValidationStage = () => (
-    <div className="space-y-6">
-      <div className="text-center">
-        <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-4" />
-        <h3 className="text-lg font-semibold mb-2">Speaker Detection Complete</h3>
-        <p className="text-gray-600 mb-4">
-          Review and label the detected speakers below
-        </p>
-      </div>
+  const handleConfirmAndClose = () => {
+    onComplete();
+    onClose();
+    toast({
+      title: "Speaker Detection Complete",
+      description: "Speakers have been detected and configured",
+    });
+  };
 
-      {detectionResult && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Users className="w-5 h-5 text-blue-500" />
-              <span className="font-medium">
-                Found {detectionResult.speakerCount} speakers
-              </span>
-            </div>
-            <Badge variant="secondary">
-              {Object.keys(detectionResult.thumbnails).length} thumbnails
-            </Badge>
-          </div>
-
-          <div className="grid gap-4">
-            {Object.entries(detectionResult.thumbnails).map(([speakerId, thumbnailPath]) => (
-              <Card key={speakerId} className="overflow-hidden">
-                <CardContent className="p-4">
-                  <div className="flex items-center space-x-4">
-                    {/* Speaker Thumbnail */}
-                    <div className="flex-shrink-0">
-                      <img
-                        src={`/${thumbnailPath}`}
-                        alt={`${speakerId} thumbnail`}
-                        className="w-16 h-16 rounded-lg object-cover border-2 border-gray-200"
-                        onError={(e) => {
-                          // Fallback to icon if thumbnail fails to load
-                          const target = e.target as HTMLImageElement;
-                          target.style.display = 'none';
-                        }}
-                      />
-                      <div className="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center">
-                        <User className="w-8 h-8 text-gray-400" />
-                      </div>
-                    </div>
-
-                    {/* Speaker Info */}
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-2 mb-2">
-                        <Badge variant="outline">{speakerId}</Badge>
-                        <span className="text-sm text-gray-500">
-                          {detectionResult.speakers.filter(s => s.speaker === speakerId).length} segments
-                        </span>
-                      </div>
-
-                      {/* Editable Label */}
-                      <div className="flex items-center space-x-2">
-                        {editingSpeaker === speakerId ? (
-                          <div className="flex items-center space-x-2 flex-1">
-                            <Input
-                              value={speakerLabels[speakerId] || ''}
-                              onChange={(e) => handleSpeakerLabelChange(speakerId, e.target.value)}
-                              placeholder="Enter speaker name"
-                              className="flex-1"
-                            />
-                            <Button
-                              size="sm"
-                              onClick={() => setEditingSpeaker(null)}
-                              className="px-2"
-                            >
-                              <Save className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center space-x-2 flex-1">
-                            <span className="font-medium">
-                              {speakerLabels[speakerId] || speakerId}
-                            </span>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setEditingSpeaker(speakerId)}
-                              className="px-2"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          <div className="flex justify-end space-x-2">
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleValidateAndSave}
-              disabled={validateSpeakersMutation.isPending}
-            >
-              {validateSpeakersMutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  Saving...
-                </>
-              ) : (
-                'Confirm & Save'
-              )}
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  const renderCompletedStage = () => (
-    <div className="text-center space-y-4">
-      <CheckCircle className="w-16 h-16 text-green-500 mx-auto" />
-      <h3 className="text-xl font-semibold text-green-700">
-        Speaker Detection Complete!
-      </h3>
-      <p className="text-gray-600">
-        Speakers have been detected and assigned to transcript segments.
-      </p>
-    </div>
-  );
-
-  const renderErrorStage = () => (
-    <div className="text-center space-y-4">
-      <AlertCircle className="w-16 h-16 text-red-500 mx-auto" />
-      <h3 className="text-xl font-semibold text-red-700">
-        Detection Failed
-      </h3>
-      <p className="text-gray-600">
-        Speaker detection could not be completed. Please try again.
-      </p>
-      <Button onClick={() => {
-        setStage('detecting');
-        setProgress(0);
-        detectSpeakersMutation.mutate();
-      }}>
-        Retry Detection
-      </Button>
-    </div>
-  );
+  if (!isOpen) return null;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center space-x-2">
             <Users className="w-5 h-5" />
-            <span>Speaker Detection & Thumbnails</span>
+            <span>Interactive Speaker Detection</span>
           </DialogTitle>
+          <DialogDescription>
+            Identifying speakers in your media file. You can customize speaker names below.
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="py-4">
-          {stage === 'detecting' && renderDetectionStage()}
-          {stage === 'validating' && renderValidationStage()}
-          {stage === 'completed' && renderCompletedStage()}
-          {stage === 'error' && renderErrorStage()}
-        </div>
+        {isProcessing && (
+          <div className="flex items-center justify-center py-12">
+            <div className="text-center space-y-4">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-500" />
+              <div>
+                <h3 className="font-medium">Analyzing Audio...</h3>
+                <p className="text-sm text-gray-500 mt-1">
+                  Detecting speakers and extracting thumbnails
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {detectionResult && !isProcessing && (
+          <div className="space-y-6">
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+              <div className="flex items-center space-x-2">
+                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                <span className="font-medium text-green-800">Detection Complete</span>
+              </div>
+              <p className="text-sm text-green-700 mt-1">
+                {detectionResult.message}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="font-medium mb-4">Detected Speakers</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {Object.entries(detectionResult.thumbnails).map(([speaker, thumbnail], index) => {
+                  const speakerData = detectionResult.speakers.find(s => s.speaker === speaker);
+                  
+                  return (
+                    <Card key={speaker} className="overflow-hidden">
+                      <CardContent className="p-4">
+                        <div className="space-y-3">
+                          {/* Speaker Thumbnail */}
+                          <div className="flex justify-center">
+                            <img
+                              src={`/${thumbnail}`}
+                              alt={`${speaker} thumbnail`}
+                              className="w-24 h-24 rounded-full object-cover border-2 border-gray-200"
+                              onError={(e) => {
+                                console.log('Thumbnail error:', e.currentTarget.src);
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          </div>
+
+                          {/* Speaker Info */}
+                          <div className="text-center space-y-2">
+                            <Badge variant="outline" className="text-xs">
+                              {speaker}
+                            </Badge>
+                            
+                            {speakerData && (
+                              <div className="text-xs text-gray-500">
+                                Confidence: {Math.round(speakerData.confidence * 100)}%
+                              </div>
+                            )}
+
+                            {/* Editable Speaker Name */}
+                            <div className="space-y-2">
+                              {editingSpeaker === speaker ? (
+                                <div className="flex items-center space-x-1">
+                                  <Input
+                                    value={speakerNames[speaker] || ''}
+                                    onChange={(e) => handleSpeakerNameChange(speaker, e.target.value)}
+                                    className="text-sm h-8"
+                                    placeholder="Speaker name"
+                                  />
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => confirmSpeakerName(speaker)}
+                                    className="h-8 w-8 p-0 text-green-600"
+                                  >
+                                    <Check className="w-4 h-4" />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => cancelSpeakerEdit(speaker)}
+                                    className="h-8 w-8 p-0 text-gray-400"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <div className="flex items-center justify-center space-x-2">
+                                  <span className="font-medium">
+                                    {speakerNames[speaker] || `Speaker ${index + 1}`}
+                                  </span>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => startEditingSpeaker(speaker)}
+                                    className="h-6 w-6 p-0 text-gray-400 hover:text-blue-600"
+                                  >
+                                    <Edit2 className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-between pt-4 border-t">
+              <Button variant="outline" onClick={detectSpeakers}>
+                Re-detect Speakers
+              </Button>
+              
+              <div className="space-x-2">
+                <Button variant="outline" onClick={onClose}>
+                  Cancel
+                </Button>
+                <Button onClick={handleConfirmAndClose}>
+                  Confirm & Continue
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -267,3 +267,15 @@ The application follows a monorepo structure with shared TypeScript schemas betw
 - ✓ Implemented comprehensive file cleanup including thumbnails and local files on deletion
 - ✓ Enhanced error reporting with detailed user feedback for all operations
 - ✓ All Media Library buttons now fully functional with proper error handling
+
+### January 25, 2025 - UI Polish & Interactive Speaker Detection Implementation
+- ✓ Fixed duplicate video controls by disabling browser controls and using custom overlay only
+- ✓ Removed "Read-only dialog" bubble from segments as requested
+- ✓ Created comprehensive Interactive Speaker Detection Dialog with thumbnails and name editing
+- ✓ Added Speaker Management panel in script editor with speaker list and statistics
+- ✓ Enhanced speaker detection workflow to be automatically triggered for files without custom transcripts
+- ✓ Implemented speaker name editing functionality with real-time updates across all segments
+- ✓ Added speaker thumbnails display in both detection dialog and script editor
+- ✓ Created speaker statistics showing total speaking time and first appearance
+- ✓ Enhanced library view to show "Re-detect Speakers" option for previously processed files
+- ✓ Fixed video player duration display issue (now shows correct timing from file metadata)

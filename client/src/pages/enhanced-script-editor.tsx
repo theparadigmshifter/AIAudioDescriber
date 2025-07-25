@@ -10,7 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { EmotionThumbnail } from "@/components/emotion-thumbnail";
 import { EmotionTag } from "@/components/emotion-tag";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw } from "lucide-react";
+import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -57,6 +57,7 @@ export default function EnhancedScriptEditor() {
   const [currentSegmentIndex, setCurrentSegmentIndex] = useState(0);
   const [segmentTexts, setSegmentTexts] = useState<Record<number, string>>({});
   const [autoScroll, setAutoScroll] = useState(true);
+  const [showSpeakerList, setShowSpeakerList] = useState(false);
   const scriptContainerRef = useRef<HTMLDivElement>(null);
 
   const { data: scriptData, isLoading, error } = useQuery<ScriptData>({
@@ -69,6 +70,11 @@ export default function EnhancedScriptEditor() {
     queryKey: [`/api/files/${fileId}`],
     enabled: fileId > 0,
   });
+
+  // Extract unique speakers from segments
+  const uniqueSpeakers = scriptData?.segments
+    ? Array.from(new Set(scriptData.segments.map(s => s.speaker).filter(Boolean)))
+    : [];
 
   // Video event handlers
   useEffect(() => {
@@ -407,6 +413,14 @@ export default function EnhancedScriptEditor() {
                 <RefreshCw className="w-4 h-4 mr-2" />
                 Refresh
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowSpeakerList(!showSpeakerList)}
+              >
+                <Users className="w-4 h-4 mr-2" />
+                Speakers ({uniqueSpeakers.length})
+              </Button>
               <Button size="sm">
                 <Save className="w-4 h-4 mr-2" />
                 Save All
@@ -417,6 +431,87 @@ export default function EnhancedScriptEditor() {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* Speaker List Panel */}
+        {showSpeakerList && (
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center space-x-2">
+                <Users className="w-5 h-5" />
+                <span>Speaker Management</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {uniqueSpeakers.map((speaker, index) => {
+                  const speakerSegments = scriptData?.segments.filter(s => s.speaker === speaker) || [];
+                  
+                  return (
+                    <div key={speaker} className="border rounded-lg p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Badge variant="outline">{speaker}</Badge>
+                        <span className="text-xs text-gray-500">
+                          {speakerSegments.length} segment{speakerSegments.length !== 1 ? 's' : ''}
+                        </span>
+                      </div>
+                      
+                      {/* Speaker Thumbnail if available */}
+                      {fileData?.thumbnailMap?.[speaker] && (
+                        <div className="flex justify-center">
+                          <img
+                            src={`/${fileData.thumbnailMap[speaker]}`}
+                            alt={`${speaker} thumbnail`}
+                            className="w-16 h-16 rounded-full object-cover border"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        </div>
+                      )}
+                      
+                      {/* Speaker Name Editor */}
+                      <div className="space-y-2">
+                        <label className="text-xs text-gray-500">Display Name:</label>
+                        <Input
+                          value={speaker || ''}
+                          onChange={(e) => {
+                            // Update all segments with this speaker
+                            const updatedSegments = scriptData!.segments.map(segment =>
+                              segment.speaker === speaker 
+                                ? { ...segment, speaker: e.target.value }
+                                : segment
+                            );
+                            updateMutation.mutate(updatedSegments);
+                          }}
+                          className="text-sm"
+                          placeholder="Speaker name"
+                        />
+                      </div>
+                      
+                      {/* Speaker Stats */}
+                      <div className="text-xs text-gray-500 space-y-1">
+                        <div>
+                          Total time: {formatTime(
+                            speakerSegments.reduce((acc, seg) => acc + (seg.endTime - seg.startTime), 0)
+                          )}
+                        </div>
+                        <div>
+                          First appears: {speakerSegments.length > 0 ? formatTime(speakerSegments[0].startTime) : 'N/A'}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              
+              <div className="mt-4 pt-4 border-t flex justify-end">
+                <Button variant="outline" onClick={() => setShowSpeakerList(false)}>
+                  Close Speaker List
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Video Player Section */}
           <div className="space-y-4">
@@ -428,9 +523,8 @@ export default function EnhancedScriptEditor() {
                     className="w-full rounded-t-lg"
                     poster="/api/placeholder/640/360"
                     preload="metadata"
-                    controls={true}
+                    controls={false}
                     width="100%"
-
                     onError={(e) => {
                       console.error('Video load error:', e);
                       console.log('Available data:', { 
@@ -746,15 +840,7 @@ export default function EnhancedScriptEditor() {
                           )}
                         </div>
                       )}
-                      
-                      {/* Read-only indicator for dialog segments */}
-                      {segment.text && (
-                        <div className="flex items-center space-x-2">
-                          <Badge variant="outline" className="text-xs text-gray-500">
-                            🔒 Read-only Dialog
-                          </Badge>
-                        </div>
-                      )}
+
                     </div>
 
                     {/* Dialog Text (Read-only) */}

@@ -282,14 +282,15 @@ export function LibraryView() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  {(!file.speakerSegments || file.speakerSegments.length === 0) && file.status === 'transcribed' && (
+                  {/* Show Detect Speakers for files without speaker detection or for re-detection */}
+                  {file.status === 'transcribed' && (
                     <Button 
                       size="sm" 
                       variant="outline"
                       onClick={() => openSpeakerDetection(file.id)}
                     >
                       <Users className="w-4 h-4 mr-1" />
-                      Detect Speakers
+                      {(!file.speakerSegments || file.speakerSegments.length === 0) ? 'Detect Speakers' : 'Re-detect Speakers'}
                     </Button>
                   )}
                   
