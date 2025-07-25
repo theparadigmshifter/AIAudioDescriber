@@ -8,33 +8,52 @@ const router = Router();
 router.get("/script/:fileId", async (req, res) => {
   try {
     const fileId = parseInt(req.params.fileId);
+    
+    console.log(`[SCRIPT] Getting script for file ID: ${fileId}`);
+    
     const file = await storage.getFile(fileId);
     
     if (!file) {
+      console.log(`[SCRIPT] File not found: ${fileId}`);
       return res.status(404).json({ error: "File not found" });
     }
 
-    const segments = await storage.getScriptSegments(fileId);
+    console.log(`[SCRIPT] File found: ${file.filename}, transcript length: ${file.transcript?.length || 0}`);
+
+    // Convert transcript to script segments if available
+    let segments = [];
+    if (file.transcript && Array.isArray(file.transcript)) {
+      segments = file.transcript.map((item: any, index: number) => ({
+        id: index + 1,
+        startTime: item.start || 0,
+        endTime: item.end || item.start + 5,
+        text: item.text || '',
+        emotion: 'neutral',
+        speaker: item.speaker || `Speaker ${index + 1}`,
+        thumbnail: null,
+        description: '',
+        isEditing: false,
+        type: 'dialog' as const
+      }));
+    }
     
-    // Calculate total duration from segments
+    console.log(`[SCRIPT] Generated ${segments.length} segments`);
+    
+    // Calculate total duration from segments or file metadata
     const totalDuration = segments.length > 0 
       ? Math.max(...segments.map(s => s.endTime))
-      : 0;
+      : file.metadata?.duration || 0;
 
-    res.json({
+    const result = {
       fileId: file.id,
-      fileName: file.name,
-      segments: segments.map(segment => ({
-        id: segment.id,
-        startTime: segment.startTime,
-        endTime: segment.endTime,
-        text: segment.originalText,
-        emotion: segment.emotion,
-        description: segment.description,
-        isEditing: false,
-      })),
+      fileName: file.filename,
+      s3Url: file.s3Url || `/uploads/${file.fileName}`, // Add video URL for playback
+      segments,
       totalDuration,
-    });
+    };
+    
+    console.log(`[SCRIPT] Returning result with ${result.segments.length} segments`);
+    res.json(result);
   } catch (error) {
     console.error("Error fetching script:", error);
     res.status(500).json({ error: "Failed to fetch script" });

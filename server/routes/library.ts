@@ -362,4 +362,51 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       });
     }
   });
+
+  // Upload script file for a specific file
+  app.post("/api/files/:id/upload-script", upload.single('scriptFile'), async (req: MulterRequest, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const scriptFile = req.file;
+      
+      if (!scriptFile) {
+        return res.status(400).json({ error: "No script file provided" });
+      }
+
+      const file = await storage.getFile(id);
+      if (!file) {
+        return res.status(404).json({ error: "File not found" });
+      }
+
+      // Read and parse the corrected script
+      const scriptContent = fs.readFileSync(scriptFile.path, 'utf-8');
+      
+      // Simple text alignment - in real implementation, use more sophisticated matching
+      const newTranscript = file.transcript?.map((segment, index) => {
+        const lines = scriptContent.split('\n').filter(line => line.trim());
+        return {
+          ...segment,
+          text: lines[index] || segment.text // Replace text but keep timing and speaker
+        };
+      });
+
+      await storage.updateFile(id, {
+        transcript: newTranscript,
+        hasCustomTranscript: true,
+        metadata: {
+          ...file.metadata,
+          customScriptUploaded: true,
+          customScriptFilename: scriptFile.originalname
+        }
+      });
+
+      // Clean up uploaded file
+      fs.unlinkSync(scriptFile.path);
+
+      res.json({ message: "Script updated successfully" });
+    } catch (error) {
+      console.error("Script upload error:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  });
 }
