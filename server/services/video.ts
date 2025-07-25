@@ -1,10 +1,9 @@
 import ffmpeg from "fluent-ffmpeg";
-import ffmpegInstaller from "@ffmpeg-installer/ffmpeg";
 import path from "path";
 import fs from "fs";
 
-// Set ffmpeg path
-ffmpeg.setFfmpegPath(ffmpegInstaller.path);
+// Use system FFmpeg (installed via nix)
+ffmpeg.setFfmpegPath("ffmpeg");
 
 export interface ThumbnailOptions {
   timestamp: number;
