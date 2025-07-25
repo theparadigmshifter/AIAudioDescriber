@@ -357,3 +357,15 @@ The application follows a monorepo structure with shared TypeScript schemas betw
 - ✓ Integrated Netflix compliance validation directly into AD segment editing workflow
 - ✓ Enhanced timing display with compact font-mono badges and precise time formatting
 - ✓ Created responsive design that eliminates scroll bars while maintaining full functionality
+
+### January 25, 2025 - Project Workflow Modes & Voice Integration Implementation
+- ✓ Added Project Workflow Mode selector with Manual Edit, Semi-Auto, and Full Auto options
+- ✓ Implemented AD Voice Picker for each segment with 6 voice options (Calm Female, Neutral Male, etc.)
+- ✓ Created automated AD generation system based on workflow mode selection
+- ✓ Added export functionality for .srt and .json script files with proper formatting
+- ✓ Enhanced segment editing with voice selection dropdown and real-time voice updates
+- ✓ Integrated workflow-based automation: Semi-Auto generates AD only, Full Auto includes voice assignment
+- ✓ Added dedicated backend routes for workflow operations: /api/script/:id/generate-ad, /api/script/:id/export
+- ✓ Created voice display in non-editing mode showing selected voice for each AD segment
+- ✓ Enhanced header controls with workflow mode selector, generate AD button, and export buttons
+- ✓ Implemented comprehensive voice change handler with immediate backend synchronization

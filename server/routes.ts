@@ -325,6 +325,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register Netflix AD standards routes
   app.use("/api", netflixADRouter);
   
+  // Register workflow routes
+  const { createWorkflowRoutes } = await import("./routes/workflow.js");
+  app.use("/api", createWorkflowRoutes(storage));
+  
   // Register library routes
   registerLibraryRoutes(app, storage);
 

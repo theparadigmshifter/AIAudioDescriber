@@ -5,11 +5,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
 import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface ScriptSegment {
   id: number | string;
@@ -23,6 +24,7 @@ interface ScriptSegment {
   isEditing: boolean;
   type?: 'dialog' | 'ad' | 'ocr';
   duration?: number;
+  voice?: string;
 }
 
 interface ScriptData {
@@ -53,6 +55,8 @@ export default function EnhancedScriptEditorV2() {
   const [showSpeakerList, setShowSpeakerList] = useState(false);
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
+  const [workflowMode, setWorkflowMode] = useState<'manual' | 'semi-auto' | 'full-auto'>('manual');
+  const [showExportPanel, setShowExportPanel] = useState(false);
   const scriptContainerRef = useRef<HTMLDivElement>(null);
 
   const { data: scriptData, isLoading } = useQuery<ScriptData>({
@@ -157,14 +161,15 @@ export default function EnhancedScriptEditorV2() {
     });
   };
 
-  const handleSave = async (segmentId: number | string) => {
+  const handleSave = async (segmentId: number | string, voice?: string) => {
     const newText = segmentTexts[segmentId];
     if (!newText?.trim()) return;
 
     try {
-      await apiRequest('PUT', `/api/script/${fileId}/segments/${segmentId}`, {
-        text: newText.trim()
-      });
+      const payload: any = { text: newText.trim() };
+      if (voice) payload.voice = voice;
+
+      await apiRequest('PUT', `/api/script/${fileId}/segments/${segmentId}`, payload);
 
       setEditingSegments(prev => {
         const newSet = new Set(prev);
@@ -205,6 +210,82 @@ export default function EnhancedScriptEditorV2() {
         [selectedSegmentForAI.id]: description 
       }));
       handleSave(selectedSegmentForAI.id);
+    }
+  };
+
+  // Voice change handler
+  const handleVoiceChange = async (segmentId: number | string, voice: string) => {
+    try {
+      await apiRequest('PUT', `/api/script/${fileId}/segments/${segmentId}`, { voice });
+      queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+      
+      toast({
+        title: "Voice Updated",
+        description: `Voice changed to ${voice}`,
+      });
+    } catch (error) {
+      toast({
+        title: "Voice Update Failed",
+        description: "Failed to update segment voice.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Auto-generate AD segments based on workflow mode
+  const generateADSegments = async () => {
+    if (workflowMode === 'manual') return;
+
+    try {
+      const response = await apiRequest('POST', `/api/script/${fileId}/generate-ad`, {
+        mode: workflowMode,
+        style: 'concise'
+      });
+
+      queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+      
+      toast({
+        title: "AD Generation Complete",
+        description: `Generated audio descriptions in ${workflowMode} mode.`,
+      });
+    } catch (error) {
+      toast({
+        title: "AD Generation Failed",
+        description: "Failed to generate audio descriptions.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Export functionality
+  const exportScript = async (format: 'srt' | 'json') => {
+    try {
+      const response = await apiRequest('GET', `/api/script/${fileId}/export?format=${format}`);
+      const data = await response.json();
+      
+      const blob = new Blob([format === 'json' ? JSON.stringify(data, null, 2) : data.content], {
+        type: format === 'json' ? 'application/json' : 'text/plain'
+      });
+      
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${scriptData?.fileName?.replace(/\.[^/.]+$/, '')}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      
+      toast({
+        title: "Export Complete",
+        description: `Script exported as ${format.toUpperCase()} file.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Export Failed",
+        description: "Failed to export script.",
+        variant: "destructive"
+      });
     }
   };
 
@@ -280,6 +361,34 @@ export default function EnhancedScriptEditorV2() {
             </div>
             
             <div className="flex items-center space-x-3">
+              {/* Workflow Mode Selector */}
+              <div className="flex items-center space-x-2">
+                <Settings className="h-4 w-4 text-gray-500" />
+                <Select value={workflowMode} onValueChange={(value: 'manual' | 'semi-auto' | 'full-auto') => setWorkflowMode(value)}>
+                  <SelectTrigger className="w-32 h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="manual">Manual Edit</SelectItem>
+                    <SelectItem value="semi-auto">Semi-Auto</SelectItem>
+                    <SelectItem value="full-auto">Full Auto</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              {/* Generate AD Button */}
+              {workflowMode !== 'manual' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={generateADSegments}
+                  className="text-sm bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
+                >
+                  <Wand2 className="h-4 w-4 mr-1.5" />
+                  Generate AD
+                </Button>
+              )}
+              
               <Button
                 variant="outline"
                 size="sm"
@@ -289,6 +398,27 @@ export default function EnhancedScriptEditorV2() {
                 <Users className="h-4 w-4 mr-1.5" />
                 Speakers
               </Button>
+              
+              {/* Export Button */}
+              <div className="flex items-center">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => exportScript('srt')}
+                  className="text-sm mr-1"
+                >
+                  <Download className="h-4 w-4 mr-1.5" />
+                  SRT
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => exportScript('json')}
+                  className="text-sm"
+                >
+                  JSON
+                </Button>
+              </div>
               
               <Button
                 variant="outline"
@@ -428,6 +558,30 @@ export default function EnhancedScriptEditorV2() {
                                 rows={3}
                                 placeholder={`Enter ${segment.type === 'ad' ? 'audio description' : 'text content'}...`}
                               />
+                              
+                              {/* Voice Picker for AD segments */}
+                              {segment.type === 'ad' && (
+                                <div className="flex items-center space-x-2">
+                                  <Mic className="h-4 w-4 text-gray-500" />
+                                  <Select 
+                                    value={segment.voice || 'calm-female'} 
+                                    onValueChange={(voice) => handleVoiceChange(segment.id, voice)}
+                                  >
+                                    <SelectTrigger className="w-40 h-8 text-xs">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="calm-female">Calm Female</SelectItem>
+                                      <SelectItem value="neutral-male">Neutral Male</SelectItem>
+                                      <SelectItem value="dramatic-narrator">Dramatic Narrator</SelectItem>
+                                      <SelectItem value="professional-female">Professional Female</SelectItem>
+                                      <SelectItem value="warm-male">Warm Male</SelectItem>
+                                      <SelectItem value="authoritative-narrator">Authoritative Narrator</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              )}
+                              
                               <div className="flex items-center justify-between">
                                 <div className="text-xs text-gray-500">
                                   <TimingValidator 
@@ -457,17 +611,29 @@ export default function EnhancedScriptEditorV2() {
                               </div>
                             </div>
                           ) : (
-                            <div 
-                              className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                              onClick={() => startEditing(segment.id)}
-                            >
-                              <div className="text-sm text-gray-900 dark:text-white leading-relaxed">
-                                {segment.text || segment.description || (
-                                  <span className="text-gray-400 italic">
-                                    Click to add {segment.type === 'ad' ? 'audio description' : 'text content'}...
-                                  </span>
-                                )}
+                            <div className="space-y-2">
+                              <div 
+                                className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                                onClick={() => startEditing(segment.id)}
+                              >
+                                <div className="text-sm text-gray-900 dark:text-white leading-relaxed">
+                                  {segment.text || segment.description || (
+                                    <span className="text-gray-400 italic">
+                                      Click to add {segment.type === 'ad' ? 'audio description' : 'text content'}...
+                                    </span>
+                                  )}
+                                </div>
                               </div>
+                              
+                              {/* Voice Display for AD segments */}
+                              {segment.type === 'ad' && segment.voice && (
+                                <div className="flex items-center space-x-2 px-2">
+                                  <Mic className="h-3 w-3 text-gray-400" />
+                                  <span className="text-xs text-gray-500">
+                                    Voice: {segment.voice.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
