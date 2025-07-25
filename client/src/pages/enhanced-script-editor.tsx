@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Slider } from "@/components/ui/slider";
+import { EmotionThumbnail } from "@/components/emotion-thumbnail";
 import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -401,33 +402,28 @@ export default function EnhancedScriptEditor() {
               </CardContent>
             </Card>
 
-            {/* Timeline Overview */}
+            {/* Emotion-Tagged Thumbnails */}
             <Card>
               <CardHeader>
-                <h3 className="font-medium">Timeline Overview</h3>
+                <h3 className="font-medium">Emotion-Tagged Scene Preview</h3>
+                <p className="text-sm text-gray-500">Click thumbnails to jump to scenes</p>
               </CardHeader>
               <CardContent>
-                <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-3 max-h-[600px] overflow-y-auto">
                   {scriptData.segments.map((segment, index) => (
-                    <div
+                    <EmotionThumbnail
                       key={segment.id}
-                      className={`flex items-center justify-between p-2 rounded cursor-pointer transition-colors ${
-                        index === currentSegmentIndex ? 'bg-blue-100 border-l-4 border-blue-500' : 'bg-gray-50 hover:bg-gray-100'
-                      }`}
+                      segment={{
+                        start: segment.startTime,
+                        end: segment.endTime,
+                        text: segment.text,
+                        emotion: segment.emotion,
+                        speaker: segment.speaker,
+                        thumbnail: segment.thumbnail
+                      }}
                       onClick={() => jumpToSegment(index)}
-                    >
-                      <div className="flex items-center space-x-3">
-                        <span className="text-sm text-gray-500 w-16">
-                          {formatTime(segment.startTime)} - {formatTime(segment.endTime)}
-                        </span>
-                        <Badge variant="outline" className={getEmotionColor(segment.emotion)}>
-                          {segment.emotion}
-                        </Badge>
-                      </div>
-                      <div className="text-sm text-gray-600 truncate max-w-xs">
-                        {segment.text}
-                      </div>
-                    </div>
+                      isActive={index === currentSegmentIndex}
+                    />
                   ))}
                 </div>
               </CardContent>

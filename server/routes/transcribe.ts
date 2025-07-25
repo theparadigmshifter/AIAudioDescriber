@@ -1,7 +1,9 @@
 import { Router } from "express";
 import multer from "multer";
 import fs from "fs";
+import path from "path";
 import { transcribeWithWhisper, tagEmotion, type WhisperVerboseResponse } from "../services/openai.js";
+import { extractThumbnail, extractAudio, getVideoMetadata } from "../services/video.js";
 
 const router = Router();
 const upload = multer({ dest: "uploads/" });
@@ -12,6 +14,7 @@ interface TranscriptionSegment {
   text: string;
   speaker?: string;
   emotion: string;
+  thumbnail?: string;
 }
 
 interface DialogueGap {
@@ -73,8 +76,31 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
   if (!file) return res.status(400).json({ error: "Missing file" });
 
   try {
-    console.log(`Starting Whisper transcription for file: ${file.originalname}`);
-    const transcriptionResult: WhisperVerboseResponse = await transcribeWithWhisper(file.path);
+    console.log(`Starting enhanced Whisper transcription for file: ${file.originalname}`);
+    
+    // Check if it's a video file for thumbnail extraction
+    const isVideo = file.mimetype?.startsWith('video/') || false;
+    let audioPath = file.path;
+    let videoMetadata = null;
+
+    // For video files, extract audio and get metadata
+    if (isVideo) {
+      console.log('Video file detected, extracting audio and metadata...');
+      try {
+        videoMetadata = await getVideoMetadata(file.path);
+        console.log(`Video metadata: ${videoMetadata.duration}s, ${videoMetadata.width}x${videoMetadata.height}`);
+        
+        // Extract audio for transcription
+        audioPath = file.path.replace(path.extname(file.path), '_audio.mp3');
+        await extractAudio(file.path, audioPath);
+      } catch (error) {
+        console.error('Video processing failed:', error);
+        fs.unlinkSync(file.path);
+        return res.status(400).json({ error: "Failed to process video file" });
+      }
+    }
+
+    const transcriptionResult: WhisperVerboseResponse = await transcribeWithWhisper(audioPath);
 
     // Validate transcription results
     if (!transcriptionResult.text || transcriptionResult.text.trim().length === 0) {
@@ -97,18 +123,38 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
     // Detect speakers for each segment
     const speakers = detectSpeakers(transcriptionResult.segments);
 
-    // Process each segment with emotion analysis
+    // Process each segment with emotion analysis and thumbnail extraction
     const processedSegments: TranscriptionSegment[] = await Promise.all(
       transcriptionResult.segments.map(async (segment, index) => {
         const segmentText = segment.text.trim();
         const emotion = segmentText.length > 0 ? await tagEmotion(segmentText) : 'neutral';
+        
+        let thumbnailPath = '';
+        
+        // Extract thumbnail for video files
+        if (isVideo && segmentText.length > 0) {
+          try {
+            const thumbnailsDir = 'thumbnails';
+            const thumbnailFilename = `${file.filename}_segment_${index}_${Math.floor(segment.start)}s.jpg`;
+            const thumbnailFullPath = path.join(thumbnailsDir, thumbnailFilename);
+            
+            await extractThumbnail(file.path, segment.start, thumbnailFullPath);
+            thumbnailPath = `/thumbnails/${thumbnailFilename}`; // Public URL path
+            
+            console.log(`Thumbnail extracted for segment ${index} (${emotion}): ${thumbnailPath}`);
+          } catch (error) {
+            console.error(`Failed to extract thumbnail for segment ${index}:`, error);
+            // Continue without thumbnail
+          }
+        }
         
         return {
           start: Math.max(0, segment.start),
           end: Math.min(transcriptionResult.duration, segment.end),
           text: segmentText,
           speaker: speakers[index],
-          emotion: emotion
+          emotion: emotion,
+          thumbnail: thumbnailPath
         };
       })
     );
@@ -118,9 +164,12 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
 
     console.log(`Found ${dialogueGaps.length} dialogue gaps for potential audio description insertion`);
 
-    // Cleanup temporary file
+    // Cleanup temporary files
     fs.unlinkSync(file.path);
-    console.log(`Transcription completed successfully for ${file.originalname}`);
+    if (isVideo && audioPath !== file.path && fs.existsSync(audioPath)) {
+      fs.unlinkSync(audioPath);
+    }
+    console.log(`Enhanced transcription completed successfully for ${file.originalname}`);
 
     const response: TranscriptionResponse = {
       segments: processedSegments,
@@ -130,6 +179,8 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       fullText: transcriptionResult.text
     };
 
+    const thumbnailCount = processedSegments.filter(s => s.thumbnail).length;
+    
     res.json({ 
       success: true, 
       transcription: response.fullText,
@@ -138,16 +189,24 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       segments: response.segments,
       gaps: response.gaps,
       language: response.language,
-      message: "Audio transcribed with speaker detection and gap analysis"
+      isVideo: isVideo,
+      videoMetadata: videoMetadata,
+      thumbnailCount: thumbnailCount,
+      message: `${isVideo ? 'Video' : 'Audio'} transcribed with speaker detection, gap analysis${thumbnailCount > 0 ? `, and ${thumbnailCount} emotion-tagged thumbnails` : ''}`
     });
 
   } catch (err) {
     console.error("[whisper] error:", err);
-    // Clean up file in case of error
+    // Clean up files in case of error
     if (fs.existsSync(file.path)) {
       fs.unlinkSync(file.path);
     }
-    res.status(500).json({ error: "Failed to transcribe audio" });
+    // Clean up extracted audio if it exists
+    const audioPath = file.path.replace(path.extname(file.path), '_audio.mp3');
+    if (fs.existsSync(audioPath)) {
+      fs.unlinkSync(audioPath);
+    }
+    res.status(500).json({ error: "Failed to transcribe media file" });
   }
 });
 

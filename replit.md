@@ -171,3 +171,15 @@ The application follows a monorepo structure with shared TypeScript schemas betw
 - ✓ Updated media dropzone to display speaker count and dialogue gap information
 - ✓ Improved transcription validation with enhanced error handling
 - ✓ Added comprehensive logging for speaker detection and gap analysis results
+
+### January 25, 2025 - FFmpeg Integration & Emotion-Tagged Thumbnail Previews
+- ✓ Integrated FFmpeg with fluent-ffmpeg for video frame extraction capabilities
+- ✓ Created video processing service with thumbnail extraction at dialogue timestamps
+- ✓ Added emotion-tagged thumbnail previews (320x240) extracted at segment start times
+- ✓ Enhanced transcription workflow to generate thumbnails for video files
+- ✓ Updated database schema to store speaker and thumbnail information in script segments
+- ✓ Created EmotionThumbnail component with emotion-color-coded badges and click-to-jump
+- ✓ Added static file serving for thumbnails via /thumbnails/ endpoint
+- ✓ Enhanced script editor with grid-based thumbnail preview panel
+- ✓ Implemented automatic audio extraction from video files for transcription
+- ✓ Added comprehensive video metadata extraction (duration, dimensions, format)

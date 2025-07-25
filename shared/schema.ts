@@ -56,6 +56,8 @@ export const scriptSegments = pgTable("script_segments", {
   endTime: integer("end_time").notNull(), // in seconds
   originalText: text("original_text").notNull(),
   emotion: text("emotion").notNull().default("neutral"),
+  speaker: text("speaker"), // Speaker information from enhanced transcription
+  thumbnail: text("thumbnail"), // Thumbnail path for video segments
   description: text("description").notNull(),
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),

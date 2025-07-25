@@ -116,7 +116,7 @@ export function MediaDropzone() {
       // Stage 4: Script Generation
       setUploadProgress({ stage: 'script', progress: 0, message: 'Generating audio description script...' });
       
-      // Create script segments from enhanced transcription with speaker info
+      // Create script segments from enhanced transcription with speaker info and thumbnails
       const segments = transcribeResponse.segments?.map((segment: any, index: number) => ({
         fileId: uploadResponse.id,
         startTime: Math.floor(segment.start || index * 10),
@@ -124,6 +124,7 @@ export function MediaDropzone() {
         originalText: segment.text || `Segment ${index + 1}`,
         emotion: segment.emotion || 'neutral',
         speaker: segment.speaker || `Speaker ${index % 2 + 1}`,
+        thumbnail: segment.thumbnail || '', // Include thumbnail path if available
         description: `Audio description for ${segment.speaker || 'Speaker'}: ${segment.text || `Segment ${index + 1}`}`,
         order: index + 1,
       })) || [];
@@ -152,12 +153,14 @@ export function MediaDropzone() {
       // Display enhanced results
       const speakerCount = transcribeResponse.speakerCount || 1;
       const gapCount = transcribeResponse.gaps?.length || 0;
+      const thumbnailCount = transcribeResponse.thumbnailCount || 0;
+      const isVideo = transcribeResponse.isVideo || false;
       
       // Final stage
       setUploadProgress({ 
         stage: 'completed', 
         progress: 100, 
-        message: `Processing completed! Found ${speakerCount} speaker(s) and ${gapCount} dialogue gaps for audio description.`
+        message: `Processing completed! Found ${speakerCount} speaker(s), ${gapCount} dialogue gaps${isVideo && thumbnailCount > 0 ? `, and ${thumbnailCount} emotion-tagged thumbnails` : ''}.`
       });
       
       return uploadResponse;
