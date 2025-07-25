@@ -138,25 +138,7 @@ export default function EnhancedScriptEditor() {
     },
   });
 
-  const regenerateMutation = useMutation({
-    mutationFn: async (segmentId: number) => {
-      return await apiRequest('POST', `/api/script/${fileId}/regenerate/${segmentId}`);
-    },
-    onSuccess: () => {
-      toast({
-        title: "Description regenerated",
-        description: "AI has generated a new description for this segment.",
-      });
-      queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Regeneration failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+
 
   // Video controls
   const togglePlayPause = () => {
@@ -215,6 +197,16 @@ export default function EnhancedScriptEditor() {
     
     const updatedSegments = scriptData.segments.map(segment =>
       segment.id === segmentId ? { ...segment, emotion: newEmotion } : segment
+    );
+    
+    updateMutation.mutate(updatedSegments);
+  };
+
+  const handleSpeakerChange = (segmentId: number, newSpeaker: string) => {
+    if (!scriptData) return;
+    
+    const updatedSegments = scriptData.segments.map(segment =>
+      segment.id === segmentId ? { ...segment, speaker: newSpeaker } : segment
     );
     
     updateMutation.mutate(updatedSegments);
@@ -282,6 +274,57 @@ export default function EnhancedScriptEditor() {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  // AI Regeneration mutation
+  const regenerateMutation = useMutation({
+    mutationFn: async (segmentId: number) => {
+      const segment = scriptData?.segments.find(s => s.id === segmentId);
+      const segmentIndex = scriptData?.segments.findIndex(s => s.id === segmentId);
+      
+      if (!segment || segmentIndex === -1) throw new Error('Segment not found');
+      
+      const availableTime = getAvailableTimeForSegment(segmentIndex);
+      const previousSegment = segmentIndex > 0 ? scriptData.segments[segmentIndex - 1] : undefined;
+      const nextSegment = segmentIndex < scriptData.segments.length - 1 ? scriptData.segments[segmentIndex + 1] : undefined;
+      
+      const response = await apiRequest('POST', '/api/generateAD/segment', {
+        gap: {
+          duration: availableTime,
+          startTime: segment.startTime,
+          endTime: segment.endTime
+        },
+        sceneContext: `${segment.emotion} scene with ${segment.speaker || 'unknown speaker'}`,
+        previousSegment: previousSegment ? { text: previousSegment.text, emotion: previousSegment.emotion } : undefined,
+        nextSegment: nextSegment ? { text: nextSegment.text, emotion: nextSegment.emotion } : undefined,
+        style: 'detailed'
+      });
+      
+      return response.json();
+    },
+    onSuccess: (data, segmentId) => {
+      const updatedSegments = scriptData!.segments.map(segment =>
+        segment.id === segmentId ? { ...segment, description: data.description } : segment
+      );
+      
+      updateMutation.mutate(updatedSegments);
+      
+      toast({
+        title: "AI Rewrite Complete",
+        description: "The audio description has been regenerated with AI.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "AI Rewrite Failed",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
+  const regenerateWithAI = (segmentId: number, segmentIndex: number) => {
+    regenerateMutation.mutate(segmentId);
   };
 
   const getEmotionColor = (emotion: string): string => {
@@ -377,8 +420,9 @@ export default function EnhancedScriptEditor() {
                     className="w-full rounded-t-lg"
                     poster="/api/placeholder/640/360"
                     preload="metadata"
+                    controls={false}
                   >
-                    <source src="/api/placeholder/video" type="video/mp4" />
+                    <source src={`/uploads/${scriptData.fileName}`} type="video/mp4" />
                     Your browser does not support the video tag.
                   </video>
                   
@@ -580,9 +624,19 @@ export default function EnhancedScriptEditor() {
                             />
                             
                             {segment.speaker && (
-                              <Badge variant="secondary" className="text-xs">
-                                👤 {segment.speaker}
-                              </Badge>
+                              <div className="relative group">
+                                <select
+                                  value={segment.speaker}
+                                  onChange={(e) => handleSpeakerChange(segment.id, e.target.value)}
+                                  className="appearance-none bg-gray-100 text-xs px-2 py-1 rounded border-0 outline-none hover:bg-gray-200 focus:bg-white focus:ring-2 focus:ring-blue-500"
+                                >
+                                  <option value="Speaker 1">👤 Speaker 1</option>
+                                  <option value="Speaker 2">👥 Speaker 2</option>
+                                  <option value="Narrator">📢 Narrator</option>
+                                  <option value="Character A">🎭 Character A</option>
+                                  <option value="Character B">🎭 Character B</option>
+                                </select>
+                              </div>
                             )}
                             {index === currentSegmentIndex && (
                               <Badge variant="default" className="bg-blue-600 animate-pulse">
@@ -628,11 +682,16 @@ export default function EnhancedScriptEditor() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => regenerateMutation.mutate(segment.id)}
+                              onClick={() => regenerateWithAI(segment.id, index)}
                               disabled={regenerateMutation.isPending}
                               className="text-gray-400 hover:text-purple-600"
+                              title="Rewrite with AI"
                             >
-                              <RotateCcw className="w-4 h-4" />
+                              {regenerateMutation.isPending ? (
+                                <RefreshCw className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <RotateCcw className="w-4 h-4" />
+                              )}
                             </Button>
                           </>
                         )}

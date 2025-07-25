@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { OpenAI } from "openai";
-import { defaultADValidator, validateAudioDescription } from "../services/ad-validation";
 
 const router = Router();
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -36,8 +35,9 @@ router.post("/generateAD", async (req, res) => {
     const generatedADs = [];
 
     for (const gap of gaps) {
+      // Calculate timing constraints: ~3 words per second for natural speech
+      const maxWords = Math.floor(gap.duration * 3);
       const maxCharacters = Math.floor(gap.duration * 25); // ~25 characters per second for natural speech
-      const minCharacters = Math.max(10, Math.floor(gap.duration * 15)); // Minimum viable description
 
       // Build context for AI prompt
       const emotionContext = gap.precedingEmotion && gap.followingEmotion 
@@ -56,24 +56,15 @@ router.post("/generateAD", async (req, res) => {
         messages: [
           {
             role: "system",
-            content: `You are a professional audio description writer following Netflix/Amazon standards. Write concise, objective audio descriptions that:
-
-1. Are between ${minCharacters}-${maxCharacters} characters (STRICT LIMIT)
-2. Use present tense, active voice
-3. Describe only what is visible on screen
-4. Avoid redundancy with dialogue
-5. Match the ${style} style: ${styleInstructions[style]}
-6. Consider the emotional context: ${emotionContext}
-
-Output ONLY the audio description text, no quotes or formatting.`
+            content: `You are a professional audio description writer following Netflix/Amazon standards. Write clear, concise audio descriptions that fit timing constraints.`
           },
           {
             role: "user", 
-            content: `Write an audio description for a ${gap.duration.toFixed(1)} second gap. ${gap.sceneContext ? `Scene context: ${gap.sceneContext}` : 'Visual scene needs description.'} Keep it under ${maxCharacters} characters.`
+            content: `Write an audio description for a ${gap.duration.toFixed(1)}-second gap in dialogue. Use no more than ${maxWords} words (about ${maxCharacters} characters). Scene emotion: ${emotionContext}. Style: ${styleInstructions[style]} Return only the description text, no quotes or formatting.`
           }
         ],
-        max_tokens: 100,
-        temperature: 0.3 // Lower temperature for consistency
+        max_tokens: Math.min(100, Math.floor(maxCharacters / 4)), // Constrain response length
+        temperature: 0.7
       });
 
       const generatedText = completion.choices[0].message.content?.trim() || '';
@@ -85,58 +76,29 @@ Output ONLY the audio description text, no quotes or formatting.`
         console.warn(`AD truncated for ${gap.duration}s gap: "${finalText}"`);
       }
 
-      // Industry-standard validation
-      const validation = validateAudioDescription(
-        finalText,
-        gap.duration,
-        context?.dialogueSegments?.map(seg => seg.text) || []
-      );
-      
-      const warnings = [
-        ...validation.warnings,
-        ...validation.errors,
-        ...validation.suggestions
-      ];
-
       generatedADs.push({
         startTime: gap.startTime,
         endTime: gap.endTime,
         duration: gap.duration,
-        text: finalText,
-        characterCount: finalText.length,
-        maxCharacters,
-        estimatedDuration: finalText.length / 25, // Estimate speaking time
-        warnings,
-        precedingEmotion: gap.precedingEmotion,
-        followingEmotion: gap.followingEmotion
+        description: finalText,
+        maxLength: maxCharacters,
+        wordCount: finalText.split(' ').length,
+        validation: {
+          lengthValid: finalText.length <= maxCharacters,
+          timingValid: finalText.split(' ').length <= maxWords
+        }
       });
     }
 
-    // Calculate overall statistics
-    const totalGapDuration = gaps.reduce((sum, gap) => sum + gap.duration, 0);
-    const totalADDuration = generatedADs.reduce((sum, ad) => sum + ad.estimatedDuration, 0);
-    const utilizationRate = (totalADDuration / totalGapDuration) * 100;
-
-    console.log(`Generated ${generatedADs.length} AD descriptions with ${utilizationRate.toFixed(1)}% gap utilization`);
-
     res.json({
       success: true,
-      audioDescriptions: generatedADs,
-      statistics: {
-        totalGaps: gaps.length,
-        totalGapDuration: totalGapDuration.toFixed(1),
-        totalADDuration: totalADDuration.toFixed(1),
-        utilizationRate: Math.round(utilizationRate),
-        averageCharactersPerSecond: Math.round(
-          generatedADs.reduce((sum, ad) => sum + ad.characterCount, 0) / totalGapDuration
-        )
-      },
-      style,
-      timestamp: new Date().toISOString()
+      generatedDescriptions: generatedADs,
+      totalGaps: gaps.length,
+      style: style
     });
 
   } catch (error) {
-    console.error("AD generation error:", error);
+    console.error('AD generation failed:', error);
     res.status(500).json({ 
       error: "Failed to generate audio descriptions",
       details: error instanceof Error ? error.message : 'Unknown error'
@@ -144,68 +106,62 @@ Output ONLY the audio description text, no quotes or formatting.`
   }
 });
 
-// GET /api/generateAD/validate - Validate existing AD against gaps
-router.post("/generateAD/validate", async (req, res) => {
+// POST /api/generateAD/segment - Generate AI-written AD for single segment with context
+router.post("/generateAD/segment", async (req, res) => {
   try {
-    const { audioDescriptions, gaps } = req.body;
+    const { 
+      gap, 
+      sceneContext, 
+      previousSegment, 
+      nextSegment, 
+      style = 'detailed' 
+    } = req.body;
     
-    if (!audioDescriptions || !gaps) {
-      return res.status(400).json({ error: "Missing audioDescriptions or gaps data" });
+    if (!gap || !gap.duration) {
+      return res.status(400).json({ error: "Missing gap data" });
     }
 
-    const validationResults = audioDescriptions.map((ad: any, index: number) => {
-      const correspondingGap = gaps[index];
-      if (!correspondingGap) {
-        return { index, warnings: ['No corresponding gap found'] };
-      }
+    const maxWords = Math.floor(gap.duration * 3);
+    const maxCharacters = Math.floor(gap.duration * 25);
 
-      const warnings = [];
-      const maxChars = Math.floor(correspondingGap.duration * 25);
-      const estimatedSpeakingTime = ad.text.length / 25;
+    const contextPrompt = [
+      sceneContext && `Scene: ${sceneContext}`,
+      previousSegment && `Previous dialogue: "${previousSegment.text}" (${previousSegment.emotion})`,
+      nextSegment && `Next dialogue: "${nextSegment.text}" (${nextSegment.emotion})`
+    ].filter(Boolean).join('\n');
 
-      // Length validation
-      if (ad.text.length > maxChars) {
-        warnings.push(`Exceeds maximum ${maxChars} characters for ${correspondingGap.duration}s gap`);
-      }
-
-      // Timing validation  
-      if (estimatedSpeakingTime > correspondingGap.duration) {
-        warnings.push(`Estimated speaking time (${estimatedSpeakingTime.toFixed(1)}s) exceeds gap duration`);
-      }
-
-      // Content validation
-      if (ad.text.toLowerCase().includes('says') || ad.text.toLowerCase().includes('asks')) {
-        warnings.push('Contains dialogue references - should be visual description only');
-      }
-
-      return {
-        index,
-        text: ad.text,
-        characterCount: ad.text.length,
-        maxCharacters: maxChars,
-        estimatedDuration: estimatedSpeakingTime,
-        gapDuration: correspondingGap.duration,
-        warnings,
-        isValid: warnings.length === 0
-      };
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+      messages: [
+        {
+          role: "system",
+          content: `You are a professional audio description writer. Write a ${gap.duration.toFixed(1)}-second audio description using no more than ${maxWords} words.`
+        },
+        {
+          role: "user",
+          content: `${contextPrompt}\n\nWrite a concise audio description for this scene.`
+        }
+      ],
+      max_tokens: 60,
+      temperature: 0.7
     });
 
-    const validCount = validationResults.filter(r => r.isValid).length;
+    const description = completion.choices[0].message.content?.trim() || '';
     
     res.json({
       success: true,
-      validationResults,
-      summary: {
-        total: audioDescriptions.length,
-        valid: validCount,
-        needsRevision: audioDescriptions.length - validCount,
-        overallValid: validCount === audioDescriptions.length
-      }
+      description: description.length > maxCharacters ? description.substring(0, maxCharacters - 3) + '...' : description,
+      duration: gap.duration,
+      wordCount: description.split(' ').length,
+      maxWords: maxWords
     });
 
   } catch (error) {
-    console.error("AD validation error:", error);
-    res.status(500).json({ error: "Failed to validate audio descriptions" });
+    console.error('Segment AD generation failed:', error);
+    res.status(500).json({ 
+      error: "Failed to generate segment audio description",
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
   }
 });
 
