@@ -9,6 +9,7 @@ import { scriptRouter } from "./routes/script";
 import { generateADRouter } from "./routes/generateAD";
 import { registerLibraryRoutes } from "./routes/library";
 import aiSuggestionsRoutes from "./routes/ai-suggestions.js";
+import ocrRoutes from "./routes/ocr";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -299,6 +300,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register AI suggestions routes
   app.use("/api", aiSuggestionsRoutes);
+  
+  // Register OCR routes
+  app.use("/api", ocrRoutes);
   
   // Register library routes
   registerLibraryRoutes(app, storage);

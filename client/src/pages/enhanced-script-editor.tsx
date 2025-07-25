@@ -11,10 +11,11 @@ import { Slider } from "@/components/ui/slider";
 import { EmotionThumbnail } from "@/components/emotion-thumbnail";
 import { EmotionTag } from "@/components/emotion-tag";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw, Users, Wand2 } from "lucide-react";
+import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw, Users, Wand2, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
+import { OCRDetectionPanel } from "@/components/ocr-detection-panel";
 
 interface ScriptSegment {
   id: number | string;
@@ -26,9 +27,17 @@ interface ScriptSegment {
   thumbnail?: string;
   description: string;
   isEditing: boolean;
-  type?: 'dialog' | 'ad'; // Segment type for visual differentiation
+  type?: 'dialog' | 'ad' | 'ocr'; // Segment type for visual differentiation
   canAddAI?: boolean; // Flag for "Add AI AD" button
   duration?: number;
+  ocrData?: {
+    id: string;
+    confidence: number;
+    bbox: { x: number; y: number; width: number; height: number };
+    textType: 'title' | 'subtitle' | 'caption' | 'graphic' | 'other';
+    correctedText?: string;
+    isVerified: boolean;
+  };
 }
 
 interface ScriptData {
@@ -64,6 +73,7 @@ export default function EnhancedScriptEditor() {
   const [showSpeakerList, setShowSpeakerList] = useState(false);
   const [showAISuggestions, setShowAISuggestions] = useState(false);
   const [selectedSegmentForAI, setSelectedSegmentForAI] = useState<ScriptSegment | null>(null);
+  const [showOCRPanel, setShowOCRPanel] = useState(false);
   const scriptContainerRef = useRef<HTMLDivElement>(null);
 
   const { data: scriptData, isLoading, error } = useQuery<ScriptData>({
@@ -452,6 +462,22 @@ export default function EnhancedScriptEditor() {
     };
   };
 
+  // OCR functionality
+  const handleOCRSegmentsGenerated = (ocrSegments: any[]) => {
+    // Merge OCR segments with existing script data
+    if (scriptData) {
+      const allSegments = [...scriptData.segments, ...ocrSegments].sort((a, b) => a.startTime - b.startTime);
+      
+      // Force a re-fetch of script data to include OCR segments
+      queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+      
+      toast({
+        title: "OCR Segments Added",
+        description: `Added ${ocrSegments.length} OCR text segments to the script editor.`,
+      });
+    }
+  };
+
   const getEmotionColor = (emotion: string): string => {
     const colors: Record<string, string> = {
       'happy': 'bg-yellow-100 text-yellow-800',
@@ -531,6 +557,15 @@ export default function EnhancedScriptEditor() {
               >
                 <Users className="w-4 h-4 mr-2" />
                 Speakers ({uniqueSpeakers.length})
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowOCRPanel(true)}
+                className="text-blue-600 border-blue-300 hover:bg-blue-50"
+              >
+                <FileText className="w-4 h-4 mr-2" />
+                OCR Text Detection
               </Button>
               <Button size="sm">
                 <Save className="w-4 h-4 mr-2" />
@@ -857,10 +892,16 @@ export default function EnhancedScriptEditor() {
                             
                             {/* Segment type indicator */}
                             <Badge 
-                              variant={segment.text ? "default" : "secondary"}
-                              className={segment.text ? "bg-blue-100 text-blue-800" : "bg-purple-100 text-purple-800"}
+                              variant={segment.type === 'dialog' ? "default" : segment.type === 'ocr' ? "secondary" : "secondary"}
+                              className={
+                                segment.type === 'dialog' ? "bg-blue-100 text-blue-800" :
+                                segment.type === 'ocr' ? "bg-green-100 text-green-800" :
+                                "bg-purple-100 text-purple-800"
+                              }
                             >
-                              {segment.text ? "📢 Dialog" : "🎭 Audio Description"}
+                              {segment.type === 'dialog' ? "📢 Dialog" : 
+                               segment.type === 'ocr' ? "📝 Text On Screen" : 
+                               "🎭 Audio Description"}
                             </Badge>
                             
                             {/* Enhanced Emotion Tag with Edit Capability */}
@@ -1137,6 +1178,15 @@ export default function EnhancedScriptEditor() {
             setShowAISuggestions(false);
             setSelectedSegmentForAI(null);
           }}
+        />
+      )}
+
+      {/* OCR Detection Panel */}
+      {showOCRPanel && (
+        <OCRDetectionPanel
+          fileId={fileId}
+          onClose={() => setShowOCRPanel(false)}
+          onSegmentsGenerated={handleOCRSegmentsGenerated}
         />
       )}
     </div>
