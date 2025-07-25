@@ -8,6 +8,7 @@ import { transcribeRouter } from "./routes/transcribe";
 import { scriptRouter } from "./routes/script";
 import { generateADRouter } from "./routes/generateAD";
 import { registerLibraryRoutes } from "./routes/library";
+import aiSuggestionsRoutes from "./routes/ai-suggestions.js";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -295,6 +296,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register AI audio description generation routes
   app.use("/api", generateADRouter);
+  
+  // Register AI suggestions routes
+  app.use("/api", aiSuggestionsRoutes);
   
   // Register library routes
   registerLibraryRoutes(app, storage);

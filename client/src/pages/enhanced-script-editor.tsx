@@ -11,9 +11,10 @@ import { Slider } from "@/components/ui/slider";
 import { EmotionThumbnail } from "@/components/emotion-thumbnail";
 import { EmotionTag } from "@/components/emotion-tag";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw, Users } from "lucide-react";
+import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw, Users, Wand2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
 
 interface ScriptSegment {
   id: number | string;
@@ -61,6 +62,8 @@ export default function EnhancedScriptEditor() {
   const [segmentTexts, setSegmentTexts] = useState<Record<number, string>>({});
   const [autoScroll, setAutoScroll] = useState(true);
   const [showSpeakerList, setShowSpeakerList] = useState(false);
+  const [showAISuggestions, setShowAISuggestions] = useState(false);
+  const [selectedSegmentForAI, setSelectedSegmentForAI] = useState<ScriptSegment | null>(null);
   const scriptContainerRef = useRef<HTMLDivElement>(null);
 
   const { data: scriptData, isLoading, error } = useQuery<ScriptData>({
@@ -412,6 +415,42 @@ export default function EnhancedScriptEditor() {
       });
     },
   });
+
+  // AI Suggestions functionality
+  const openAISuggestions = (segment: ScriptSegment) => {
+    setSelectedSegmentForAI(segment);
+    setShowAISuggestions(true);
+  };
+
+  const handleAISuggestionSelect = (description: string) => {
+    if (selectedSegmentForAI) {
+      setSegmentTexts(prev => ({ 
+        ...prev, 
+        [selectedSegmentForAI.id]: description 
+      }));
+      
+      // Auto-save the description
+      handleSave(selectedSegmentForAI.id);
+    }
+  };
+
+  const getSegmentContext = (segment: ScriptSegment, index: number) => {
+    const previousSegment = index > 0 ? scriptData!.segments[index - 1] : undefined;
+    const nextSegment = index < scriptData!.segments.length - 1 ? scriptData!.segments[index + 1] : undefined;
+    
+    return {
+      previousSegment: previousSegment && previousSegment.text ? {
+        text: previousSegment.text,
+        emotion: previousSegment.emotion,
+        speaker: previousSegment.speaker
+      } : undefined,
+      nextSegment: nextSegment && nextSegment.text ? {
+        text: nextSegment.text,
+        emotion: nextSegment.emotion,
+        speaker: nextSegment.speaker
+      } : undefined
+    };
+  };
 
   const getEmotionColor = (emotion: string): string => {
     const colors: Record<string, string> = {
@@ -912,13 +951,22 @@ export default function EnhancedScriptEditor() {
                                 onClick={() => regenerateWithAI(segment.id, index)}
                                 disabled={regenerateMutation.isPending}
                                 className="text-gray-400 hover:text-purple-600"
-                                title="Rewrite with AI"
+                                title="Quick Rewrite"
                               >
                                 {regenerateMutation.isPending ? (
                                   <RefreshCw className="w-4 h-4 animate-spin" />
                                 ) : (
                                   <RotateCcw className="w-4 h-4" />
                                 )}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => openAISuggestions(segment)}
+                                className="text-gray-400 hover:text-purple-600"
+                                title="AI Suggestions"
+                              >
+                                <Wand2 className="w-4 h-4" />
                               </Button>
                             </>
                           )}
@@ -951,23 +999,33 @@ export default function EnhancedScriptEditor() {
                         {/* Add AI AD Button for empty gap segments */}
                         {segment.canAddAI && !segment.description && (
                           <div className="flex items-center justify-center py-6 border-2 border-dashed border-purple-300 rounded-lg bg-purple-50">
-                            <Button
-                              onClick={() => addAIMutation.mutate(segment.id as string)}
-                              disabled={addAIMutation.isPending}
-                              className="bg-purple-600 hover:bg-purple-700 text-white"
-                            >
-                              {addAIMutation.isPending ? (
-                                <>
-                                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                                  Generating AI AD...
-                                </>
-                              ) : (
-                                <>
-                                  <RotateCcw className="w-4 h-4 mr-2" />
-                                  Add AI AD
-                                </>
-                              )}
-                            </Button>
+                            <div className="flex space-x-3">
+                              <Button
+                                onClick={() => addAIMutation.mutate(segment.id as string)}
+                                disabled={addAIMutation.isPending}
+                                className="bg-purple-600 hover:bg-purple-700 text-white"
+                              >
+                                {addAIMutation.isPending ? (
+                                  <>
+                                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                                    Generating AI AD...
+                                  </>
+                                ) : (
+                                  <>
+                                    <RotateCcw className="w-4 h-4 mr-2" />
+                                    Quick Generate
+                                  </>
+                                )}
+                              </Button>
+                              <Button
+                                onClick={() => openAISuggestions(segment)}
+                                variant="outline"
+                                className="border-purple-300 text-purple-700 hover:bg-purple-50"
+                              >
+                                <Wand2 className="w-4 h-4 mr-2" />
+                                AI Suggestions
+                              </Button>
+                            </div>
                           </div>
                         )}
                         
@@ -1063,6 +1121,24 @@ export default function EnhancedScriptEditor() {
           </div>
         </div>
       </div>
+
+      {/* AI Suggestions Panel */}
+      {showAISuggestions && selectedSegmentForAI && (
+        <AISuggestionPanel
+          segmentId={selectedSegmentForAI.id}
+          currentDescription={selectedSegmentForAI.description}
+          availableTime={selectedSegmentForAI.duration || (selectedSegmentForAI.endTime - selectedSegmentForAI.startTime)}
+          gapStart={selectedSegmentForAI.startTime}
+          gapEnd={selectedSegmentForAI.endTime}
+          previousSegment={getSegmentContext(selectedSegmentForAI, scriptData!.segments.findIndex(s => s.id === selectedSegmentForAI.id)).previousSegment}
+          nextSegment={getSegmentContext(selectedSegmentForAI, scriptData!.segments.findIndex(s => s.id === selectedSegmentForAI.id)).nextSegment}
+          onSuggestionSelect={handleAISuggestionSelect}
+          onClose={() => {
+            setShowAISuggestions(false);
+            setSelectedSegmentForAI(null);
+          }}
+        />
+      )}
     </div>
   );
 }
