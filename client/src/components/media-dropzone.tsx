@@ -24,12 +24,19 @@ interface MediaPreview {
   preview?: string;
 }
 
+interface TranscriptFile {
+  file: File;
+  size: string;
+  type: 'txt' | 'srt';
+}
+
 export function MediaDropzone() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [mediaPreview, setMediaPreview] = useState<MediaPreview | null>(null);
-  const [uploadMode, setUploadMode] = useState<'auto' | 'manual'>('auto');
+  const [transcriptFile, setTranscriptFile] = useState<TranscriptFile | null>(null);
+  const [uploadMode, setUploadMode] = useState<'auto' | 'manual' | 'transcript'>('auto');
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const formatFileSize = (bytes: number): string => {
@@ -51,6 +58,24 @@ export function MediaDropzone() {
     const maxSize = 500 * 1024 * 1024;
     if (file.size > maxSize) {
       return { valid: false, error: 'File size exceeds 500MB limit.' };
+    }
+
+    return { valid: true };
+  };
+
+  const validateTranscriptFile = (file: File): { valid: boolean; error?: string } => {
+    // Check file type
+    const supportedTypes = ['text/plain', 'application/x-subrip'];
+    const extensionMatch = file.name.match(/\.(txt|srt)$/i);
+    
+    if (!supportedTypes.includes(file.type) && !extensionMatch) {
+      return { valid: false, error: 'Unsupported transcript file type. Please use TXT or SRT files.' };
+    }
+
+    // Check file size (5MB limit for transcripts)
+    const maxSize = 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+      return { valid: false, error: 'Transcript file size exceeds 5MB limit.' };
     }
 
     return { valid: true };
@@ -91,23 +116,35 @@ export function MediaDropzone() {
       const formData = new FormData();
       formData.append('file', file);
       
+      // Add transcript file if provided
+      if (transcriptFile) {
+        formData.append('scriptFile', transcriptFile.file);
+      }
+      
       const uploadRes = await apiRequest('POST', '/api/files/upload', formData);
       const uploadResponse = await uploadRes.json();
       
       setUploadProgress({ stage: 'upload', progress: 100, message: 'Upload completed' });
       
-      // Stage 2: Transcription with file upload to whisper endpoint
-      setUploadProgress({ stage: 'transcription', progress: 0, message: 'Starting enhanced Whisper transcription...' });
-      
-      // Create transcription request with the actual file
-      const transcribeFormData = new FormData();
-      transcribeFormData.append('file', file);
-      transcribeFormData.append('fileId', uploadResponse.id.toString());
-      
-      const transcribeRes = await apiRequest('POST', '/api/whisper', transcribeFormData);
-      const transcribeResponse = await transcribeRes.json();
-      
-      setUploadProgress({ stage: 'transcription', progress: 100, message: 'Transcription completed' });
+      // Skip transcription if transcript was uploaded or manual mode
+      if (uploadMode === 'transcript' && transcriptFile) {
+        setUploadProgress({ stage: 'transcription', progress: 100, message: 'Using uploaded transcript' });
+      } else if (uploadMode === 'manual') {
+        setUploadProgress({ stage: 'transcription', progress: 100, message: 'Manual editing mode selected' });
+      } else {
+        // Stage 2: Transcription with file upload to whisper endpoint
+        setUploadProgress({ stage: 'transcription', progress: 0, message: 'Starting enhanced Whisper transcription...' });
+        
+        // Create transcription request with the actual file
+        const transcribeFormData = new FormData();
+        transcribeFormData.append('file', file);
+        transcribeFormData.append('fileId', uploadResponse.id.toString());
+        
+        const transcribeRes = await apiRequest('POST', '/api/whisper', transcribeFormData);
+        const transcribeResponse = await transcribeRes.json();
+        
+        setUploadProgress({ stage: 'transcription', progress: 100, message: 'Transcription completed' });
+      }
       
       // Stage 3: Emotion Analysis
       setUploadProgress({ stage: 'emotion', progress: 0, message: 'Analyzing emotions...' });
@@ -121,40 +158,9 @@ export function MediaDropzone() {
       // Stage 4: Script Generation
       setUploadProgress({ stage: 'script', progress: 0, message: 'Generating audio description script...' });
       
-      // Create script segments from enhanced transcription with speaker info and thumbnails
-      const segments = transcribeResponse.segments?.map((segment: any, index: number) => ({
-        fileId: uploadResponse.id,
-        startTime: Math.floor(segment.start || index * 10), // Convert to integer
-        endTime: Math.floor(segment.end || (index + 1) * 10), // Convert to integer
-        originalText: segment.text || `Segment ${index + 1}`,
-        emotion: segment.emotion || 'neutral',
-        speaker: segment.speaker || `Speaker ${index % 2 + 1}`,
-        thumbnail: segment.thumbnail || '', // Include thumbnail path if available
-        description: `Audio description for ${segment.speaker || 'Speaker'}: ${segment.text || `Segment ${index + 1}`}`,
-        order: index + 1,
-      })) || [];
-
-      // Also process dialogue gaps for potential audio description insertion
-      if (transcribeResponse.gaps && transcribeResponse.gaps.length > 0) {
-        console.log(`Found ${transcribeResponse.gaps.length} dialogue gaps:`, transcribeResponse.gaps);
-        // Store gaps in segment metadata for future use
-        segments.forEach((segment: any, index: number) => {
-          const relatedGap = transcribeResponse.gaps.find((gap: any) => 
-            gap.start >= segment.startTime - 2 && gap.start <= segment.endTime + 2
-          );
-          if (relatedGap) {
-            segment.availableGap = relatedGap;
-          }
-        });
-      }
-
-      // Create script segments
-      for (const segment of segments) {
-        const segmentRes = await apiRequest('POST', '/api/script/segments', segment);
-        await segmentRes.json(); // Consume response
-      }
+      setUploadProgress({ stage: 'completed', progress: 100, message: 'Processing complete!' });
       
-      setUploadProgress({ stage: 'script', progress: 100, message: 'Script generation completed' });
+      return uploadResponse;
       
       // Display enhanced results
       const speakerCount = transcribeResponse.speakerCount || 1;
@@ -264,8 +270,42 @@ export function MediaDropzone() {
       URL.revokeObjectURL(mediaPreview.preview);
     }
     setMediaPreview(null);
+    setTranscriptFile(null);
     setUploadProgress(null);
   };
+
+  const handleTranscriptDrop = useCallback((acceptedFiles: File[]) => {
+    const file = acceptedFiles[0];
+    if (!file) return;
+
+    const validation = validateTranscriptFile(file);
+    if (!validation.valid) {
+      toast({
+        title: "Invalid transcript file",
+        description: validation.error,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const transcriptPreview: TranscriptFile = {
+      file,
+      size: formatFileSize(file.size),
+      type: file.name.endsWith('.srt') ? 'srt' : 'txt',
+    };
+
+    setTranscriptFile(transcriptPreview);
+  }, [toast]);
+
+  const transcriptDropzone = useDropzone({
+    onDrop: handleTranscriptDrop,
+    accept: {
+      'text/plain': ['.txt'],
+      'application/x-subrip': ['.srt']
+    },
+    multiple: false,
+    disabled: uploadMutation.isPending
+  });
 
   const getStageIcon = (stage: string, isActive: boolean, isCompleted: boolean) => {
     if (stage === 'error') return <AlertCircle className="w-4 h-4 text-red-500" />;
@@ -309,6 +349,14 @@ export function MediaDropzone() {
                 >
                   ✏️ Manual Edit Mode
                 </Button>
+                <Button
+                  size="sm"
+                  variant={uploadMode === 'transcript' ? 'default' : 'outline'}
+                  onClick={() => setUploadMode('transcript')}
+                  className="text-xs"
+                >
+                  📄 Upload Transcript
+                </Button>
               </div>
             </div>
           )}
@@ -319,13 +367,74 @@ export function MediaDropzone() {
               <p className="text-sm text-blue-800">
                 {uploadMode === 'auto' 
                   ? '🤖 Auto AD: AI will automatically generate audio descriptions for dialogue gaps'
-                  : '✏️ Manual Mode: Upload transcription only, you write audio descriptions manually'
+                  : uploadMode === 'manual'
+                  ? '✏️ Manual Mode: Upload transcription only, you write audio descriptions manually'
+                  : '📄 Transcript Mode: Upload your own transcript file (TXT or SRT format)'
                 }
               </p>
             </div>
           )}
 
-          {/* Dropzone */}
+          {/* Transcript Dropzone (when transcript mode is selected) */}
+          {uploadMode === 'transcript' && !transcriptFile && (
+            <div
+              {...transcriptDropzone.getRootProps()}
+              className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors cursor-pointer ${
+                transcriptDropzone.isDragActive
+                  ? 'border-purple-500 bg-purple-50'
+                  : 'border-purple-300 hover:border-purple-400'
+              } ${uploadMutation.isPending ? 'pointer-events-none opacity-50' : ''}`}
+            >
+              <input {...transcriptDropzone.getInputProps()} />
+              <FileText className="w-10 h-10 text-purple-400 mx-auto mb-3" />
+              <h4 className="text-md font-medium text-gray-900 mb-2">
+                {transcriptDropzone.isDragActive ? 'Drop your transcript here' : 'Upload transcript file'}
+              </h4>
+              <p className="text-gray-500 mb-3">
+                Drag and drop your TXT or SRT transcript file, or click to browse
+              </p>
+              <div className="flex justify-center gap-2 text-sm text-gray-400">
+                <Badge variant="outline" className="border-purple-300 text-purple-600">TXT</Badge>
+                <Badge variant="outline" className="border-purple-300 text-purple-600">SRT</Badge>
+              </div>
+              <p className="text-xs text-gray-400 mt-2">Max size: 5MB</p>
+            </div>
+          )}
+
+          {/* Transcript File Preview */}
+          {transcriptFile && (
+            <div className="border border-purple-200 rounded-lg p-4 bg-purple-50">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                    <FileText className="w-5 h-5 text-purple-600" />
+                  </div>
+                  <div>
+                    <h4 className="font-medium text-gray-900">{transcriptFile.file.name}</h4>
+                    <div className="flex items-center space-x-3 text-sm text-gray-500">
+                      <span>{transcriptFile.size}</span>
+                      <Badge variant="outline" className="text-xs border-purple-300 text-purple-600">
+                        {transcriptFile.type.toUpperCase()}
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setTranscriptFile(null)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+              <p className="text-sm text-purple-700 bg-purple-100 p-2 rounded">
+                📄 Transcript ready for upload. This will be used instead of automatic transcription.
+              </p>
+            </div>
+          )}
+
+          {/* Media Dropzone */}
           {!mediaPreview && (
             <div
               {...getRootProps()}
@@ -404,14 +513,28 @@ export function MediaDropzone() {
               )}
 
               <div className="flex space-x-2">
-                <Button onClick={handleUpload} className="flex items-center space-x-2">
+                <Button 
+                  onClick={handleUpload} 
+                  className="flex items-center space-x-2"
+                  disabled={uploadMode === 'transcript' && !transcriptFile}
+                >
                   <Play className="w-4 h-4" />
-                  <span>Start Processing</span>
+                  <span>
+                    {uploadMode === 'auto' ? 'Generate Audio Descriptions' : 
+                     uploadMode === 'manual' ? 'Upload for Manual Editing' : 
+                     'Process with Transcript'}
+                  </span>
                 </Button>
                 <Button variant="outline" onClick={clearPreview}>
                   Cancel
                 </Button>
               </div>
+              
+              {uploadMode === 'transcript' && !transcriptFile && (
+                <p className="text-sm text-amber-600 bg-amber-50 p-2 rounded mt-2">
+                  ⚠️ Please upload a transcript file before processing in transcript mode.
+                </p>
+              )}
             </div>
           )}
 

@@ -40,18 +40,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // File upload endpoint
-  app.post("/api/files/upload", upload.single('file'), async (req: MulterRequest, res) => {
+  // File upload endpoint with optional transcript support
+  app.post("/api/files/upload", upload.fields([
+    { name: 'file', maxCount: 1 },
+    { name: 'scriptFile', maxCount: 1 }
+  ]), async (req: any, res) => {
     try {
       console.log("Upload request received");
       console.log("Request file:", req.file ? `${req.file.originalname} (${req.file.size} bytes)` : "No file");
       
-      if (!req.file) {
+      const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+      const file = files?.file?.[0];
+      const scriptFile = files?.scriptFile?.[0];
+      
+      if (!file) {
         console.log("No file found in request");
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      const { originalname, mimetype, size, path: tempPath } = req.file;
+      const { originalname, mimetype, size, path: tempPath } = file;
 
       // Validate file type
       if (!validateFileType(mimetype)) {

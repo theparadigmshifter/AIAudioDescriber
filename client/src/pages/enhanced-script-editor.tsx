@@ -423,14 +423,15 @@ export default function EnhancedScriptEditor() {
                     poster="/api/placeholder/640/360"
                     preload="metadata"
                     controls={false}
+                    width="100%"
                     onError={(e) => {
                       console.error('Video load error:', e);
-                      console.log('Trying to load:', scriptData.s3Url || `/uploads/${scriptData.fileName}`);
+                      console.log('Trying to load:', `/uploads/${scriptData.fileName}`);
                     }}
                   >
-                    <source src={scriptData.s3Url || `/uploads/${scriptData.fileName}`} type="video/mp4" />
-                    <source src={scriptData.s3Url || `/uploads/${scriptData.fileName}`} type="video/webm" />
-                    <source src={scriptData.s3Url || `/uploads/${scriptData.fileName}`} type="video/ogg" />
+                    <source src={`/uploads/${scriptData.fileName}`} type="video/mp4" />
+                    <source src={`/uploads/${scriptData.fileName}`} type="video/webm" />
+                    <source src={`/uploads/${scriptData.fileName}`} type="video/ogg" />
                     Your browser does not support the video tag.
                   </video>
                   
