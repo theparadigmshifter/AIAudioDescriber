@@ -185,7 +185,8 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
         console.log(`Stage: Transcription | Progress: 25% | Message: Video processed, extracting audio for transcription`);
         
         // Extract audio for transcription
-        audioPath = file.path.replace(path.extname(file.path), '_audio.mp3');
+        const audioFileName = `${path.basename(file.path, path.extname(file.path))}_audio.mp3`;
+        audioPath = path.join('uploads', audioFileName);
         await extractAudio(file.path, audioPath);
       } catch (error) {
         console.error('Video processing failed:', error);
