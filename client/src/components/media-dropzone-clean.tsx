@@ -29,29 +29,9 @@ export function MediaDropzone() {
   const [mediaPreview, setMediaPreview] = useState<MediaPreview | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const formatFileSize = (bytes: number): string => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
+  // Using shared utility for consistent formatting
 
-  const validateFile = (file: File): { valid: boolean; error?: string } => {
-    // Check file type
-    const supportedTypes = ['video/mp4', 'video/mov', 'video/avi', 'audio/mp3', 'audio/wav', 'audio/ogg'];
-    if (!supportedTypes.includes(file.type)) {
-      return { valid: false, error: 'Unsupported file type. Please use MP4, MOV, AVI, MP3, WAV, or OGG files.' };
-    }
-
-    // Check file size (500MB limit)
-    const maxSize = 500 * 1024 * 1024;
-    if (file.size > maxSize) {
-      return { valid: false, error: 'File size exceeds 500MB limit.' };
-    }
-
-    return { valid: true };
-  };
+  // Using shared validation utility
 
   const getMediaDuration = useCallback((file: File): Promise<number> => {
     return new Promise((resolve, reject) => {

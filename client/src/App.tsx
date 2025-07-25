@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
-import TestUpload from "@/pages/test-upload";
+// Removed test upload page - functionality consolidated
 import EnhancedScriptEditor from "@/pages/enhanced-script-editor";
 import NotFound from "@/pages/not-found";
 
@@ -12,7 +12,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/test" component={TestUpload} />
+      {/* Test upload functionality moved to main interface */}
       <Route path="/enhanced-script-editor/:fileId" component={EnhancedScriptEditor} />
       <Route component={NotFound} />
     </Switch>

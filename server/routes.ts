@@ -3,7 +3,13 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertFileSchema, insertProcessingConfigSchema } from "@shared/schema";
 import { uploadFile, deleteFile as deleteS3File, testS3Connection, validateFileType, validateFileSize, uploadFileToS3 } from "./services/s3";
-import { transcribeAudio, generateAudioDescription, testOpenAIConnection } from "./services/openai";
+import { validateFile, formatFileSize } from "@shared/utils";
+import { testOpenAIConnection } from "./services/openai";
+import { MediaProcessorService } from "./services/media-processor";
+import { errorHandler, asyncHandler, ValidationError } from "./middleware/error-handler";
+import { requestLogger } from "./middleware/request-logger";
+
+// Route modules
 import { transcribeRouter } from "./routes/transcribe";
 import { scriptRouter } from "./routes/script";
 import { generateADRouter } from "./routes/generateAD";
@@ -11,6 +17,7 @@ import { registerLibraryRoutes } from "./routes/library";
 import aiSuggestionsRoutes from "./routes/ai-suggestions.js";
 import ocrRoutes from "./routes/ocr";
 import analysisRoutes from "./routes/analysis";
+
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -25,6 +32,12 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Add middleware
+  app.use(requestLogger);
+  
+  // Initialize services
+  const mediaProcessor = new MediaProcessorService();
+
   // Health check endpoints
   app.get("/api/health/s3", async (req, res) => {
     try {
@@ -310,6 +323,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register library routes
   registerLibraryRoutes(app, storage);
+
+  // Add error handling middleware (must be last)
+  app.use(errorHandler);
 
   const httpServer = createServer(app);
   return httpServer;
