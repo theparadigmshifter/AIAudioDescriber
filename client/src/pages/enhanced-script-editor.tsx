@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Slider } from "@/components/ui/slider";
 import { EmotionThumbnail } from "@/components/emotion-thumbnail";
+import { EmotionTag } from "@/components/emotion-tag";
+import { TimingValidator } from "@/components/timing-validator";
 import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -28,6 +30,12 @@ interface ScriptData {
   fileId: number;
   fileName: string;
   segments: ScriptSegment[];
+  gaps?: Array<{
+    start: number;
+    end: number;
+    duration: number;
+    type: 'brief' | 'extended';
+  }>;
   totalDuration: number;
 }
 
@@ -200,6 +208,46 @@ export default function EnhancedScriptEditor() {
   const handleEdit = (segmentId: number, currentDescription: string) => {
     setEditingSegments(prev => new Set([...Array.from(prev), segmentId]));
     setSegmentTexts(prev => ({ ...prev, [segmentId]: currentDescription }));
+  };
+
+  const handleEmotionChange = (segmentId: number, newEmotion: string) => {
+    if (!scriptData) return;
+    
+    const updatedSegments = scriptData.segments.map(segment =>
+      segment.id === segmentId ? { ...segment, emotion: newEmotion } : segment
+    );
+    
+    updateMutation.mutate(updatedSegments);
+  };
+
+  const getAvailableTimeForSegment = (segmentIndex: number): number => {
+    if (!scriptData?.gaps) return 2.0; // Default fallback
+    
+    // Find the gap after this segment
+    const segment = scriptData.segments[segmentIndex];
+    const gap = scriptData.gaps.find(g => 
+      g.start >= segment.endTime && g.start <= segment.endTime + 1
+    );
+    
+    return gap?.duration || 2.0;
+  };
+
+  const autoTruncateDescription = (segmentId: number) => {
+    const segment = scriptData?.segments.find(s => s.id === segmentId);
+    if (!segment) return;
+    
+    const segmentIndex = scriptData.segments.findIndex(s => s.id === segmentId);
+    const availableTime = getAvailableTimeForSegment(segmentIndex);
+    const wordsPerSecond = 3.5;
+    const maxWords = Math.floor(availableTime * wordsPerSecond * 0.9);
+    
+    const currentText = segmentTexts[segmentId] || segment.description;
+    const words = currentText.trim().split(/\s+/);
+    
+    if (words.length <= maxWords) return;
+    
+    const truncated = words.slice(0, maxWords).join(' ') + '...';
+    setSegmentTexts(prev => ({ ...prev, [segmentId]: truncated }));
   };
 
   const handleSave = (segmentId: number) => {
@@ -523,12 +571,17 @@ export default function EnhancedScriptEditor() {
                               <Play className="w-3 h-3 mr-1" />
                               Go to {formatTime(segment.startTime)}
                             </Button>
-                            <Badge variant="outline" className={getEmotionColor(segment.emotion)}>
-                              {segment.emotion}
-                            </Badge>
+                            
+                            {/* Enhanced Emotion Tag with Edit Capability */}
+                            <EmotionTag
+                              emotion={segment.emotion}
+                              onEmotionChange={(newEmotion) => handleEmotionChange(segment.id, newEmotion)}
+                              editable={true}
+                            />
+                            
                             {segment.speaker && (
                               <Badge variant="secondary" className="text-xs">
-                                {segment.speaker}
+                                👤 {segment.speaker}
                               </Badge>
                             )}
                             {index === currentSegmentIndex && (
@@ -591,17 +644,39 @@ export default function EnhancedScriptEditor() {
                       <p className="text-sm text-gray-600 italic">"{segment.text}"</p>
                     </div>
 
-                    {/* Description */}
+                    {/* Audio Description with Timing Validation */}
                     <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-gray-600 font-medium">Audio description:</p>
+                        {!editingSegments.has(segment.id) && (
+                          <TimingValidator
+                            description={segment.description}
+                            availableTime={getAvailableTimeForSegment(index)}
+                            className="text-xs"
+                          />
+                        )}
+                      </div>
+                      
                       {editingSegments.has(segment.id) ? (
-                        <Textarea
-                          value={segmentTexts[segment.id] || segment.description}
-                          onChange={(e) => setSegmentTexts(prev => ({ ...prev, [segment.id]: e.target.value }))}
-                          className="min-h-[100px] resize-none"
-                          placeholder="Enter audio description..."
-                        />
+                        <div className="space-y-3">
+                          <Textarea
+                            value={segmentTexts[segment.id] || segment.description}
+                            onChange={(e) => setSegmentTexts(prev => ({ ...prev, [segment.id]: e.target.value }))}
+                            className="min-h-[100px] resize-none"
+                            placeholder="Enter audio description..."
+                          />
+                          
+                          {/* Live Timing Validation During Editing */}
+                          <TimingValidator
+                            description={segmentTexts[segment.id] || segment.description}
+                            availableTime={getAvailableTimeForSegment(index)}
+                            onAutoTruncate={() => autoTruncateDescription(segment.id)}
+                          />
+                        </div>
                       ) : (
-                        <p className="text-gray-900 leading-relaxed">{segment.description}</p>
+                        <p className="text-sm text-gray-700 leading-relaxed bg-green-50 p-3 rounded border border-green-200">
+                          {segment.description}
+                        </p>
                       )}
                     </div>
                   </div>

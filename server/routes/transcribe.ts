@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import { transcribeWithWhisper, tagEmotion, type WhisperVerboseResponse } from "../services/openai.js";
 import { extractThumbnail, extractAudio, getVideoMetadata } from "../services/video.js";
+import { getSpeakerConfidence } from "../services/ad-validation.js";
 
 const router = Router();
 const upload = multer({ dest: "uploads/" });
@@ -20,6 +21,8 @@ interface TranscriptionSegment {
 interface DialogueGap {
   start: number;
   end: number;
+  duration: number;
+  type: 'brief' | 'extended';
 }
 
 interface TranscriptionResponse {
@@ -50,8 +53,8 @@ function detectSpeakers(segments: any[]): string[] {
   return speakers;
 }
 
-// Find gaps between dialogue segments for audio description insertion
-function findDialogueGaps(segments: any[], minGapDuration: number = 2.0): DialogueGap[] {
+// Find natural pauses for audio description insertion with industry standards
+function findDialogueGaps(segments: any[], minGapDuration: number = 0.5): DialogueGap[] {
   const gaps: DialogueGap[] = [];
   
   for (let i = 1; i < segments.length; i++) {
@@ -59,11 +62,13 @@ function findDialogueGaps(segments: any[], minGapDuration: number = 2.0): Dialog
     const currentStart = segments[i].start;
     const gapDuration = currentStart - prevEnd;
     
-    // Only include gaps longer than minimum duration
+    // Include natural pauses ≥ 0.5 seconds for AD insertion
     if (gapDuration >= minGapDuration) {
       gaps.push({
         start: prevEnd,
-        end: currentStart
+        end: currentStart,
+        duration: gapDuration,
+        type: gapDuration >= 2.0 ? 'extended' : 'brief'
       });
     }
   }
@@ -120,8 +125,11 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
 
     console.log(`Transcription extracted ${transcriptionResult.segments.length} segments`);
 
-    // Detect speakers for each segment
-    const speakers = detectSpeakers(transcriptionResult.segments);
+    // Detect speakers with confidence assessment
+    const speakerAnalysis = getSpeakerConfidence(transcriptionResult.segments);
+    const speakers = speakerAnalysis.shouldUseSpeakerLabels 
+      ? detectSpeakers(transcriptionResult.segments)
+      : transcriptionResult.segments.map(() => null); // Don't assign speakers if low confidence
 
     // Process each segment with emotion analysis and thumbnail extraction
     const processedSegments: TranscriptionSegment[] = await Promise.all(
@@ -159,8 +167,8 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       })
     );
 
-    // Find dialogue gaps suitable for audio description insertion
-    const dialogueGaps = findDialogueGaps(transcriptionResult.segments, 2.0);
+    // Find natural pauses for audio description insertion (≥ 0.5 seconds)
+    const dialogueGaps = findDialogueGaps(transcriptionResult.segments, 0.5);
 
     console.log(`Found ${dialogueGaps.length} dialogue gaps for potential audio description insertion`);
 
@@ -192,7 +200,10 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       isVideo: isVideo,
       videoMetadata: videoMetadata,
       thumbnailCount: thumbnailCount,
-      message: `${isVideo ? 'Video' : 'Audio'} transcribed with speaker detection, gap analysis${thumbnailCount > 0 ? `, and ${thumbnailCount} emotion-tagged thumbnails` : ''}`
+      speakerConfidence: speakerAnalysis.confidence,
+      naturalPauseCount: dialogueGaps.filter(gap => gap.duration >= 0.5).length,
+      extendedGapCount: dialogueGaps.filter(gap => gap.type === 'extended').length,
+      message: `${isVideo ? 'Video' : 'Audio'} transcribed with ${speakerAnalysis.shouldUseSpeakerLabels ? 'speaker detection, ' : ''}natural pause detection (${dialogueGaps.length} gaps ≥0.5s)${thumbnailCount > 0 ? `, and ${thumbnailCount} emotion-tagged thumbnails` : ''}`
     });
 
   } catch (err) {
