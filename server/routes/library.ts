@@ -5,6 +5,7 @@ import fs from "fs";
 import { nanoid } from "nanoid";
 import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
+import { SpeakerDetectionService } from "../services/speaker-detection";
 
 interface MulterRequest extends Request {
   file?: Express.Multer.File;
@@ -14,6 +15,7 @@ interface MulterRequest extends Request {
 const upload = multer({ dest: 'uploads/' });
 
 export function registerLibraryRoutes(app: express.Application, storage: IStorage) {
+  const speakerDetectionService = new SpeakerDetectionService();
   
   // Upload file to library (Step 1: Upload and transcribe only)
   app.post("/api/library/upload", upload.fields([
@@ -156,69 +158,72 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
     }
   });
 
-  // Detect speakers for a file (Step 3)
+  // Step 2: Detect Speakers & Generate Thumbnails
   app.post("/api/files/:id/detect-speakers", async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
-      const file = await storage.getFile(id);
+      const fileId = parseInt(req.params.id);
+      const file = await storage.getFile(fileId);
       
       if (!file) {
         return res.status(404).json({ error: "File not found" });
       }
 
-      if (file.status !== "transcribed") {
+      if (!file.transcript || !Array.isArray(file.transcript)) {
         return res.status(400).json({ error: "File must be transcribed first" });
       }
 
-      // Update status to processing speakers
-      await storage.updateFile(id, { 
-        status: "processing_speakers",
-        processingProgress: 20
+      console.log(`[Speaker Detection] Starting detection for file ${fileId}`);
+
+      // Update status to processing
+      await storage.updateFile(fileId, { 
+        status: "speakers_detecting",
+        processingProgress: 10
       });
 
-      // Simulate speaker detection and thumbnail generation
-      setTimeout(async () => {
-        try {
-          // Mock speaker data
-          const speakerSegments = [
-            { 
-              speaker: "SPEAKER_1", 
-              label: "Walter White", 
-              thumbnail: "/thumbnails/speaker_1.jpg", 
-              segments: 4 
-            }
-          ];
+      // Get video file path
+      const videoPath = file.fileName ? path.join('uploads', file.fileName) : null;
+      
+      // Run speaker detection
+      const detectionResult = await speakerDetectionService.detectSpeakers(
+        file.transcript as any, 
+        videoPath, 
+        fileId
+      );
 
-          const thumbnailMap = {
-            "SPEAKER_1": "/thumbnails/speaker_1.jpg"
-          };
+      // Update file with speaker detection results
+      await storage.updateFile(fileId, {
+        status: "speakers_detected",
+        processingProgress: 100,
+        speakerSegments: detectionResult.speakers,
+        thumbnailMap: detectionResult.thumbnails,
+        transcript: detectionResult.updatedTranscript
+      });
 
-          // Update transcript with speaker information
-          const updatedTranscript = file.transcript?.map(segment => ({
-            ...segment,
-            speaker: "SPEAKER_1" // In real implementation, this would be detected
-          }));
+      const updatedFile = await storage.getFile(fileId);
 
-          await storage.updateFile(id, {
-            transcript: updatedTranscript,
-            speakerSegments,
-            thumbnailMap,
-            status: "speakers_detected",
-            processingProgress: 100
-          });
-        } catch (error) {
-          console.error("Speaker detection error:", error);
-          await storage.updateFile(id, { 
-            status: "transcribed", // Revert to previous status
-            processingProgress: 100
-          });
-        }
-      }, 5000);
+      res.json({
+        success: true,
+        file: updatedFile,
+        speakers: detectionResult.speakers,
+        thumbnails: detectionResult.thumbnails,
+        speakerCount: detectionResult.speakerCount,
+        message: `Detected ${detectionResult.speakerCount} speakers with ${Object.keys(detectionResult.thumbnails).length} thumbnails`
+      });
 
-      res.json({ message: "Speaker detection started" });
     } catch (error) {
-      console.error("Speaker detection start error:", error);
-      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+      console.error("[Speaker Detection] Error:", error);
+      
+      // Update file status on error
+      const fileId = parseInt(req.params.id);
+      await storage.updateFile(fileId, { 
+        status: "transcribed", // Revert to transcribed status
+        processingProgress: 0
+      });
+
+      res.status(500).json({ 
+        error: "Speaker detection failed", 
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
     }
   });
 
@@ -267,6 +272,50 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
     } catch (error) {
       console.error("Script upload error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  });
+
+  // Validate and update speaker assignments
+  app.post("/api/files/:id/validate-speakers", async (req: Request, res: Response) => {
+    try {
+      const fileId = parseInt(req.params.id);
+      const { speakerCorrections } = req.body;
+      
+      const file = await storage.getFile(fileId);
+      if (!file) {
+        return res.status(404).json({ error: "File not found" });
+      }
+
+      if (!file.transcript) {
+        return res.status(400).json({ error: "No transcript found" });
+      }
+
+      // Apply user corrections to speaker assignments
+      const validatedTranscript = speakerDetectionService.validateSpeakerAssignments(
+        file.transcript as any,
+        speakerCorrections
+      );
+
+      // Update file with validated speaker assignments
+      await storage.updateFile(fileId, {
+        transcript: validatedTranscript,
+        status: "speakers_validated"
+      });
+
+      const updatedFile = await storage.getFile(fileId);
+      
+      res.json({
+        success: true,
+        file: updatedFile,
+        message: "Speaker assignments updated successfully"
+      });
+
+    } catch (error) {
+      console.error("[Speaker Validation] Error:", error);
+      res.status(500).json({ 
+        error: "Failed to validate speakers", 
+        details: error instanceof Error ? error.message : "Unknown error" 
+      });
     }
   });
 }

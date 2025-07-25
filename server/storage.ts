@@ -69,7 +69,10 @@ export class MemStorage implements IStorage {
         { start: 25, end: 30, text: "No. I am the one who knocks!", speaker: "SPEAKER_1" }
       ],
       speakerSegments: [
-        { speaker: "SPEAKER_1", label: "Walter White", thumbnail: "/thumbnails/speaker_1.jpg", segments: 4 }
+        { start: 0, end: 5, speaker: "SPEAKER_1", confidence: 0.9 },
+        { start: 5, end: 10, speaker: "SPEAKER_1", confidence: 0.9 },
+        { start: 15, end: 20, speaker: "SPEAKER_1", confidence: 0.9 },
+        { start: 25, end: 30, speaker: "SPEAKER_1", confidence: 0.9 }
       ],
       thumbnailMap: { "SPEAKER_1": "/thumbnails/speaker_1.jpg" },
       hasCustomTranscript: false,

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,7 @@ import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2 } from "lucide
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
+import { SpeakerDetectionDialog } from "./speaker-detection-dialog";
 
 interface LibraryFile {
   id: number;
@@ -24,30 +26,26 @@ interface LibraryFile {
 export function LibraryView() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [speakerDetectionDialog, setSpeakerDetectionDialog] = useState<{
+    isOpen: boolean;
+    fileId: number | null;
+  }>({ isOpen: false, fileId: null });
 
   const { data: files = [], isLoading } = useQuery<LibraryFile[]>({
     queryKey: ['/api/files'],
   });
 
-  const detectSpeakersMutation = useMutation({
-    mutationFn: async (fileId: number) => {
-      return await apiRequest('POST', `/api/files/${fileId}/detect-speakers`);
-    },
-    onSuccess: () => {
-      toast({
-        title: "Speaker detection started",
-        description: "Processing speakers and generating thumbnails...",
-      });
-      queryClient.invalidateQueries({ queryKey: ['/api/files'] });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Detection failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+  const openSpeakerDetection = (fileId: number) => {
+    setSpeakerDetectionDialog({ isOpen: true, fileId });
+  };
+
+  const closeSpeakerDetection = () => {
+    setSpeakerDetectionDialog({ isOpen: false, fileId: null });
+  };
+
+  const handleSpeakerDetectionComplete = () => {
+    queryClient.invalidateQueries({ queryKey: ['/api/files'] });
+  };
 
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return '0 Bytes';
@@ -178,14 +176,9 @@ export function LibraryView() {
                     <Button 
                       size="sm" 
                       variant="outline"
-                      onClick={() => detectSpeakersMutation.mutate(file.id)}
-                      disabled={detectSpeakersMutation.isPending}
+                      onClick={() => openSpeakerDetection(file.id)}
                     >
-                      {detectSpeakersMutation.isPending ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Users className="w-4 h-4 mr-1" />
-                      )}
+                      <Users className="w-4 h-4 mr-1" />
                       Detect Speakers
                     </Button>
                   )}
@@ -207,6 +200,16 @@ export function LibraryView() {
           <h3 className="text-lg font-medium text-gray-900 mb-2">No files in library</h3>
           <p className="text-gray-500">Upload your first media file to get started</p>
         </div>
+      )}
+
+      {/* Speaker Detection Dialog */}
+      {speakerDetectionDialog.fileId && (
+        <SpeakerDetectionDialog
+          fileId={speakerDetectionDialog.fileId}
+          isOpen={speakerDetectionDialog.isOpen}
+          onClose={closeSpeakerDetection}
+          onComplete={handleSpeakerDetectionComplete}
+        />
       )}
     </div>
   );
