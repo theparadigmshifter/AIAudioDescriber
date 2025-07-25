@@ -1,5 +1,5 @@
 import { StatusCards } from "@/components/status-cards";
-import { MediaDropzone } from "@/components/media-dropzone";
+import { MediaDropzone } from "@/components/media-dropzone-clean";
 import { LibraryView } from "@/components/library-view";
 import { ConfigurationPanel } from "@/components/configuration-panel";
 import { Settings, Radio, TestTube } from "lucide-react";
