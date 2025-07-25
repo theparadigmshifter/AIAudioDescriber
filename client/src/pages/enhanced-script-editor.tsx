@@ -11,11 +11,12 @@ import { Slider } from "@/components/ui/slider";
 import { EmotionThumbnail } from "@/components/emotion-thumbnail";
 import { EmotionTag } from "@/components/emotion-tag";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw, Users, Wand2, FileText } from "lucide-react";
+import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw, Users, Wand2, FileText, Brain } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
 import { OCRDetectionPanel } from "@/components/ocr-detection-panel";
+import { TranscriptAnalysisPanel } from "@/components/transcript-analysis-panel";
 
 interface ScriptSegment {
   id: number | string;
@@ -74,6 +75,7 @@ export default function EnhancedScriptEditor() {
   const [showAISuggestions, setShowAISuggestions] = useState(false);
   const [selectedSegmentForAI, setSelectedSegmentForAI] = useState<ScriptSegment | null>(null);
   const [showOCRPanel, setShowOCRPanel] = useState(false);
+  const [showAnalysisPanel, setShowAnalysisPanel] = useState(false);
   const scriptContainerRef = useRef<HTMLDivElement>(null);
 
   const { data: scriptData, isLoading, error } = useQuery<ScriptData>({
@@ -566,6 +568,15 @@ export default function EnhancedScriptEditor() {
               >
                 <FileText className="w-4 h-4 mr-2" />
                 OCR Text Detection
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAnalysisPanel(true)}
+                className="text-purple-600 border-purple-300 hover:bg-purple-50"
+              >
+                <Brain className="w-4 h-4 mr-2" />
+                AI Analysis
               </Button>
               <Button size="sm">
                 <Save className="w-4 h-4 mr-2" />
@@ -1187,6 +1198,22 @@ export default function EnhancedScriptEditor() {
           fileId={fileId}
           onClose={() => setShowOCRPanel(false)}
           onSegmentsGenerated={handleOCRSegmentsGenerated}
+        />
+      )}
+
+      {/* Transcript Analysis Panel */}
+      {showAnalysisPanel && (
+        <TranscriptAnalysisPanel
+          fileId={fileId}
+          onClose={() => setShowAnalysisPanel(false)}
+          onAnalysisComplete={(analysis) => {
+            // Refresh script data to potentially incorporate analysis insights
+            queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+            toast({
+              title: "Analysis Complete",
+              description: "Scene context and speaker insights have been generated.",
+            });
+          }}
         />
       )}
     </div>
