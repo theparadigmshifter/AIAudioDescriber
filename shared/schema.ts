@@ -6,6 +6,7 @@ export const files = pgTable("files", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   originalName: text("original_name").notNull(),
+  fileName: text("file_name"), // Local filename for video playback
   size: integer("size").notNull(),
   mimeType: text("mime_type").notNull(),
   s3Key: text("s3_key").notNull(),

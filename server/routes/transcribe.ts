@@ -3,6 +3,58 @@ import multer from "multer";
 import fs from "fs";
 import path from "path";
 import { transcribeWithWhisper, tagEmotion, type WhisperVerboseResponse } from "../services/openai.js";
+import OpenAI from "openai";
+import { extractTextFromThumbnails, summarizeOCRForContext } from "../services/ocr.js";
+
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+// Auto-generate AD description for a gap using GPT-4o
+async function generateADForGap(gap: any, segments: any[], maxWords: number, ocrContext: string = ''): Promise<string> {
+  try {
+    // Build context from surrounding segments
+    const contextBefore = segments.find(s => s.end <= gap.startTime);
+    const contextAfter = segments.find(s => s.start >= gap.endTime);
+    
+    let contextPrompt = '';
+    if (contextBefore) {
+      contextPrompt += `Previous dialog: "${contextBefore.text}". `;
+    }
+    if (contextAfter) {
+      contextPrompt += `Next dialog: "${contextAfter.text}". `;
+    }
+
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+      messages: [
+        {
+          role: "system",
+          content: "You are a professional audio description writer following Netflix/Amazon standards. Only describe visual, non-verbal elements. Avoid describing what characters say."
+        },
+        {
+          role: "user",
+          content: `Describe the scene between ${gap.startTime.toFixed(1)} and ${gap.endTime.toFixed(1)} seconds. Only describe non-verbal, visual actions or settings. Avoid describing what any character says. ${contextPrompt ? `Context: ${contextPrompt}` : ''} ${ocrContext ? `Visual text context: ${ocrContext}` : ''} Limit your response to ${maxWords} words.`
+        }
+      ],
+      max_tokens: Math.min(150, maxWords * 2), // Conservative token limit
+      temperature: 0.7
+    });
+
+    const description = completion.choices[0].message.content?.trim() || '';
+    
+    // Validate word count
+    const wordCount = description.split(/\s+/).length;
+    if (wordCount > maxWords) {
+      // Truncate if too long
+      const words = description.split(/\s+/).slice(0, maxWords);
+      return words.join(' ') + '...';
+    }
+    
+    return description;
+  } catch (error) {
+    console.error('Failed to generate AD description:', error);
+    return `[${gap.duration.toFixed(1)}s pause for audio description]`;
+  }
+}
 import { extractThumbnail, extractAudio, getVideoMetadata } from "../services/video.js";
 // Enhanced speaker detection with pitch/timbre/silence analysis
 function getSpeakerConfidence(segments: any[]): { speakerCount: number; confidence: number; speakers: string[]; shouldUseSpeakerLabels: boolean } {
@@ -253,7 +305,8 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
           text: segmentText,
           speaker: speakers[index],
           emotion: emotion,
-          thumbnail: thumbnailPath
+          thumbnail: thumbnailPath,
+          type: 'dialog' // Mark as dialog segment
         };
       })
     );
@@ -262,7 +315,55 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
     const dialogueGaps = findDialogueGaps(transcriptionResult.segments, 0.5);
 
     console.log(`Found ${dialogueGaps.length} dialogue gaps for potential audio description insertion`);
-    console.log(`Stage: Script | Progress: 90% | Message: Processing complete - ${dialogueGaps.length} natural pauses detected for AD insertion`);
+    
+    // OCR processing for video thumbnails if available
+    let ocrContext = '';
+    if (isVideo && processedSegments.some(s => s.thumbnail)) {
+      console.log('Processing OCR for video thumbnails...');
+      const thumbnailPaths = processedSegments
+        .filter(s => s.thumbnail)
+        .map(s => ({
+          path: s.thumbnail!.replace('/thumbnails/', 'thumbnails/'),
+          timestamp: s.start
+        }));
+      
+      try {
+        const ocrResults = await extractTextFromThumbnails(thumbnailPaths);
+        ocrContext = summarizeOCRForContext(ocrResults);
+        if (ocrContext) {
+          console.log(`OCR context generated: ${ocrContext}`);
+        }
+      } catch (error) {
+        console.error('OCR processing failed:', error);
+      }
+    }
+
+    // Auto-generate AD segments for significant gaps (≥2 seconds)
+    const adSegments = [];
+    for (const gap of dialogueGaps) {
+      if (gap.duration >= 2.0) {
+        const maxWords = Math.floor(gap.duration * 2.8); // Conservative 2.8 words/second
+        console.log(`Generating AD for ${gap.duration.toFixed(1)}s gap (max ${maxWords} words)`);
+        
+        const adDescription = await generateADForGap(gap, processedSegments, maxWords, ocrContext);
+        
+        adSegments.push({
+          start: gap.startTime,
+          end: gap.endTime,
+          text: '', // AD segments have no dialog
+          speaker: '',
+          emotion: 'neutral',
+          thumbnail: '',
+          description: adDescription,
+          type: 'ad' // Mark as audio description segment
+        });
+      }
+    }
+    
+    // Merge dialog and AD segments, sort by timestamp  
+    const allSegments = [...processedSegments, ...adSegments].sort((a, b) => a.start - b.start);
+    console.log(`Created ${processedSegments.length} dialog segments and ${adSegments.length} AD segments`);
+    console.log(`Stage: Script | Progress: 90% | Message: Generated ${adSegments.length} AI audio descriptions for natural pauses`);
 
     // Cleanup temporary files
     fs.unlinkSync(file.path);
@@ -273,7 +374,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
     console.log(`Stage: Completed | Progress: 100% | Message: All processing stages completed successfully`);
 
     const response: TranscriptionResponse = {
-      segments: processedSegments,
+      segments: allSegments, // Include both dialog and AD segments
       gaps: dialogueGaps,
       duration: transcriptionResult.duration,
       language: transcriptionResult.language,
@@ -287,7 +388,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       transcription: response.fullText,
       confidence: 0.95, // Whisper doesn't provide confidence in verbose_json
       duration: response.duration,
-      segments: response.segments,
+      segments: response.segments, // Now includes both dialog and AD segments
       gaps: response.gaps,
       language: response.language,
       isVideo: isVideo,
@@ -296,7 +397,8 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       speakerConfidence: speakerAnalysis.confidence,
       naturalPauseCount: dialogueGaps.filter(gap => gap.duration >= 0.5).length,
       extendedGapCount: dialogueGaps.filter(gap => gap.type === 'extended').length,
-      message: `${isVideo ? 'Video' : 'Audio'} transcribed with ${speakerAnalysis.shouldUseSpeakerLabels ? 'speaker detection, ' : ''}natural pause detection (${dialogueGaps.length} gaps ≥0.5s)${thumbnailCount > 0 ? `, and ${thumbnailCount} emotion-tagged thumbnails` : ''}`
+      adSegmentCount: adSegments.length,
+      message: `${isVideo ? 'Video' : 'Audio'} transcribed with ${speakerAnalysis.shouldUseSpeakerLabels ? 'speaker detection, ' : ''}${adSegments.length} AI-generated audio descriptions, natural pause detection (${dialogueGaps.length} gaps ≥0.5s)${thumbnailCount > 0 ? `, and ${thumbnailCount} emotion-tagged thumbnails` : ''}`
     });
 
   } catch (err) {

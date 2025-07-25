@@ -24,11 +24,13 @@ interface ScriptSegment {
   thumbnail?: string;
   description: string;
   isEditing: boolean;
+  type?: 'dialog' | 'ad'; // Segment type for visual differentiation
 }
 
 interface ScriptData {
   fileId: number;
   fileName: string;
+  s3Url?: string; // Add S3 URL for video playback
   segments: ScriptSegment[];
   gaps?: Array<{
     start: number;
@@ -423,12 +425,12 @@ export default function EnhancedScriptEditor() {
                     controls={false}
                     onError={(e) => {
                       console.error('Video load error:', e);
-                      console.log('Trying to load:', `/uploads/${scriptData.fileName}`);
+                      console.log('Trying to load:', scriptData.s3Url || `/uploads/${scriptData.fileName}`);
                     }}
                   >
-                    <source src={`/uploads/${scriptData.fileName}`} type="video/mp4" />
-                    <source src={`/uploads/${scriptData.fileName}`} type="video/webm" />
-                    <source src={`/uploads/${scriptData.fileName}`} type="video/ogg" />
+                    <source src={scriptData.s3Url || `/uploads/${scriptData.fileName}`} type="video/mp4" />
+                    <source src={scriptData.s3Url || `/uploads/${scriptData.fileName}`} type="video/webm" />
+                    <source src={scriptData.s3Url || `/uploads/${scriptData.fileName}`} type="video/ogg" />
                     Your browser does not support the video tag.
                   </video>
                   
@@ -653,6 +655,21 @@ export default function EnhancedScriptEditor() {
                                   <option value="Narrator">📢 Narrator</option>
                                   <option value="Character A">🎭 Character A</option>
                                   <option value="Character B">🎭 Character B</option>
+                                </select>
+                              </div>
+                            )}
+                            
+                            {/* Voice Model Dropdown for AD segments */}
+                            {!segment.text && (
+                              <div className="relative group">
+                                <select
+                                  className="appearance-none bg-purple-100 text-xs px-2 py-1 rounded border-0 outline-none hover:bg-purple-200 focus:bg-white focus:ring-2 focus:ring-purple-500"
+                                  title="Voice Style for Audio Description"
+                                >
+                                  <option value="female-calm">🎤 Female (Calm)</option>
+                                  <option value="male-narrator">🎙️ Male (Narrator)</option>
+                                  <option value="energetic-young">⚡ Energetic (Young)</option>
+                                  <option value="professional">💼 Professional</option>
                                 </select>
                               </div>
                             )}

@@ -72,6 +72,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Upload to S3
       const uploadResult = await uploadFile(tempPath, originalname, mimetype);
 
+      // Copy file to uploads directory for local video playback
+      const localFileName = `${Date.now()}-${originalname}`;
+      const localFilePath = path.join('uploads', localFileName);
+      
+      // Ensure uploads directory exists
+      if (!fs.existsSync('uploads')) {
+        fs.mkdirSync('uploads', { recursive: true });
+      }
+      
+      // Copy temp file to uploads directory before cleaning up
+      fs.copyFileSync(tempPath, localFilePath);
+      console.log(`File copied to local uploads: ${localFilePath}`);
+
       // Clean up temp file
       fs.unlinkSync(tempPath);
 
@@ -79,6 +92,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const fileData = {
         name: path.parse(originalname).name,
         originalName: originalname,
+        fileName: localFileName, // Add local filename for video playback
         size,
         mimeType: mimetype,
         s3Key: uploadResult.key,

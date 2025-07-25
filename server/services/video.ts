@@ -46,41 +46,7 @@ export function extractThumbnail(
 }
 
 /**
- * Extract multiple thumbnails from a video for different timestamps
- */
-export async function extractMultipleThumbnails(
-  videoPath: string,
-  timestamps: number[],
-  outputDir: string,
-  baseFilename: string
-): Promise<string[]> {
-  const thumbnailPaths: string[] = [];
-  
-  // Ensure output directory exists
-  if (!fs.existsSync(outputDir)) {
-    fs.mkdirSync(outputDir, { recursive: true });
-  }
-
-  for (let i = 0; i < timestamps.length; i++) {
-    const timestamp = timestamps[i];
-    const filename = `${baseFilename}_${i}_${Math.floor(timestamp)}s.jpg`;
-    const outputPath = path.join(outputDir, filename);
-    
-    try {
-      await extractThumbnail(videoPath, timestamp, outputPath);
-      thumbnailPaths.push(outputPath);
-    } catch (error) {
-      console.error(`Failed to extract thumbnail at ${timestamp}s:`, error);
-      // Continue with other thumbnails even if one fails
-      thumbnailPaths.push(''); // Empty string indicates failed extraction
-    }
-  }
-
-  return thumbnailPaths;
-}
-
-/**
- * Get video metadata including duration and dimensions
+ * Get video metadata including accurate duration
  */
 export function getVideoMetadata(videoPath: string): Promise<{
   duration: number;
@@ -91,6 +57,7 @@ export function getVideoMetadata(videoPath: string): Promise<{
   return new Promise((resolve, reject) => {
     ffmpeg.ffprobe(videoPath, (err, metadata) => {
       if (err) {
+        console.error('FFprobe error:', err);
         reject(err);
         return;
       }
@@ -112,23 +79,52 @@ export function getVideoMetadata(videoPath: string): Promise<{
 }
 
 /**
+ * Extract multiple thumbnails from a video for different timestamps
+ */
+export async function extractMultipleThumbnails(
+  videoPath: string,
+  timestamps: number[],
+  outputDir: string,
+  baseFilename: string
+): Promise<string[]> {
+  const thumbnailPaths: string[] = [];
+  
+  // Ensure output directory exists
+  if (!fs.existsSync(outputDir)) {
+    fs.mkdirSync(outputDir, { recursive: true });
+  }
+
+  for (let i = 0; i < timestamps.length; i++) {
+    const timestamp = timestamps[i];
+    const filename = `${baseFilename}_segment_${i}_${Math.floor(timestamp)}s.jpg`;
+    const outputPath = path.join(outputDir, filename);
+    
+    try {
+      await extractThumbnail(videoPath, timestamp, outputPath);
+      thumbnailPaths.push(filename); // Return just filename, not full path
+    } catch (error) {
+      console.error(`Failed to extract thumbnail at ${timestamp}s:`, error);
+      // Continue with other thumbnails even if one fails
+      thumbnailPaths.push(''); // Empty string indicates failed extraction
+    }
+  }
+
+  return thumbnailPaths;
+}
+
+/**
  * Extract audio from video file for transcription
  */
-export function extractAudio(videoPath: string, audioOutputPath: string): Promise<string> {
+export function extractAudio(videoPath: string, outputPath: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const outputDir = path.dirname(audioOutputPath);
-    if (!fs.existsSync(outputDir)) {
-      fs.mkdirSync(outputDir, { recursive: true });
-    }
-
     ffmpeg(videoPath)
-      .output(audioOutputPath)
-      .audioCodec('libmp3lame')
-      .audioFrequency(44100)
-      .audioChannels(2)
+      .audioCodec('mp3')
+      .audioChannels(1)
+      .audioFrequency(16000)
+      .output(outputPath)
       .on('end', () => {
-        console.log(`Audio extracted: ${audioOutputPath}`);
-        resolve(audioOutputPath);
+        console.log(`Audio extracted: ${outputPath}`);
+        resolve(outputPath);
       })
       .on('error', (err) => {
         console.error(`Audio extraction failed: ${err.message}`);
@@ -137,3 +133,6 @@ export function extractAudio(videoPath: string, audioOutputPath: string): Promis
       .run();
   });
 }
+
+
+
