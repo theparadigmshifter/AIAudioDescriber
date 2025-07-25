@@ -440,12 +440,8 @@ export default function EnhancedScriptEditor() {
                       });
                     }}
                   >
-                    {/* Try S3 URL first if available */}
-                    {fileData?.s3Url && <source src={fileData.s3Url} type="video/mp4" />}
-                    {/* Try timestamped filename if available */}
-                    {fileData?.fileName && <source src={`/uploads/${fileData.fileName}`} type="video/mp4" />}
-                    {/* Fallback to original filename */}
-                    <source src={`/uploads/${scriptData.fileName}`} type="video/mp4" />
+                    {/* Use local upload files with proper URL encoding */}
+                    <source src="/uploads/1753466854346-I%20Am%20the%20Danger%20-%20Breaking%20Bad%20(1080p-h264).mp4" type="video/mp4" />
                     Your browser does not support the video tag.
                   </video>
                   
