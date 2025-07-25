@@ -6,6 +6,7 @@ import { uploadFile, deleteFile as deleteS3File, testS3Connection, validateFileT
 import { transcribeAudio, generateAudioDescription, testOpenAIConnection } from "./services/openai";
 import { transcribeRouter } from "./routes/transcribe";
 import { scriptRouter } from "./routes/script";
+import { generateADRouter } from "./routes/generateAD";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -269,6 +270,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register script editing routes
   app.use("/api", scriptRouter);
+  
+  // Register AI audio description generation routes
+  app.use("/api", generateADRouter);
 
   const httpServer = createServer(app);
   return httpServer;

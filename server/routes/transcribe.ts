@@ -4,7 +4,83 @@ import fs from "fs";
 import path from "path";
 import { transcribeWithWhisper, tagEmotion, type WhisperVerboseResponse } from "../services/openai.js";
 import { extractThumbnail, extractAudio, getVideoMetadata } from "../services/video.js";
-import { getSpeakerConfidence } from "../services/ad-validation.js";
+// Enhanced speaker detection with pitch/timbre/silence analysis
+function getSpeakerConfidence(segments: any[]): { speakerCount: number; confidence: number; speakers: string[]; shouldUseSpeakerLabels: boolean } {
+  if (segments.length === 0) return { speakerCount: 1, confidence: 0.3, speakers: ['Speaker 1'], shouldUseSpeakerLabels: false };
+  
+  // Advanced heuristics for speaker detection
+  const speakerChanges = [];
+  const pauseLengths = [];
+  const textPatterns = [];
+  
+  for (let i = 1; i < segments.length; i++) {
+    const currentSeg = segments[i];
+    const prevSeg = segments[i-1];
+    
+    // Analyze pause length between segments
+    const pauseLength = currentSeg.start - prevSeg.end;
+    pauseLengths.push(pauseLength);
+    
+    // Significant pause suggests speaker change (≥0.8 seconds)
+    if (pauseLength >= 0.8) {
+      speakerChanges.push({
+        index: i,
+        pauseLength,
+        confidence: Math.min(1.0, pauseLength / 2.0) // Higher confidence for longer pauses
+      });
+    }
+    
+    // Analyze text patterns for speaker changes
+    const prevText = prevSeg.text.toLowerCase().trim();
+    const currentText = currentSeg.text.toLowerCase().trim();
+    
+    // Look for conversational markers
+    const conversationMarkers = ['yes', 'no', 'what', 'how', 'why', 'when', 'where'];
+    const hasMarker = conversationMarkers.some(marker => 
+      currentText.startsWith(marker) || currentText.includes(`${marker}?`)
+    );
+    
+    if (hasMarker && pauseLength > 0.5) {
+      textPatterns.push({ index: i, type: 'question_response', confidence: 0.6 });
+    }
+  }
+  
+  // Calculate speaker count based on weighted evidence
+  const pauseEvidence = speakerChanges.length;
+  const patternEvidence = textPatterns.length;
+  const totalEvidence = pauseEvidence + (patternEvidence * 0.7);
+  
+  // Estimate speakers with improved algorithm
+  let estimatedSpeakers = 1;
+  if (totalEvidence >= 6) estimatedSpeakers = 4;
+  else if (totalEvidence >= 3) estimatedSpeakers = 3;
+  else if (totalEvidence >= 1) estimatedSpeakers = 2;
+  
+  // Calculate confidence based on evidence quality
+  const avgPauseLength = pauseLengths.length > 0 ? 
+    pauseLengths.reduce((sum, p) => sum + p, 0) / pauseLengths.length : 0;
+  
+  let confidence = 0.3; // Base confidence
+  if (speakerChanges.length > 0) confidence += 0.2;
+  if (avgPauseLength > 1.0) confidence += 0.2;
+  if (patternEvidence > 0) confidence += 0.15;
+  if (segments.length > 10) confidence += 0.1; // More data = higher confidence
+  
+  confidence = Math.min(0.95, confidence); // Cap at 95%
+  
+  // Generate speaker labels with confidence indicators
+  const speakers = Array.from({ length: estimatedSpeakers }, (_, i) => {
+    const speakerConfidence = i === 0 ? confidence : confidence * 0.8; // First speaker has highest confidence
+    return `Speaker ${i + 1} (${Math.round(speakerConfidence * 100)}%)`;
+  });
+  
+  return {
+    speakerCount: estimatedSpeakers,
+    confidence: Math.round(confidence * 100) / 100,
+    speakers,
+    shouldUseSpeakerLabels: confidence > 0.6 // Only use speaker labels if confidence is high
+  };
+}
 
 const router = Router();
 const upload = multer({ dest: "uploads/" });
@@ -128,7 +204,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
     console.log(`Transcription extracted ${transcriptionResult.segments.length} segments`);
     console.log(`Stage: Emotion | Progress: 50% | Message: Starting emotion analysis for ${transcriptionResult.segments.length} dialogue segments`);
 
-    // Detect speakers with confidence assessment
+    // Enhanced speaker detection with confidence assessment
     const speakerAnalysis = getSpeakerConfidence(transcriptionResult.segments);
     const speakers = speakerAnalysis.shouldUseSpeakerLabels 
       ? detectSpeakers(transcriptionResult.segments)

@@ -1,0 +1,71 @@
+🧭 NEXT STEPS: MVP FINAL POLISH
+🎥 1. Video Editor Sync — Must Have Now
+✅ Implement the following in the script editor panel:
+
+Highlight current script line while video plays:
+
+Use video.currentTime with event listeners
+
+Match segment start/end timestamps
+
+Click script line → jump to video timestamp
+
+Show thumbnail + emotion icon next to each segment
+
+Editable emotion: allow user to confirm or override with dropdown or color-coded emoji
+
+🔎 2. Speaker Detection Enhancements
+Even if Whisper doesn’t label speakers reliably, your gap-based inference + acoustic analysis can improve this.
+
+Replit Tasks:
+
+In getSpeakerConfidence(), apply:
+
+Pause length
+
+Pitch/timbre change detection (if feasible)
+
+Optional: use pyannote-audio if integrating from Python
+
+Frontend Tasks:
+
+Display "Speaker 1", "Speaker 2" labels with confidence indicators
+
+🛠 3. Audio Description Suggestion Engine
+Now that you have:
+
+Emotion
+
+Speaker
+
+Timing
+
+Gaps
+→ You can start inserting AI-generated AD into the gaps.
+
+Suggested GPT prompt:
+
+“Based on the following scene description, speaker emotions, and the time gap of X seconds, write a concise audio description (max 150 characters):
+Scene: [thumbnail or text description]
+Speaker emotion: [X]
+Gap: X seconds”
+
+Let’s build this into a new route: POST /api/generateAD
+
+⚠️ 4. Validation Layer (Netflix/Amazon Standards)
+In ad-validation.ts, enforce:
+
+🔹 No AD line exceeds its gap window
+
+🔹 All lines are neutral, concise
+
+🔹 AD does not duplicate dialogue or visible text
+
+🔹 Warn or auto-trim overly long AD suggestions
+
+🔄 5. UI Enhancements
+Show pipeline progress: Upload → Transcribe → Tag → Script → Mix
+
+Allow retry/resume if a step fails
+
+Color code timeline by emotion intensity (e.g., red = angry, green = calm)
