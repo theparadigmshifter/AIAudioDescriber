@@ -117,18 +117,42 @@ export async function extractMultipleThumbnails(
  */
 export function extractAudio(videoPath: string, outputPath: string): Promise<string> {
   return new Promise((resolve, reject) => {
+    // Ensure output directory exists
+    const outputDir = path.dirname(outputPath);
+    if (!fs.existsSync(outputDir)) {
+      fs.mkdirSync(outputDir, { recursive: true });
+    }
+
     ffmpeg(videoPath)
-      .audioCodec('mp3')
-      .audioChannels(1)
-      .audioFrequency(16000)
       .output(outputPath)
+      .audioCodec('libmp3lame') // Use libmp3lame instead of mp3
+      .audioFrequency(16000)
+      .audioChannels(1)
+      .format('mp3')
       .on('end', () => {
         console.log(`Audio extracted: ${outputPath}`);
         resolve(outputPath);
       })
       .on('error', (err) => {
         console.error(`Audio extraction failed: ${err.message}`);
-        reject(err);
+        // Fallback to wav format if mp3 fails
+        console.log('Attempting fallback to WAV format...');
+        ffmpeg(videoPath)
+          .output(outputPath.replace('.mp3', '.wav'))
+          .audioCodec('pcm_s16le')
+          .audioFrequency(16000)
+          .audioChannels(1)
+          .format('wav')
+          .on('end', () => {
+            const wavPath = outputPath.replace('.mp3', '.wav');
+            console.log(`Audio extracted (WAV fallback): ${wavPath}`);
+            resolve(wavPath);
+          })
+          .on('error', (fallbackErr) => {
+            console.error(`WAV fallback also failed: ${fallbackErr.message}`);
+            reject(fallbackErr);
+          })
+          .run();
       })
       .run();
   });
