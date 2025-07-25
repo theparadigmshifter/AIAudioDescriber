@@ -123,8 +123,8 @@ export function MediaDropzone() {
       // Create script segments from enhanced transcription with speaker info and thumbnails
       const segments = transcribeResponse.segments?.map((segment: any, index: number) => ({
         fileId: uploadResponse.id,
-        startTime: segment.start || index * 10,
-        endTime: segment.end || (index + 1) * 10,
+        startTime: Math.floor(segment.start || index * 10), // Convert to integer
+        endTime: Math.floor(segment.end || (index + 1) * 10), // Convert to integer
         originalText: segment.text || `Segment ${index + 1}`,
         emotion: segment.emotion || 'neutral',
         speaker: segment.speaker || `Speaker ${index % 2 + 1}`,
@@ -149,7 +149,8 @@ export function MediaDropzone() {
 
       // Create script segments
       for (const segment of segments) {
-        await apiRequest('POST', '/api/script/segments', segment);
+        const segmentRes = await apiRequest('POST', '/api/script/segments', segment);
+        await segmentRes.json(); // Consume response
       }
       
       setUploadProgress({ stage: 'script', progress: 100, message: 'Script generation completed' });
