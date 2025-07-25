@@ -154,11 +154,22 @@ function findDialogueGaps(segments: any[], minGapDuration: number = 0.5): Dialog
 
 router.post("/whisper", upload.single("file"), async (req, res) => {
   const file = req.file;
-  if (!file) return res.status(400).json({ error: "Missing file" });
+  const fileId = req.body.fileId;
+  
+  if (!file) {
+    return res.status(400).json({ error: "Missing file" });
+  }
+  
+  console.log(`Processing file: ${file.originalname} (${file.size} bytes) for transcription`);
 
   try {
     console.log(`Starting enhanced Whisper transcription for file: ${file.originalname}`);
     console.log(`Stage: Transcription | Progress: 10% | Message: Initializing Whisper API`);
+    
+    // Validate file exists and has content
+    if (!fs.existsSync(file.path) || file.size === 0) {
+      throw new Error(`Invalid file: ${file.originalname} - file does not exist or is empty`);
+    }
     
     // Check if it's a video file for thumbnail extraction
     const isVideo = file.mimetype?.startsWith('video/') || false;

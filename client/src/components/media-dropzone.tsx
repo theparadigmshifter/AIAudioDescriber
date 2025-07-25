@@ -90,18 +90,21 @@ export function MediaDropzone() {
       const formData = new FormData();
       formData.append('file', file);
       
-      const uploadResponse = await apiRequest('POST', '/api/files/upload', formData) as any;
+      const uploadRes = await apiRequest('POST', '/api/files/upload', formData);
+      const uploadResponse = await uploadRes.json();
       
       setUploadProgress({ stage: 'upload', progress: 100, message: 'Upload completed' });
       
-      // Stage 2: Transcription
-      setUploadProgress({ stage: 'transcription', progress: 0, message: 'Starting audio transcription...' });
+      // Stage 2: Transcription with file upload to whisper endpoint
+      setUploadProgress({ stage: 'transcription', progress: 0, message: 'Starting enhanced Whisper transcription...' });
       
-      const transcribeResponse = await apiRequest('POST', '/api/whisper', {
-        fileId: uploadResponse.id,
-        audioQuality: 'high',
-        processingMode: 'balanced'
-      }) as any;
+      // Create transcription request with the actual file
+      const transcribeFormData = new FormData();
+      transcribeFormData.append('file', file);
+      transcribeFormData.append('fileId', uploadResponse.id.toString());
+      
+      const transcribeRes = await apiRequest('POST', '/api/whisper', transcribeFormData);
+      const transcribeResponse = await transcribeRes.json();
       
       setUploadProgress({ stage: 'transcription', progress: 100, message: 'Transcription completed' });
       
@@ -120,8 +123,8 @@ export function MediaDropzone() {
       // Create script segments from enhanced transcription with speaker info and thumbnails
       const segments = transcribeResponse.segments?.map((segment: any, index: number) => ({
         fileId: uploadResponse.id,
-        startTime: Math.floor(segment.start || index * 10),
-        endTime: Math.floor(segment.end || (index + 1) * 10),
+        startTime: segment.start || index * 10,
+        endTime: segment.end || (index + 1) * 10,
         originalText: segment.text || `Segment ${index + 1}`,
         emotion: segment.emotion || 'neutral',
         speaker: segment.speaker || `Speaker ${index % 2 + 1}`,
