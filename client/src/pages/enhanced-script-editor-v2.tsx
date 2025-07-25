@@ -1,0 +1,641 @@
+import { useState, useRef, useEffect } from "react";
+import { useParams, Link } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { TimingValidator } from "@/components/timing-validator";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
+import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
+
+interface ScriptSegment {
+  id: number | string;
+  startTime: number;
+  endTime: number;
+  text: string;
+  emotion: string;
+  speaker?: string;
+  thumbnail?: string;
+  description: string;
+  isEditing: boolean;
+  type?: 'dialog' | 'ad' | 'ocr';
+  duration?: number;
+}
+
+interface ScriptData {
+  fileId: number;
+  fileName: string;
+  s3Url?: string;
+  segments: ScriptSegment[];
+  totalDuration: number;
+}
+
+export default function EnhancedScriptEditorV2() {
+  const params = useParams();
+  const fileId = parseInt(params.fileId || "0");
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const [editingSegments, setEditingSegments] = useState<Set<number>>(new Set());
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [currentSegmentIndex, setCurrentSegmentIndex] = useState(0);
+  const [segmentTexts, setSegmentTexts] = useState<Record<number, string>>({});
+  const [autoScroll, setAutoScroll] = useState(true);
+  const [showAISuggestions, setShowAISuggestions] = useState(false);
+  const [selectedSegmentForAI, setSelectedSegmentForAI] = useState<ScriptSegment | null>(null);
+  const [showSpeakerList, setShowSpeakerList] = useState(false);
+  const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
+  const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
+  const scriptContainerRef = useRef<HTMLDivElement>(null);
+
+  const { data: scriptData, isLoading } = useQuery<ScriptData>({
+    queryKey: [`/api/script/${fileId}`],
+    enabled: fileId > 0,
+  });
+
+  const { data: fileData } = useQuery({
+    queryKey: [`/api/files/${fileId}`],
+    enabled: fileId > 0,
+  });
+
+  // Get video source with S3 URL fallback
+  const videoSrc = scriptData?.s3Url || `/uploads/${fileData?.filename}`;
+
+  // Extract unique speakers
+  const uniqueSpeakers = scriptData?.segments
+    ? Array.from(new Set(scriptData.segments.map(s => s.speaker).filter(Boolean)))
+    : [];
+
+  // Video control functions
+  const togglePlayPause = () => {
+    if (videoRef.current) {
+      if (isPlaying) {
+        videoRef.current.pause();
+      } else {
+        videoRef.current.play();
+      }
+    }
+  };
+
+  const jumpToTime = (time: number) => {
+    if (videoRef.current) {
+      videoRef.current.currentTime = Math.max(0, Math.min(duration, time));
+      setCurrentTime(time);
+    }
+  };
+
+  const handleTimeUpdate = () => {
+    if (videoRef.current && autoScroll) {
+      const currentTime = videoRef.current.currentTime;
+      setCurrentTime(currentTime);
+      
+      // Find current segment
+      const currentSegment = scriptData?.segments.findIndex(segment => 
+        currentTime >= segment.startTime && currentTime <= segment.endTime
+      );
+      
+      if (currentSegment !== -1 && currentSegment !== currentSegmentIndex) {
+        setCurrentSegmentIndex(currentSegment);
+        
+        // Auto-scroll to current segment
+        if (scriptContainerRef.current) {
+          const segmentElement = scriptContainerRef.current.children[currentSegment] as HTMLElement;
+          if (segmentElement) {
+            segmentElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+      }
+    }
+  };
+
+  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (videoRef.current) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const newTime = (clickX / rect.width) * duration;
+      jumpToTime(newTime);
+    }
+  };
+
+  const handlePlaybackRateChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const rate = parseFloat(e.target.value);
+    setPlaybackRate(rate);
+    if (videoRef.current) {
+      videoRef.current.playbackRate = rate;
+    }
+  };
+
+  // Segment editing functions
+  const startEditing = (segmentId: number | string) => {
+    setEditingSegments(prev => new Set(prev).add(Number(segmentId)));
+    const segment = scriptData?.segments.find(s => s.id === segmentId);
+    if (segment) {
+      setSegmentTexts(prev => ({ 
+        ...prev, 
+        [segmentId]: segment.text || segment.description || '' 
+      }));
+    }
+  };
+
+  const handleCancel = (segmentId: number | string) => {
+    setEditingSegments(prev => {
+      const newSet = new Set(prev);
+      newSet.delete(Number(segmentId));
+      return newSet;
+    });
+    setSegmentTexts(prev => {
+      const newTexts = { ...prev };
+      delete newTexts[segmentId];
+      return newTexts;
+    });
+  };
+
+  const handleSave = async (segmentId: number | string) => {
+    const newText = segmentTexts[segmentId];
+    if (!newText?.trim()) return;
+
+    try {
+      await apiRequest('PUT', `/api/script/${fileId}/segments/${segmentId}`, {
+        text: newText.trim()
+      });
+
+      setEditingSegments(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(Number(segmentId));
+        return newSet;
+      });
+      
+      queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+      
+      toast({
+        title: "Segment Updated",
+        description: "The segment has been saved successfully.",
+      });
+    } catch (error) {
+      toast({
+        title: "Save Failed",
+        description: "Failed to save the segment changes.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  // AI Suggestions functionality
+  const openAISuggestions = (segment: ScriptSegment) => {
+    setSelectedSegmentForAI(segment);
+    setShowAISuggestions(true);
+  };
+
+  const openNetflixCompliance = (segment: ScriptSegment) => {
+    setSelectedSegmentForCompliance(segment);
+    setShowNetflixCompliance(true);
+  };
+
+  const handleAISuggestionSelect = (description: string) => {
+    if (selectedSegmentForAI) {
+      setSegmentTexts(prev => ({ 
+        ...prev, 
+        [selectedSegmentForAI.id]: description 
+      }));
+      handleSave(selectedSegmentForAI.id);
+    }
+  };
+
+  // Utility functions
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const getEmotionColor = (emotion: string): string => {
+    const colors: Record<string, string> = {
+      'happy': 'bg-yellow-100 text-yellow-800 border-yellow-200',
+      'sad': 'bg-blue-100 text-blue-800 border-blue-200',
+      'angry': 'bg-red-100 text-red-800 border-red-200',
+      'neutral': 'bg-gray-100 text-gray-800 border-gray-200',
+      'excited': 'bg-orange-100 text-orange-800 border-orange-200',
+      'calm': 'bg-green-100 text-green-800 border-green-200',
+      'intense': 'bg-purple-100 text-purple-800 border-purple-200',
+      'menacing': 'bg-red-200 text-red-900 border-red-300',
+      'powerful': 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    };
+    return colors[emotion] || colors['neutral'];
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          </div>
+          <p className="text-gray-600 font-medium">Loading Script Editor...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!scriptData) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Script Not Found</h2>
+          <p className="text-gray-500 mb-4">The requested script could not be loaded.</p>
+          <Link href="/">
+            <Button>
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Library
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      {/* Clean Header */}
+      <div className="sticky top-0 z-50 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200 dark:border-gray-700 shadow-sm">
+        <div className="max-w-full px-6">
+          <div className="flex items-center justify-between h-14">
+            <div className="flex items-center space-x-4">
+              <Link href="/">
+                <Button variant="ghost" size="sm" className="hover:bg-gray-100 dark:hover:bg-gray-800">
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Library
+                </Button>
+              </Link>
+              <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
+              <h1 className="text-lg font-semibold text-gray-900 dark:text-white truncate max-w-md">
+                {scriptData.fileName}
+              </h1>
+            </div>
+            
+            <div className="flex items-center space-x-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowSpeakerList(!showSpeakerList)}
+                className="text-sm"
+              >
+                <Users className="h-4 w-4 mr-1.5" />
+                Speakers
+              </Button>
+              
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setAutoScroll(!autoScroll)}
+                className={`text-sm ${autoScroll ? 'bg-blue-50 border-blue-200 text-blue-700' : ''}`}
+              >
+                Auto-scroll: {autoScroll ? 'ON' : 'OFF'}
+              </Button>
+              
+              <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
+                <Save className="h-4 w-4 mr-1.5" />
+                Save All
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Layout - Two Columns */}
+      <div className="flex h-[calc(100vh-3.5rem)]">
+        {/* Left Column - Script Editor (75%) */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Script Content */}
+          <div className="flex-1 overflow-hidden">
+            <div 
+              ref={scriptContainerRef}
+              className="h-full overflow-y-auto px-6 py-6 space-y-3"
+              style={{ 
+                scrollbarWidth: 'none', 
+                msOverflowStyle: 'none',
+                WebkitScrollbar: { display: 'none' }
+              }}
+            >
+              {scriptData.segments.map((segment, index) => (
+                <div
+                  key={segment.id}
+                  className={`group relative transition-all duration-200 ${
+                    currentSegmentIndex === index ? 'scale-[1.01]' : ''
+                  }`}
+                >
+                  <Card className={`relative border-l-4 transition-all duration-200 ${
+                    segment.type === 'dialog' 
+                      ? 'border-l-blue-500 bg-blue-50/30 dark:bg-blue-900/10' 
+                      : segment.type === 'ad'
+                      ? 'border-l-purple-500 bg-purple-50/30 dark:bg-purple-900/10'
+                      : 'border-l-green-500 bg-green-50/30 dark:bg-green-900/10'
+                  } ${
+                    currentSegmentIndex === index 
+                      ? 'shadow-lg ring-2 ring-blue-200 dark:ring-blue-800' 
+                      : 'hover:shadow-md'
+                  }`}>
+                    <CardContent className="p-4">
+                      {/* Segment Header */}
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center space-x-3">
+                          {/* Speaker Name - Clean Design */}
+                          <Badge 
+                            variant={segment.type === 'dialog' ? 'default' : segment.type === 'ad' ? 'secondary' : 'outline'}
+                            className="text-sm font-medium px-3 py-1"
+                          >
+                            {segment.type === 'dialog' 
+                              ? segment.speaker || 'Unknown Speaker'
+                              : segment.type === 'ad' 
+                              ? 'Audio Description' 
+                              : 'Text on Screen'}
+                          </Badge>
+                          
+                          {/* Timing */}
+                          <span className="text-xs text-gray-500 font-mono bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">
+                            {formatTime(segment.startTime)} → {formatTime(segment.endTime)}
+                          </span>
+                          
+                          {/* Emotion Tag */}
+                          {segment.type === 'dialog' && segment.emotion && (
+                            <Badge 
+                              variant="outline" 
+                              className={`text-xs ${getEmotionColor(segment.emotion)}`}
+                            >
+                              {segment.emotion}
+                            </Badge>
+                          )}
+                        </div>
+                        
+                        {/* Actions */}
+                        <div className="flex items-center space-x-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => jumpToTime(segment.startTime)}
+                            className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
+                          >
+                            Jump
+                          </Button>
+                          
+                          {segment.type === 'ad' && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openAISuggestions(segment)}
+                                className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
+                              >
+                                <Wand2 className="h-3 w-3 mr-1" />
+                                AI
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openNetflixCompliance(segment)}
+                                className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 h-7 text-red-600"
+                              >
+                                Netflix
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      
+                      {/* Segment Content */}
+                      {segment.type === 'dialog' ? (
+                        /* Dialog - Read Only */
+                        <div className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+                          <div className="text-sm text-gray-900 dark:text-white leading-relaxed">
+                            {segment.text}
+                          </div>
+                        </div>
+                      ) : (
+                        /* Editable Segments */
+                        <div className="space-y-3">
+                          {editingSegments.has(Number(segment.id)) ? (
+                            <div className="space-y-3">
+                              <textarea
+                                value={segmentTexts[segment.id] || segment.text || segment.description || ''}
+                                onChange={(e) => setSegmentTexts(prev => ({ ...prev, [segment.id]: e.target.value }))}
+                                className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-800 dark:text-white text-sm"
+                                rows={3}
+                                placeholder={`Enter ${segment.type === 'ad' ? 'audio description' : 'text content'}...`}
+                              />
+                              <div className="flex items-center justify-between">
+                                <div className="text-xs text-gray-500">
+                                  <TimingValidator 
+                                    text={segmentTexts[segment.id] || segment.text || segment.description || ''}
+                                    duration={segment.endTime - segment.startTime}
+                                  />
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleCancel(segment.id)}
+                                    className="text-xs px-2 py-1 h-7"
+                                  >
+                                    <X className="h-3 w-3 mr-1" />
+                                    Cancel
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleSave(segment.id)}
+                                    className="text-xs px-2 py-1 h-7 bg-blue-600 hover:bg-blue-700"
+                                  >
+                                    <Check className="h-3 w-3 mr-1" />
+                                    Save
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div 
+                              className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                              onClick={() => startEditing(segment.id)}
+                            >
+                              <div className="text-sm text-gray-900 dark:text-white leading-relaxed">
+                                {segment.text || segment.description || (
+                                  <span className="text-gray-400 italic">
+                                    Click to add {segment.type === 'ad' ? 'audio description' : 'text content'}...
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        
+        {/* Right Column - Fixed Video Player (25%) */}
+        <div className="w-1/4 border-l border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex flex-col">
+          {/* Video Player - Fixed Position */}
+          <div className="flex-shrink-0 p-4">
+            <Card className="overflow-hidden shadow-lg">
+              <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
+                {videoSrc ? (
+                  <video
+                    ref={videoRef}
+                    src={videoSrc}
+                    className="w-full h-full object-contain"
+                    onTimeUpdate={handleTimeUpdate}
+                    onLoadedData={() => {
+                      if (videoRef.current) {
+                        setDuration(videoRef.current.duration);
+                      }
+                    }}
+                    onPlay={() => setIsPlaying(true)}
+                    onPause={() => setIsPlaying(false)}
+                    controls={false}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-white">
+                    <div className="text-center text-xs">
+                      <Play className="w-6 h-6 mx-auto mb-2" />
+                      <p>Video not available</p>
+                    </div>
+                  </div>
+                )}
+                
+                {/* Compact Video Controls */}
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 to-transparent p-3">
+                  <div className="space-y-2">
+                    {/* Progress Bar */}
+                    <div 
+                      className="w-full bg-white/20 rounded-full h-1.5 cursor-pointer"
+                      onClick={handleSeek}
+                    >
+                      <div 
+                        className="bg-blue-500 h-1.5 rounded-full transition-all duration-100"
+                        style={{ width: `${(currentTime / duration) * 100}%` }}
+                      />
+                    </div>
+                    
+                    {/* Controls */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={togglePlayPause}
+                          className="text-white hover:bg-white/20 h-7 w-7 p-0"
+                        >
+                          {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                        </Button>
+                        
+                        <span className="text-white text-xs font-mono">
+                          {formatTime(currentTime)} / {formatTime(duration)}
+                        </span>
+                      </div>
+                      
+                      <select
+                        value={playbackRate}
+                        onChange={handlePlaybackRateChange}
+                        className="bg-white/20 text-white text-xs rounded px-1.5 py-0.5 border-none outline-none"
+                      >
+                        <option value={0.75} className="text-black">0.75x</option>
+                        <option value={1} className="text-black">1x</option>
+                        <option value={1.25} className="text-black">1.25x</option>
+                        <option value={1.5} className="text-black">1.5x</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
+          
+          {/* Video Info Panel */}
+          <div className="p-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="space-y-3">
+              <div className="text-sm">
+                <div className="font-medium text-gray-900 dark:text-white mb-2">Playback Info</div>
+                <div className="space-y-1 text-xs text-gray-600 dark:text-gray-400">
+                  <div>Duration: {formatTime(duration)}</div>
+                  <div>Current: {formatTime(currentTime)}</div>
+                  <div>Segment: {currentSegmentIndex + 1} of {scriptData.segments.length}</div>
+                  <div>Auto-scroll: {autoScroll ? 'Active' : 'Disabled'}</div>
+                </div>
+              </div>
+              
+              {uniqueSpeakers.length > 0 && (
+                <div className="text-sm">
+                  <div className="font-medium text-gray-900 dark:text-white mb-2">Speakers</div>
+                  <div className="space-y-1">
+                    {uniqueSpeakers.slice(0, 3).map(speaker => (
+                      <Badge key={speaker} variant="outline" className="text-xs mr-1 mb-1">
+                        {speaker}
+                      </Badge>
+                    ))}
+                    {uniqueSpeakers.length > 3 && (
+                      <Badge variant="outline" className="text-xs">
+                        +{uniqueSpeakers.length - 3} more
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* AI Suggestions Panel */}
+      {showAISuggestions && selectedSegmentForAI && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden">
+            <AISuggestionPanel
+              segment={selectedSegmentForAI}
+              context={{
+                previousSegment: undefined,
+                nextSegment: undefined
+              }}
+              onSuggestionSelect={handleAISuggestionSelect}
+              onClose={() => setShowAISuggestions(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Netflix Compliance Panel */}
+      {showNetflixCompliance && selectedSegmentForCompliance && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden">
+            <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+              <h3 className="text-lg font-semibold">Netflix Compliance Check</h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowNetflixCompliance(false)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="p-6">
+              <NetflixCompliancePanel
+                description={selectedSegmentForCompliance.text || selectedSegmentForCompliance.description || ''}
+                duration={selectedSegmentForCompliance.endTime - selectedSegmentForCompliance.startTime}
+                onValidationComplete={(result) => {
+                  console.log('Netflix compliance result:', result);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

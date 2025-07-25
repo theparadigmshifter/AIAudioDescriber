@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
 // Removed test upload page - functionality consolidated
 import EnhancedScriptEditor from "@/pages/enhanced-script-editor";
+import EnhancedScriptEditorV2 from "@/pages/enhanced-script-editor-v2";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -13,7 +14,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       {/* Test upload functionality moved to main interface */}
-      <Route path="/enhanced-script-editor/:fileId" component={EnhancedScriptEditor} />
+      <Route path="/enhanced-script-editor/:fileId" component={EnhancedScriptEditorV2} />
       <Route component={NotFound} />
     </Switch>
   );
