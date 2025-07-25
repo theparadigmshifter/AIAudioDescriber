@@ -2,6 +2,7 @@ import ffmpeg from 'fluent-ffmpeg';
 import fs from 'fs';
 import path from 'path';
 import { promisify } from 'util';
+import { OCRService } from './ocr-service.js';
 
 const writeFile = promisify(fs.writeFile);
 const mkdir = promisify(fs.mkdir);
@@ -192,6 +193,26 @@ export class SpeakerDetectionService {
             .save(thumbnailPath);
         });
         
+        // Extract text from thumbnail using OCR
+        try {
+          const ocrResult = await OCRService.extractTextFromThumbnail(
+            thumbnailPath, 
+            timestamp
+          );
+          
+          if (ocrResult && ocrResult.text.length > 0) {
+            console.log(`[OCR] Extracted text from ${thumbnailPath}: "${ocrResult.text}" (confidence: ${Math.round(ocrResult.confidence * 100)}%)`);
+            
+            // Add OCR text to segment metadata if confidence is high
+            if (ocrResult.confidence > 0.7) {
+              (segment as any)['ocrText'] = ocrResult.text;
+              (segment as any)['ocrConfidence'] = ocrResult.confidence;
+            }
+          }
+        } catch (ocrError) {
+          console.log(`[OCR] Failed to extract text from ${thumbnailPath}:`, ocrError);
+        }
+
         thumbnails[segment.speaker] = thumbnailPath;
       } catch (error) {
         console.error(`[Speaker Detection] Failed to generate thumbnail for ${segment.speaker}:`, error);
