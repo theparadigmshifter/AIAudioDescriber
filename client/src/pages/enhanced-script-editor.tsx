@@ -44,6 +44,8 @@ export default function EnhancedScriptEditor() {
   const [playbackRate, setPlaybackRate] = useState(1);
   const [currentSegmentIndex, setCurrentSegmentIndex] = useState(0);
   const [segmentTexts, setSegmentTexts] = useState<Record<number, string>>({});
+  const [autoScroll, setAutoScroll] = useState(true);
+  const scriptContainerRef = useRef<HTMLDivElement>(null);
 
   const { data: scriptData, isLoading, error } = useQuery<ScriptData>({
     queryKey: [`/api/script/${fileId}`],
@@ -76,13 +78,30 @@ export default function EnhancedScriptEditor() {
     };
   }, []);
 
-  // Update current segment based on video time
+  // Update current segment based on video time and auto-scroll
   useEffect(() => {
     if (!scriptData?.segments) return;
     
     const segmentIndex = scriptData.segments.findIndex(segment => 
       currentTime >= segment.startTime && currentTime < segment.endTime
     );
+    
+    if (segmentIndex !== -1 && segmentIndex !== currentSegmentIndex) {
+      setCurrentSegmentIndex(segmentIndex);
+      
+      // Auto-scroll to active segment
+      if (autoScroll && scriptContainerRef.current) {
+        const activeSegmentElement = scriptContainerRef.current.querySelector(
+          `[data-segment-index="${segmentIndex}"]`
+        );
+        if (activeSegmentElement) {
+          activeSegmentElement.scrollIntoView({ 
+            behavior: 'smooth', 
+            block: 'center' 
+          });
+        }
+      }
+    }
     
     if (segmentIndex !== -1) {
       setCurrentSegmentIndex(segmentIndex);
@@ -151,6 +170,10 @@ export default function EnhancedScriptEditor() {
     if (!scriptData?.segments[segmentIndex]) return;
     jumpToTime(scriptData.segments[segmentIndex].startTime);
     setCurrentSegmentIndex(segmentIndex);
+    
+    // Temporarily disable auto-scroll when manually jumping
+    setAutoScroll(false);
+    setTimeout(() => setAutoScroll(true), 2000);
   };
 
   const handleSeek = (value: number[]) => {
@@ -441,26 +464,81 @@ export default function EnhancedScriptEditor() {
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4 max-h-[600px] overflow-y-auto">
+              <CardContent 
+                ref={scriptContainerRef}
+                className="space-y-4 max-h-[600px] overflow-y-auto"
+              >
+                <div className="mb-4 flex items-center justify-between">
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    onClick={() => setAutoScroll(!autoScroll)}
+                    className={autoScroll ? 'bg-blue-50 border-blue-300' : ''}
+                  >
+                    Auto-scroll: {autoScroll ? 'ON' : 'OFF'}
+                  </Button>
+                  <div className="text-sm text-gray-500">
+                    Active segment: {currentSegmentIndex + 1} of {scriptData.segments.length}
+                  </div>
+                </div>
+                
                 {scriptData.segments.map((segment, index) => (
                   <div
                     key={segment.id}
+                    data-segment-index={index}
                     className={`border rounded-lg p-4 transition-all ${
-                      index === currentSegmentIndex ? 'border-blue-500 bg-blue-50' : 'border-gray-200'
+                      index === currentSegmentIndex 
+                        ? 'border-blue-500 bg-blue-50 shadow-md ring-2 ring-blue-200' 
+                        : 'border-gray-200 hover:border-gray-300'
                     }`}
                   >
-                    {/* Segment Header */}
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center space-x-3">
-                        <span 
-                          className="text-sm text-gray-500 cursor-pointer hover:text-blue-600"
-                          onClick={() => jumpToSegment(index)}
-                        >
-                          {formatTime(segment.startTime)} - {formatTime(segment.endTime)}
-                        </span>
-                        <Badge variant="outline" className={getEmotionColor(segment.emotion)}>
-                          {segment.emotion}
-                        </Badge>
+                    {/* Segment Header with Thumbnail */}
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex items-start space-x-3">
+                        {/* Emotion Thumbnail for video segments */}
+                        {segment.thumbnail && (
+                          <div className="flex-shrink-0">
+                            <img
+                              src={segment.thumbnail}
+                              alt={`${segment.emotion} emotion thumbnail`}
+                              className="w-20 h-15 object-cover rounded cursor-pointer hover:shadow-lg transition-shadow border"
+                              onClick={() => jumpToSegment(index)}
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+                        
+                        <div className="flex flex-col space-y-2">
+                          <div className="flex items-center space-x-3">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => jumpToSegment(index)}
+                              className="text-blue-600 hover:text-blue-800 hover:bg-blue-50"
+                            >
+                              <Play className="w-3 h-3 mr-1" />
+                              Go to {formatTime(segment.startTime)}
+                            </Button>
+                            <Badge variant="outline" className={getEmotionColor(segment.emotion)}>
+                              {segment.emotion}
+                            </Badge>
+                            {segment.speaker && (
+                              <Badge variant="secondary" className="text-xs">
+                                {segment.speaker}
+                              </Badge>
+                            )}
+                            {index === currentSegmentIndex && (
+                              <Badge variant="default" className="bg-blue-600 animate-pulse">
+                                ▶ Active
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="text-xs text-gray-400">
+                            {formatTime(segment.startTime)} - {formatTime(segment.endTime)}
+                          </span>
+                        </div>
                       </div>
                       <div className="flex items-center space-x-2">
                         {editingSegments.has(segment.id) ? (
