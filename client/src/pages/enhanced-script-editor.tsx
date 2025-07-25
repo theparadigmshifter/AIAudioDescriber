@@ -18,6 +18,8 @@ interface ScriptSegment {
   endTime: number;
   text: string;
   emotion: string;
+  speaker?: string;
+  thumbnail?: string;
   description: string;
   isEditing: boolean;
 }
@@ -196,7 +198,7 @@ export default function EnhancedScriptEditor() {
   };
 
   const handleEdit = (segmentId: number, currentDescription: string) => {
-    setEditingSegments(prev => new Set([...prev, segmentId]));
+    setEditingSegments(prev => new Set([...Array.from(prev), segmentId]));
     setSegmentTexts(prev => ({ ...prev, [segmentId]: currentDescription }));
   };
 
@@ -210,7 +212,7 @@ export default function EnhancedScriptEditor() {
     
     updateMutation.mutate(updatedSegments);
     setEditingSegments(prev => {
-      const next = new Set([...prev]);
+      const next = new Set([...Array.from(prev)]);
       next.delete(segmentId);
       return next;
     });
@@ -218,7 +220,7 @@ export default function EnhancedScriptEditor() {
 
   const handleCancel = (segmentId: number) => {
     setEditingSegments(prev => {
-      const next = new Set([...prev]);
+      const next = new Set([...Array.from(prev)]);
       next.delete(segmentId);
       return next;
     });
