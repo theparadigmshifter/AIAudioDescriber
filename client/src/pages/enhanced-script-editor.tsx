@@ -421,8 +421,14 @@ export default function EnhancedScriptEditor() {
                     poster="/api/placeholder/640/360"
                     preload="metadata"
                     controls={false}
+                    onError={(e) => {
+                      console.error('Video load error:', e);
+                      console.log('Trying to load:', `/uploads/${scriptData.fileName}`);
+                    }}
                   >
                     <source src={`/uploads/${scriptData.fileName}`} type="video/mp4" />
+                    <source src={`/uploads/${scriptData.fileName}`} type="video/webm" />
+                    <source src={`/uploads/${scriptData.fileName}`} type="video/ogg" />
                     Your browser does not support the video tag.
                   </video>
                   
@@ -587,17 +593,21 @@ export default function EnhancedScriptEditor() {
                     }`}
                   >
                     {/* Segment Header with Thumbnail */}
-                    <div className="flex items-start justify-between mb-3">
+                    {/* Visual separation: Dialog vs AD segments */}
+                    <div className={`flex items-start justify-between mb-3 ${
+                      segment.text ? 'border-l-4 border-l-blue-500 pl-3' : 'border-l-4 border-l-purple-500 pl-3'
+                    }`}>
                       <div className="flex items-start space-x-3">
                         {/* Emotion Thumbnail for video segments */}
                         {segment.thumbnail && (
                           <div className="flex-shrink-0">
                             <img
-                              src={segment.thumbnail}
+                              src={`/thumbnails/${segment.thumbnail}`}
                               alt={`${segment.emotion} emotion thumbnail`}
                               className="w-20 h-15 object-cover rounded cursor-pointer hover:shadow-lg transition-shadow border"
                               onClick={() => jumpToSegment(index)}
                               onError={(e) => {
+                                console.log('Thumbnail load error:', e.currentTarget.src);
                                 e.currentTarget.style.display = 'none';
                               }}
                             />
@@ -615,6 +625,14 @@ export default function EnhancedScriptEditor() {
                               <Play className="w-3 h-3 mr-1" />
                               Go to {formatTime(segment.startTime)}
                             </Button>
+                            
+                            {/* Segment type indicator */}
+                            <Badge 
+                              variant={segment.text ? "default" : "secondary"}
+                              className={segment.text ? "bg-blue-100 text-blue-800" : "bg-purple-100 text-purple-800"}
+                            >
+                              {segment.text ? "📢 Dialog" : "🎭 Audio Description"}
+                            </Badge>
                             
                             {/* Enhanced Emotion Tag with Edit Capability */}
                             <EmotionTag
@@ -649,95 +667,113 @@ export default function EnhancedScriptEditor() {
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center space-x-2">
-                        {editingSegments.has(segment.id) ? (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleSave(segment.id)}
-                              className="text-green-600 hover:text-green-700"
-                            >
-                              <Check className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleCancel(segment.id)}
-                              className="text-gray-400 hover:text-gray-600"
-                            >
-                              <X className="w-4 h-4" />
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleEdit(segment.id, segment.description)}
-                              className="text-gray-400 hover:text-blue-600"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => regenerateWithAI(segment.id, index)}
-                              disabled={regenerateMutation.isPending}
-                              className="text-gray-400 hover:text-purple-600"
-                              title="Rewrite with AI"
-                            >
-                              {regenerateMutation.isPending ? (
-                                <RefreshCw className="w-4 h-4 animate-spin" />
-                              ) : (
-                                <RotateCcw className="w-4 h-4" />
-                              )}
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Original Text */}
-                    <div className="mb-3">
-                      <p className="text-sm text-gray-600 italic">"{segment.text}"</p>
-                    </div>
-
-                    {/* Audio Description with Timing Validation */}
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="text-sm text-gray-600 font-medium">Audio description:</p>
-                        {!editingSegments.has(segment.id) && (
-                          <TimingValidator
-                            description={segment.description}
-                            availableTime={getAvailableTimeForSegment(index)}
-                            className="text-xs"
-                          />
-                        )}
-                      </div>
-                      
-                      {editingSegments.has(segment.id) ? (
-                        <div className="space-y-3">
-                          <Textarea
-                            value={segmentTexts[segment.id] || segment.description}
-                            onChange={(e) => setSegmentTexts(prev => ({ ...prev, [segment.id]: e.target.value }))}
-                            className="min-h-[100px] resize-none"
-                            placeholder="Enter audio description..."
-                          />
-                          
-                          {/* Live Timing Validation During Editing */}
-                          <TimingValidator
-                            description={segmentTexts[segment.id] || segment.description}
-                            availableTime={getAvailableTimeForSegment(index)}
-                            onAutoTruncate={() => autoTruncateDescription(segment.id)}
-                          />
+                      {/* Only show edit controls for AD segments (description-only), not dialog segments */}
+                      {!segment.text && (
+                        <div className="flex items-center space-x-2">
+                          {editingSegments.has(segment.id) ? (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleSave(segment.id)}
+                                className="text-green-600 hover:text-green-700"
+                              >
+                                <Check className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleCancel(segment.id)}
+                                className="text-gray-400 hover:text-gray-600"
+                              >
+                                <X className="w-4 h-4" />
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleEdit(segment.id, segment.description)}
+                                className="text-gray-400 hover:text-blue-600"
+                                title="Edit Audio Description"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => regenerateWithAI(segment.id, index)}
+                                disabled={regenerateMutation.isPending}
+                                className="text-gray-400 hover:text-purple-600"
+                                title="Rewrite with AI"
+                              >
+                                {regenerateMutation.isPending ? (
+                                  <RefreshCw className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <RotateCcw className="w-4 h-4" />
+                                )}
+                              </Button>
+                            </>
+                          )}
                         </div>
-                      ) : (
-                        <p className="text-sm text-gray-700 leading-relaxed bg-green-50 p-3 rounded border border-green-200">
-                          {segment.description}
-                        </p>
+                      )}
+                      
+                      {/* Read-only indicator for dialog segments */}
+                      {segment.text && (
+                        <div className="flex items-center space-x-2">
+                          <Badge variant="outline" className="text-xs text-gray-500">
+                            🔒 Read-only Dialog
+                          </Badge>
+                        </div>
                       )}
                     </div>
+
+                    {/* Dialog Text (Read-only) */}
+                    {segment.text && (
+                      <div className="mb-3 bg-blue-50 p-3 rounded border border-blue-200">
+                        <p className="text-sm text-blue-800 font-medium mb-1">Dialog:</p>
+                        <p className="text-sm text-blue-700 italic">"{segment.text}"</p>
+                      </div>
+                    )}
+
+                    {/* Audio Description (Editable only for AD segments) */}
+                    {!segment.text && (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <p className="text-sm text-purple-600 font-medium">Audio Description:</p>
+                          {!editingSegments.has(segment.id) && (
+                            <TimingValidator
+                              description={segment.description}
+                              availableTime={getAvailableTimeForSegment(index)}
+                              className="text-xs"
+                            />
+                          )}
+                        </div>
+                        
+                        {editingSegments.has(segment.id) ? (
+                          <div className="space-y-3">
+                            <Textarea
+                              value={segmentTexts[segment.id] || segment.description}
+                              onChange={(e) => setSegmentTexts(prev => ({ ...prev, [segment.id]: e.target.value }))}
+                              className="min-h-[100px] resize-none"
+                              placeholder="Enter audio description..."
+                            />
+                            
+                            {/* Live Timing Validation During Editing */}
+                            <TimingValidator
+                              description={segmentTexts[segment.id] || segment.description}
+                              availableTime={getAvailableTimeForSegment(index)}
+                              onAutoTruncate={() => autoTruncateDescription(segment.id)}
+                            />
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-700 leading-relaxed bg-purple-50 p-3 rounded border border-purple-200">
+                            {segment.description}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </CardContent>

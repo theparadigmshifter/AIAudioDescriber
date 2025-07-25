@@ -29,6 +29,7 @@ export function MediaDropzone() {
   const queryClient = useQueryClient();
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [mediaPreview, setMediaPreview] = useState<MediaPreview | null>(null);
+  const [uploadMode, setUploadMode] = useState<'auto' | 'manual'>('auto');
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const formatFileSize = (bytes: number): string => {
@@ -249,6 +250,11 @@ export function MediaDropzone() {
 
   const handleUpload = () => {
     if (mediaPreview) {
+      // Add upload mode to form data
+      const formData = new FormData();
+      formData.append('file', mediaPreview.file);
+      formData.append('mode', uploadMode);
+      
       uploadMutation.mutate(mediaPreview.file);
     }
   };
@@ -282,6 +288,43 @@ export function MediaDropzone() {
     <Card className="shadow-sm border border-gray-200">
       <CardContent className="p-6">
         <div className="space-y-6">
+          {/* Upload Mode Toggle */}
+          {!mediaPreview && !uploadProgress && (
+            <div className="flex items-center justify-center space-x-4 p-4 bg-gray-50 rounded-lg">
+              <span className="text-sm font-medium text-gray-700">Processing Mode:</span>
+              <div className="flex items-center space-x-2">
+                <Button
+                  size="sm"
+                  variant={uploadMode === 'auto' ? 'default' : 'outline'}
+                  onClick={() => setUploadMode('auto')}
+                  className="text-xs"
+                >
+                  🤖 Auto AD Generation
+                </Button>
+                <Button
+                  size="sm"
+                  variant={uploadMode === 'manual' ? 'default' : 'outline'}
+                  onClick={() => setUploadMode('manual')}
+                  className="text-xs"
+                >
+                  ✏️ Manual Edit Mode
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Mode Description */}
+          {!mediaPreview && !uploadProgress && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <p className="text-sm text-blue-800">
+                {uploadMode === 'auto' 
+                  ? '🤖 Auto AD: AI will automatically generate audio descriptions for dialogue gaps'
+                  : '✏️ Manual Mode: Upload transcription only, you write audio descriptions manually'
+                }
+              </p>
+            </div>
+          )}
+
           {/* Dropzone */}
           {!mediaPreview && (
             <div

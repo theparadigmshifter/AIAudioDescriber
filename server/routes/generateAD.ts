@@ -35,9 +35,9 @@ router.post("/generateAD", async (req, res) => {
     const generatedADs = [];
 
     for (const gap of gaps) {
-      // Calculate timing constraints: ~3 words per second for natural speech
-      const maxWords = Math.floor(gap.duration * 3);
-      const maxCharacters = Math.floor(gap.duration * 25); // ~25 characters per second for natural speech
+      // Enforce gap-based character limit: ~2.8 words per second for natural AD speech
+      const maxWords = Math.floor(gap.duration * 2.8);
+      const maxCharacters = Math.floor(gap.duration * 18); // More conservative character limit
 
       // Build context for AI prompt
       const emotionContext = gap.precedingEmotion && gap.followingEmotion 
@@ -60,10 +60,10 @@ router.post("/generateAD", async (req, res) => {
           },
           {
             role: "user", 
-            content: `Write an audio description for a ${gap.duration.toFixed(1)}-second gap in dialogue. Use no more than ${maxWords} words (about ${maxCharacters} characters). Scene emotion: ${emotionContext}. Style: ${styleInstructions[style]} Return only the description text, no quotes or formatting.`
+            content: `Describe the scene between ${gap.startTime} and ${gap.endTime} seconds. Only describe non-verbal, visual actions or settings. Avoid describing what any character says. Scene context: ${emotionContext}. Limit your response to ${maxWords} words. Style: ${styleInstructions[style]} Return only the description text, no quotes or formatting.`
           }
         ],
-        max_tokens: Math.min(100, Math.floor(maxCharacters / 4)), // Constrain response length
+        max_tokens: Math.min(80, Math.floor(maxCharacters / 4)), // More conservative token limit
         temperature: 0.7
       });
 
@@ -121,8 +121,8 @@ router.post("/generateAD/segment", async (req, res) => {
       return res.status(400).json({ error: "Missing gap data" });
     }
 
-    const maxWords = Math.floor(gap.duration * 3);
-    const maxCharacters = Math.floor(gap.duration * 25);
+    const maxWords = Math.floor(gap.duration * 2.8);
+    const maxCharacters = Math.floor(gap.duration * 18);
 
     const contextPrompt = [
       sceneContext && `Scene: ${sceneContext}`,
@@ -135,11 +135,11 @@ router.post("/generateAD/segment", async (req, res) => {
       messages: [
         {
           role: "system",
-          content: `You are a professional audio description writer. Write a ${gap.duration.toFixed(1)}-second audio description using no more than ${maxWords} words.`
+          content: `You are a professional audio description writer following Netflix/Amazon standards. Only describe visual, non-verbal elements. Avoid describing what characters say.`
         },
         {
           role: "user",
-          content: `${contextPrompt}\n\nWrite a concise audio description for this scene.`
+          content: `Describe the scene between ${gap.startTime} and ${gap.endTime} seconds. Only describe non-verbal, visual actions or settings. Avoid describing what any character says. ${contextPrompt ? `Context: ${contextPrompt}` : ''} Limit your response to ${maxWords} words.`
         }
       ],
       max_tokens: 60,

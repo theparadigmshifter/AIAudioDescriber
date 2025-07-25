@@ -1,0 +1,114 @@
+precise and thoughtful set of feedback. Let’s walk through:
+
+❌ Critical Issues (v0.1.6)
+1. ❗ No video playback
+Cause: The video is likely being uploaded and stored server-side but never correctly rendered in the UI or linked via a public path.
+
+Fix for Replit:
+
+Make sure Express is serving /uploads/ statically:
+
+ts
+Copy
+Edit
+app.use('/uploads', express.static('uploads'));
+On frontend, load the video with:
+
+html
+Copy
+Edit
+<video controls src={`/uploads/${uploadedFilename}`} />
+Add error handling (onerror) to show fallback if video fails to load.
+
+2. ❗ AD script editor UI is cluttered and confusing
+Current Flaws:
+
+Speaker dialog and AD text are intermingled.
+
+Everything is editable (even what shouldn’t be).
+
+No visual hierarchy or intuitive flow.
+
+Fix:
+
+Visually separate Speaker Dialog (readonly, labeled, with speaker name)
+
+Display AD Gaps as editable cards below each dialog break
+
+Add icons and spacing to help differentiate
+
+3. ❗ No way to edit or assign speaker names
+Fix:
+
+Add a dropdown or editable text input in each speaker-labeled segment
+
+Map speaker names to avatars/thumbnails (static or AI-clustered image)
+
+4. ❗ Thumbnails not appearing next to emotion tags
+Cause: Likely file path mismatch or missing express static route
+
+Fix:
+
+ts
+Copy
+Edit
+app.use('/thumbnails', express.static('thumbnails'));
+Frontend: Display with:
+
+html
+Copy
+Edit
+<img src={`/thumbnails/frame_${segment.start}.jpg`} alt="Scene preview" />
+5. ❗ AD script suggestions too long
+Cause: The OpenAI prompt in generateAD.ts is not constrained by timing.
+
+Fix:
+
+Enforce word cap:
+
+ts
+Copy
+Edit
+const maxWords = Math.floor(duration * 2.8);
+Update prompt:
+
+“Write an objective audio description of this scene, using no more than ${maxWords} words, suitable for ${duration.toFixed(1)} seconds of speech.”
+
+6. ❗ AD segments incorrectly reference the speaker
+Fix:
+
+Change the prompt logic:
+
+Exclude speaker name from input
+
+Focus AD only on visual elements not expressed in dialogue
+
+“Do not describe what the speaker says. Only describe the non-verbal visual elements happening in the gap timeframe.”
+
+7. 🆕 Missing: Upload companion script to aid speaker identification
+Add optional second file input (TXT, SRT) during upload
+
+Match timestamps and speaker labels
+
+Use to:
+
+Pre-fill speaker names
+
+Improve segment alignment
+
+8. 🆕 OCR Layer for On-Screen Text / Cards
+Add text detection using tesseract.js or cloud service like:
+
+AWS Rekognition
+
+Google Vision API
+
+Run during gap scan or thumbnail extraction:
+
+ts
+Copy
+Edit
+const imageBuffer = fs.readFileSync(framePath);
+const result = await Tesseract.recognize(imageBuffer, 'eng');
+const text = result.data.text;
+Add to sceneContext for that timestamp to feed AD generator.
