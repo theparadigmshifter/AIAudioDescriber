@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { OpenAI } from "openai";
+import { NetflixADValidator, NETFLIX_AD_STANDARDS, type DescriptionContext } from "../services/netflix-ad-standards";
 
 const router = Router();
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });

@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { promises as fs } from "fs";
 import path from "path";
+import { NetflixADValidator, NETFLIX_AD_STANDARDS, type DescriptionContext } from "./netflix-ad-standards";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 

@@ -17,6 +17,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
 import { OCRDetectionPanel } from "@/components/ocr-detection-panel";
 import { TranscriptAnalysisPanel } from "@/components/transcript-analysis-panel";
+import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 
 interface ScriptSegment {
   id: number | string;

@@ -17,6 +17,7 @@ import { registerLibraryRoutes } from "./routes/library";
 import aiSuggestionsRoutes from "./routes/ai-suggestions.js";
 import ocrRoutes from "./routes/ocr";
 import analysisRoutes from "./routes/analysis";
+import { netflixADRouter } from "./routes/netflix-ad";
 
 import multer from "multer";
 import path from "path";
@@ -320,6 +321,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register transcript analysis routes
   app.use("/api", analysisRoutes);
+  
+  // Register Netflix AD standards routes
+  app.use("/api", netflixADRouter);
   
   // Register library routes
   registerLibraryRoutes(app, storage);
