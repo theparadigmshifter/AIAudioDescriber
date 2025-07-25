@@ -50,18 +50,29 @@ export class MemStorage implements IStorage {
   }
 
   private async initializeSampleData() {
-    // Create a sample file
+    // Create a sample file following new structure
     const sampleFile: File = {
       id: 1,
-      name: "I Am the Danger - Breaking Bad (1080p-h264).mp4",
+      filename: "I Am the Danger - Breaking Bad.mp4",
       originalName: "I Am the Danger - Breaking Bad (1080p-h264).mp4",
+      fileName: "1753466854346-I Am the Danger - Breaking Bad (1080p-h264).mp4",
       size: 19125106,
       mimeType: "video/mp4",
       s3Key: "sample-breaking-bad.mp4",
       s3Url: "https://example.com/sample-breaking-bad.mp4",
-      status: "completed",
+      status: "transcribed",
       processingProgress: 100,
-      description: "Walter White's iconic 'I am the danger' scene from Breaking Bad",
+      transcript: [
+        { start: 0, end: 5, text: "You clearly don't know who you're talking to, so let me clue you in.", speaker: "SPEAKER_1" },
+        { start: 5, end: 10, text: "I am not in danger, Skyler. I am the danger!", speaker: "SPEAKER_1" },
+        { start: 15, end: 20, text: "A guy opens his door and gets shot, and you think that of me?", speaker: "SPEAKER_1" },
+        { start: 25, end: 30, text: "No. I am the one who knocks!", speaker: "SPEAKER_1" }
+      ],
+      speakerSegments: [
+        { speaker: "SPEAKER_1", label: "Walter White", thumbnail: "/thumbnails/speaker_1.jpg", segments: 4 }
+      ],
+      thumbnailMap: { "SPEAKER_1": "/thumbnails/speaker_1.jpg" },
+      hasCustomTranscript: false,
       metadata: { duration: 35, confidence: 0.95 },
       createdAt: new Date(),
       updatedAt: new Date(),

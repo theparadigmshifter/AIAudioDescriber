@@ -4,16 +4,19 @@ import { z } from "zod";
 
 export const files = pgTable("files", {
   id: serial("id").primaryKey(),
-  name: text("name").notNull(),
+  filename: text("filename").notNull(), // Clean filename for display
   originalName: text("original_name").notNull(),
-  fileName: text("file_name"), // Local filename for video playback
+  fileName: text("file_name"), // Local filename for video playback (timestamped)
   size: integer("size").notNull(),
   mimeType: text("mime_type").notNull(),
   s3Key: text("s3_key").notNull(),
   s3Url: text("s3_url"),
-  status: text("status").notNull().default("uploaded"), // uploaded, processing, completed, failed
+  status: text("status").notNull().default("uploaded"), // uploaded, transcribing, transcribed, speakers_detected, completed
   processingProgress: integer("processing_progress").default(0),
-  description: text("description"),
+  transcript: jsonb("transcript"), // Array of {start, end, text, speaker?}
+  speakerSegments: jsonb("speaker_segments"), // Array of speaker data
+  thumbnailMap: jsonb("thumbnail_map"), // Map of speaker thumbnails
+  hasCustomTranscript: boolean("has_custom_transcript").default(false),
   metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

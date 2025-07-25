@@ -1,0 +1,116 @@
+🎯 REPLIT TASK: Rebuild File Upload and Processing Logic to Match Intended Flow
+✅ OVERALL GOAL
+We need to separate upload, transcription, speaker detection, and downstream processing. The system should become more modular and user-controllable.
+
+📁 STEP-BY-STEP WORKFLOW LOGIC
+STEP 1: Upload File to Library
+When user uploads a file:
+
+Only upload and transcribe using Whisper or AWS Transcribe.
+
+Store the result in a "Library" (currently labeled Recent Files).
+
+Do not begin AD generation or AI description yet.
+
+Actions:
+
+ Create a library array or collection to store uploaded files + metadata.
+
+ For each file, store:
+
+json
+Copy
+Edit
+{
+  "id": "uuid",
+  "filename": "I Am the Danger.mp4",
+  "status": "transcribed",
+  "transcript": [ { start, end, text } ],
+  "speakerSegments": [],
+  "thumbnailMap": {},
+  "hasCustomTranscript": false
+}
+ Display these in the Library view as cards (thumbnail + title + actions).
+
+STEP 2: Detect Speakers & Generate Thumbnails
+This step should be launched after transcription completes, either automatically or via a “Detect Speakers” button.
+
+Actions:
+
+ Run speaker diarization model (e.g. via pyannote-audio if Whisper doesn’t do this natively).
+
+ Associate speakers with timestamps.
+
+ Auto-capture a thumbnail from the first time each speaker is detected using FFmpeg:
+
+bash
+Copy
+Edit
+ffmpeg -ss <timestamp> -i video.mp4 -frames:v 1 speaker_X.jpg
+ Present thumbnails to user for speaker labeling and validation.
+
+ Update each transcript line with speaker info:
+
+json
+Copy
+Edit
+{ start, end, text, speaker: "SPEAKER_1" }
+STEP 3: Upload Corrected Script (Optional)
+Allow user to upload a manually edited transcript file to replace only the dialogue text, while preserving all original timestamps and speaker tags.
+
+Actions:
+
+ Accept .txt or .srt upload attached to a video.
+
+ Align new script to existing transcript timing using text-matching (similar to Premiere Pro).
+
+ Replace the text field of each segment, but retain start, end, and speaker.
+
+UI Note:
+
+Add an "Upload Corrected Script" button under each video card in the Library.
+
+✅ LIBRARY VIEW UPDATE
+Each item in the Library should now display:
+
+🎬 Video thumbnail and filename
+
+📋 Transcript status (Auto, Custom Uploaded)
+
+🧍 Speakers: # of speakers detected
+
+🎭 Emotion tags (if already processed)
+
+✏️ [Edit Script] → leads to script editor
+
+🔁 [Detect Speakers] button
+
+📄 [Upload Script] button
+
+🚨 NOTE: STOP DOING THIS
+Currently happening incorrectly:
+
+AD script generation begins too early.
+
+Emotions are assigned but not used.
+
+No speaker logic is being persisted or editable.
+
+Video playback is still non-functional in script editor.
+
+The UI overloads the user with unstructured segments.
+
+🧪 MVP COMPLETION CHECKLIST
+Here’s what we need working before we move on:
+
+ File upload → video shows up in Library
+
+ Transcription saved in structured JSON
+
+ Speaker segments and thumbnails created, editable
+
+ Video player working in editor
+
+ Option to upload corrected script and match
+
+ No AD segments generated until user clicks "Generate AD Script"

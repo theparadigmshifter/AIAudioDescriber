@@ -7,6 +7,7 @@ import { transcribeAudio, generateAudioDescription, testOpenAIConnection } from 
 import { transcribeRouter } from "./routes/transcribe";
 import { scriptRouter } from "./routes/script";
 import { generateADRouter } from "./routes/generateAD";
+import { registerLibraryRoutes } from "./routes/library";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -294,6 +295,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register AI audio description generation routes
   app.use("/api", generateADRouter);
+  
+  // Register library routes
+  registerLibraryRoutes(app, storage);
 
   const httpServer = createServer(app);
   return httpServer;
