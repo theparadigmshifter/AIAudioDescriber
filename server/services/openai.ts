@@ -81,15 +81,42 @@ Respond with JSON in this format: { "description": "detailed description text", 
   }
 }
 
-export async function transcribeWithWhisper(filePath: string): Promise<string> {
+export interface WhisperSegment {
+  id: number;
+  seek: number;
+  start: number;
+  end: number;
+  text: string;
+  tokens: number[];
+  temperature: number;
+  avg_logprob: number;
+  compression_ratio: number;
+  no_speech_prob: number;
+  words?: Array<{
+    word: string;
+    start: number;
+    end: number;
+  }>;
+}
+
+export interface WhisperVerboseResponse {
+  task: string;
+  language: string;
+  duration: number;
+  text: string;
+  segments: WhisperSegment[];
+}
+
+export async function transcribeWithWhisper(filePath: string): Promise<WhisperVerboseResponse> {
   const fileStream = fs.createReadStream(filePath) as ReadStream;
   const transcription = await openai.audio.transcriptions.create({
     file: fileStream,
     model: "whisper-1",
-    response_format: "text",
-    language: "en"
+    response_format: "verbose_json",
+    language: "en",
+    timestamp_granularities: ["segment"]
   });
-  return transcription as string;
+  return transcription as WhisperVerboseResponse;
 }
 
 export async function tagEmotion(line: string): Promise<string> {

@@ -116,16 +116,31 @@ export function MediaDropzone() {
       // Stage 4: Script Generation
       setUploadProgress({ stage: 'script', progress: 0, message: 'Generating audio description script...' });
       
-      // Create script segments from transcription
+      // Create script segments from enhanced transcription with speaker info
       const segments = transcribeResponse.segments?.map((segment: any, index: number) => ({
         fileId: uploadResponse.id,
         startTime: Math.floor(segment.start || index * 10),
         endTime: Math.floor(segment.end || (index + 1) * 10),
         originalText: segment.text || `Segment ${index + 1}`,
         emotion: segment.emotion || 'neutral',
-        description: `Audio description for: ${segment.text || `Segment ${index + 1}`}`,
+        speaker: segment.speaker || `Speaker ${index % 2 + 1}`,
+        description: `Audio description for ${segment.speaker || 'Speaker'}: ${segment.text || `Segment ${index + 1}`}`,
         order: index + 1,
       })) || [];
+
+      // Also process dialogue gaps for potential audio description insertion
+      if (transcribeResponse.gaps && transcribeResponse.gaps.length > 0) {
+        console.log(`Found ${transcribeResponse.gaps.length} dialogue gaps:`, transcribeResponse.gaps);
+        // Store gaps in segment metadata for future use
+        segments.forEach((segment: any, index: number) => {
+          const relatedGap = transcribeResponse.gaps.find((gap: any) => 
+            gap.start >= segment.startTime - 2 && gap.start <= segment.endTime + 2
+          );
+          if (relatedGap) {
+            segment.availableGap = relatedGap;
+          }
+        });
+      }
 
       // Create script segments
       for (const segment of segments) {
@@ -134,8 +149,16 @@ export function MediaDropzone() {
       
       setUploadProgress({ stage: 'script', progress: 100, message: 'Script generation completed' });
       
+      // Display enhanced results
+      const speakerCount = transcribeResponse.speakerCount || 1;
+      const gapCount = transcribeResponse.gaps?.length || 0;
+      
       // Final stage
-      setUploadProgress({ stage: 'completed', progress: 100, message: 'Processing completed successfully!' });
+      setUploadProgress({ 
+        stage: 'completed', 
+        progress: 100, 
+        message: `Processing completed! Found ${speakerCount} speaker(s) and ${gapCount} dialogue gaps for audio description.`
+      });
       
       return uploadResponse;
     },

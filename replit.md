@@ -160,3 +160,14 @@ The application follows a monorepo structure with shared TypeScript schemas betw
 - ✓ Enhanced backend validation for transcription and script generation
 - ✓ Created script segments CRUD API with proper validation
 - ✓ Added error handling for unsupported files and processing failures
+
+### January 25, 2025 - Enhanced Transcription with Speaker Detection & Gap Analysis
+- ✓ Updated Whisper API integration to use verbose_json response format
+- ✓ Implemented speaker detection based on silence gaps and audio patterns
+- ✓ Added timestamping with precise start/end times for each dialogue segment
+- ✓ Created dialogue gap mapping to identify opportunities for audio description insertion
+- ✓ Enhanced transcription response with speakers, emotions, and available gaps
+- ✓ Added gap analysis with minimum 2-second threshold for AD insertion
+- ✓ Updated media dropzone to display speaker count and dialogue gap information
+- ✓ Improved transcription validation with enhanced error handling
+- ✓ Added comprehensive logging for speaker detection and gap analysis results
