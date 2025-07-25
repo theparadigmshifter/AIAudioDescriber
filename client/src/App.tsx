@@ -13,7 +13,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/test" component={TestUpload} />
-      <Route path="/script/:fileId" component={EnhancedScriptEditor} />
+      <Route path="/enhanced-script-editor/:fileId" component={EnhancedScriptEditor} />
       <Route component={NotFound} />
     </Switch>
   );

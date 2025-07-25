@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
@@ -26,10 +28,12 @@ interface LibraryFile {
 export function LibraryView() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [speakerDetectionDialog, setSpeakerDetectionDialog] = useState<{
     isOpen: boolean;
     fileId: number | null;
   }>({ isOpen: false, fileId: null });
+  const [uploadingScript, setUploadingScript] = useState<number | null>(null);
 
   const { data: files = [], isLoading } = useQuery<LibraryFile[]>({
     queryKey: ['/api/files'],
@@ -45,6 +49,87 @@ export function LibraryView() {
 
   const handleSpeakerDetectionComplete = () => {
     queryClient.invalidateQueries({ queryKey: ['/api/files'] });
+  };
+
+  const deleteFileMutation = useMutation({
+    mutationFn: async (fileId: number) => {
+      const response = await apiRequest('DELETE', `/api/files/${fileId}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "File deleted",
+        description: "File has been removed from library",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/files'] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Delete failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const uploadScriptMutation = useMutation({
+    mutationFn: async ({ fileId, scriptFile }: { fileId: number; scriptFile: File }) => {
+      const formData = new FormData();
+      formData.append('scriptFile', scriptFile);
+      
+      const response = await fetch(`/api/files/${fileId}/upload-script`, {
+        method: 'POST',
+        body: formData,
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Upload failed');
+      }
+      
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Script uploaded",
+        description: "Custom script has been applied to the file",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/files'] });
+      setUploadingScript(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Script upload failed",
+        description: error.message,
+        variant: "destructive",
+      });
+      setUploadingScript(null);
+    },
+  });
+
+  const handleUploadScript = (fileId: number) => {
+    setUploadingScript(fileId);
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file && uploadingScript) {
+      if (!file.name.endsWith('.txt') && !file.name.endsWith('.srt')) {
+        toast({
+          title: "Invalid file type",
+          description: "Please upload a .txt or .srt file",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      uploadScriptMutation.mutate({ fileId: uploadingScript, scriptFile: file });
+    }
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   const formatFileSize = (bytes: number): string => {
@@ -140,7 +225,7 @@ export function LibraryView() {
               {file.speakerSegments && file.speakerSegments.length > 0 && (
                 <div className="flex space-x-2">
                   {file.speakerSegments.map((speaker, index) => (
-                    <div key={speaker.speaker} className="flex flex-col items-center space-y-1">
+                    <div key={`${speaker.speaker}-${index}`} className="flex flex-col items-center space-y-1">
                       {speaker.thumbnail ? (
                         <img 
                           src={speaker.thumbnail} 
@@ -163,12 +248,37 @@ export function LibraryView() {
               {/* Action Buttons */}
               <div className="space-y-2">
                 <div className="flex space-x-2">
-                  <Link href={`/script-editor/${file.id}`}>
+                  <Link href={`/enhanced-script-editor/${file.id}`}>
                     <Button size="sm" className="flex-1">
                       <Edit className="w-4 h-4 mr-1" />
                       Edit Script
                     </Button>
                   </Link>
+                  
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button size="sm" variant="destructive">
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete File</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Are you sure you want to delete "{file.filename}"? This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => deleteFileMutation.mutate(file.id)}
+                          className="bg-red-600 hover:bg-red-700"
+                        >
+                          Delete
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -183,8 +293,17 @@ export function LibraryView() {
                     </Button>
                   )}
                   
-                  <Button size="sm" variant="outline">
-                    <Upload className="w-4 h-4 mr-1" />
+                  <Button 
+                    size="sm" 
+                    variant="outline"
+                    onClick={() => handleUploadScript(file.id)}
+                    disabled={uploadScriptMutation.isPending && uploadingScript === file.id}
+                  >
+                    {uploadScriptMutation.isPending && uploadingScript === file.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin mr-1" />
+                    ) : (
+                      <Upload className="w-4 h-4 mr-1" />
+                    )}
                     Upload Script
                   </Button>
                 </div>
@@ -201,6 +320,15 @@ export function LibraryView() {
           <p className="text-gray-500">Upload your first media file to get started</p>
         </div>
       )}
+
+      {/* Hidden file input for script upload */}
+      <Input
+        ref={fileInputRef}
+        type="file"
+        accept=".txt,.srt"
+        onChange={handleFileSelect}
+        className="hidden"
+      />
 
       {/* Speaker Detection Dialog */}
       {speakerDetectionDialog.fileId && (

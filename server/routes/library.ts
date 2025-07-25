@@ -318,4 +318,48 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       });
     }
   });
+
+  // Delete a file
+  app.delete("/api/files/:id", async (req: Request, res: Response) => {
+    try {
+      const fileId = parseInt(req.params.id);
+      
+      const file = await storage.getFile(fileId);
+      if (!file) {
+        return res.status(404).json({ error: "File not found" });
+      }
+
+      // Clean up associated files if they exist
+      if (file.fileName) {
+        const filePath = path.join('uploads', file.fileName);
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      }
+
+      // Clean up thumbnails
+      if (file.thumbnailMap) {
+        Object.values(file.thumbnailMap).forEach((thumbnailPath: string) => {
+          if (fs.existsSync(thumbnailPath)) {
+            fs.unlinkSync(thumbnailPath);
+          }
+        });
+      }
+
+      // Delete from storage
+      await storage.deleteFile(fileId);
+
+      res.json({ 
+        success: true, 
+        message: "File deleted successfully" 
+      });
+
+    } catch (error) {
+      console.error("[File Delete] Error:", error);
+      res.status(500).json({ 
+        error: "Failed to delete file", 
+        details: error instanceof Error ? error.message : "Unknown error" 
+      });
+    }
+  });
 }
