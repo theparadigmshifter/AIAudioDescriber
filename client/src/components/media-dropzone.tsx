@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Upload, FileVideo, FileAudio, Play, X, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
+import { Upload, FileVideo, FileAudio, FileText, Play, X, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { DetailedProgress } from "@/components/detailed-progress";

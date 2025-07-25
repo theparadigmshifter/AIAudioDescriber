@@ -64,6 +64,12 @@ export default function EnhancedScriptEditor() {
     enabled: fileId > 0,
   });
 
+  // Get file data for correct video path
+  const { data: fileData } = useQuery({
+    queryKey: [`/api/files/${fileId}`],
+    enabled: fileId > 0,
+  });
+
   // Video event handlers
   useEffect(() => {
     const video = videoRef.current;
@@ -422,16 +428,24 @@ export default function EnhancedScriptEditor() {
                     className="w-full rounded-t-lg"
                     poster="/api/placeholder/640/360"
                     preload="metadata"
-                    controls={false}
+                    controls={true}
                     width="100%"
+
                     onError={(e) => {
                       console.error('Video load error:', e);
-                      console.log('Trying to load:', `/uploads/${scriptData.fileName}`);
+                      console.log('Available data:', { 
+                        scriptFileName: scriptData.fileName, 
+                        fileData: fileData,
+                        s3Url: fileData?.s3Url 
+                      });
                     }}
                   >
+                    {/* Try S3 URL first if available */}
+                    {fileData?.s3Url && <source src={fileData.s3Url} type="video/mp4" />}
+                    {/* Try timestamped filename if available */}
+                    {fileData?.fileName && <source src={`/uploads/${fileData.fileName}`} type="video/mp4" />}
+                    {/* Fallback to original filename */}
                     <source src={`/uploads/${scriptData.fileName}`} type="video/mp4" />
-                    <source src={`/uploads/${scriptData.fileName}`} type="video/webm" />
-                    <source src={`/uploads/${scriptData.fileName}`} type="video/ogg" />
                     Your browser does not support the video tag.
                   </video>
                   
