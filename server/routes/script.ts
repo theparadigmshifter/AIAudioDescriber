@@ -54,17 +54,44 @@ router.get("/script/:fileId", async (req, res) => {
     
     console.log(`[SCRIPT] Generated ${segments.length} segments`);
     
-    // Calculate total duration from segments or file metadata
-    const totalDuration = segments.length > 0 
-      ? Math.max(...segments.map(s => s.endTime))
-      : file.metadata?.duration || 0;
+    // Calculate total duration from file metadata (more accurate)
+    const totalDuration = file.metadata?.duration || 0;
+
+    // Generate gap segments for AI AD insertion
+    const gaps = [];
+    for (let i = 0; i < segments.length - 1; i++) {
+      const currentEnd = segments[i].endTime;
+      const nextStart = segments[i + 1].startTime;
+      const gapDuration = nextStart - currentEnd;
+      
+      if (gapDuration >= 2.0) { // Only include gaps >= 2 seconds for AD insertion
+        gaps.push({
+          id: `gap_${i + 1}`,
+          startTime: currentEnd,
+          endTime: nextStart,
+          duration: gapDuration,
+          text: '', // Empty for AD gaps
+          emotion: 'neutral',
+          speaker: '',
+          thumbnail: null,
+          description: '',
+          isEditing: false,
+          type: 'ad' as const,
+          canAddAI: true // Flag to show "Add AI AD" button
+        });
+      }
+    }
+
+    // Merge segments and gaps, then sort by start time
+    const allSegments = [...segments, ...gaps].sort((a, b) => a.startTime - b.startTime);
 
     const result = {
       fileId: file.id,
       fileName: file.filename,
       s3Url: file.s3Url || `/uploads/${file.fileName}`, // Add video URL for playback
-      segments,
+      segments: allSegments,
       totalDuration,
+      gaps: gaps.map(g => ({ start: g.startTime, end: g.endTime, duration: g.duration })),
     };
     
     console.log(`[SCRIPT] Returning result with ${result.segments.length} segments`);

@@ -16,7 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
 interface ScriptSegment {
-  id: number;
+  id: number | string;
   startTime: number;
   endTime: number;
   text: string;
@@ -26,6 +26,8 @@ interface ScriptSegment {
   description: string;
   isEditing: boolean;
   type?: 'dialog' | 'ad'; // Segment type for visual differentiation
+  canAddAI?: boolean; // Flag for "Add AI AD" button
+  duration?: number;
 }
 
 interface ScriptData {
@@ -326,13 +328,13 @@ export default function EnhancedScriptEditor() {
 
   // AI Regeneration mutation
   const regenerateMutation = useMutation({
-    mutationFn: async (segmentId: number) => {
+    mutationFn: async (segmentId: number | string) => {
       const segment = scriptData?.segments.find(s => s.id === segmentId);
       const segmentIndex = scriptData?.segments.findIndex(s => s.id === segmentId);
       
       if (!segment || segmentIndex === -1) throw new Error('Segment not found');
       
-      const availableTime = getAvailableTimeForSegment(segmentIndex);
+      const availableTime = segment.duration || getAvailableTimeForSegment(segmentIndex);
       const previousSegment = segmentIndex > 0 ? scriptData.segments[segmentIndex - 1] : undefined;
       const nextSegment = segmentIndex < scriptData.segments.length - 1 ? scriptData.segments[segmentIndex + 1] : undefined;
       
@@ -371,9 +373,45 @@ export default function EnhancedScriptEditor() {
     }
   });
 
-  const regenerateWithAI = (segmentId: number, segmentIndex: number) => {
+  const regenerateWithAI = (segmentId: number | string, segmentIndex: number) => {
     regenerateMutation.mutate(segmentId);
   };
+
+  // Add AI AD mutation for gap segments
+  const addAIMutation = useMutation({
+    mutationFn: async (segmentId: string) => {
+      const segment = scriptData?.segments.find(s => s.id === segmentId);
+      if (!segment || segment.type !== 'ad') throw new Error('Invalid gap segment');
+      
+      const response = await apiRequest('POST', '/api/generateAD/segment', {
+        gap: {
+          duration: segment.duration || (segment.endTime - segment.startTime),
+          startTime: segment.startTime,
+          endTime: segment.endTime
+        },
+        sceneContext: 'Transitional scene gap suitable for audio description',
+        style: 'concise'
+      });
+      
+      return response.json();
+    },
+    onSuccess: (data, segmentId) => {
+      // Update segment description locally
+      setSegmentTexts(prev => ({ ...prev, [segmentId]: data.description }));
+      
+      toast({
+        title: "AI Audio Description Added",
+        description: "Generated description for the gap segment.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "AI Generation failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   const getEmotionColor = (emotion: string): string => {
     const colors: Record<string, string> = {
@@ -800,11 +838,12 @@ export default function EnhancedScriptEditor() {
                                   onChange={(e) => handleSpeakerChange(segment.id, e.target.value)}
                                   className="appearance-none bg-gray-100 text-xs px-2 py-1 rounded border-0 outline-none hover:bg-gray-200 focus:bg-white focus:ring-2 focus:ring-blue-500"
                                 >
-                                  <option value="Speaker 1">👤 Speaker 1</option>
-                                  <option value="Speaker 2">👥 Speaker 2</option>
+                                  <option value="SPEAKER_1">👤 Speaker 1</option>
+                                  <option value="SPEAKER_2">👥 Speaker 2</option>
+                                  <option value="SPEAKER_3">🎭 Speaker 3</option>
+                                  <option value="Walter White">🧪 Walter White</option>
+                                  <option value="Skyler White">👩 Skyler White</option>
                                   <option value="Narrator">📢 Narrator</option>
-                                  <option value="Character A">🎭 Character A</option>
-                                  <option value="Character B">🎭 Character B</option>
                                 </select>
                               </div>
                             )}
@@ -905,31 +944,58 @@ export default function EnhancedScriptEditor() {
                             <TimingValidator
                               description={segment.description}
                               availableTime={getAvailableTimeForSegment(index)}
-                              className="text-xs"
                             />
                           )}
                         </div>
                         
-                        {editingSegments.has(segment.id) ? (
-                          <div className="space-y-3">
-                            <Textarea
-                              value={segmentTexts[segment.id] || segment.description}
-                              onChange={(e) => setSegmentTexts(prev => ({ ...prev, [segment.id]: e.target.value }))}
-                              className="min-h-[100px] resize-none"
-                              placeholder="Enter audio description..."
-                            />
-                            
-                            {/* Live Timing Validation During Editing */}
-                            <TimingValidator
-                              description={segmentTexts[segment.id] || segment.description}
-                              availableTime={getAvailableTimeForSegment(index)}
-                              onAutoTruncate={() => autoTruncateDescription(segment.id)}
-                            />
+                        {/* Add AI AD Button for empty gap segments */}
+                        {segment.canAddAI && !segment.description && (
+                          <div className="flex items-center justify-center py-6 border-2 border-dashed border-purple-300 rounded-lg bg-purple-50">
+                            <Button
+                              onClick={() => addAIMutation.mutate(segment.id as string)}
+                              disabled={addAIMutation.isPending}
+                              className="bg-purple-600 hover:bg-purple-700 text-white"
+                            >
+                              {addAIMutation.isPending ? (
+                                <>
+                                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                                  Generating AI AD...
+                                </>
+                              ) : (
+                                <>
+                                  <RotateCcw className="w-4 h-4 mr-2" />
+                                  Add AI AD
+                                </>
+                              )}
+                            </Button>
                           </div>
-                        ) : (
-                          <p className="text-sm text-gray-700 leading-relaxed bg-purple-50 p-3 rounded border border-purple-200">
-                            {segment.description}
-                          </p>
+                        )}
+                        
+                        {/* Show existing description or editing area */}
+                        {(segment.description || editingSegments.has(segment.id)) && (
+                          <>
+                            {editingSegments.has(segment.id) ? (
+                              <div className="space-y-3">
+                                <Textarea
+                                  value={segmentTexts[segment.id] || segment.description}
+                                  onChange={(e) => setSegmentTexts(prev => ({ ...prev, [segment.id]: e.target.value }))}
+                                  className="min-h-[100px] resize-none"
+                                  placeholder="Enter audio description..."
+                                />
+                                
+                                {/* Live Timing Validation During Editing */}
+                                <TimingValidator
+                                  description={segmentTexts[segment.id] || segment.description}
+                                  availableTime={getAvailableTimeForSegment(index)}
+                                  onAutoTruncate={() => autoTruncateDescription(segment.id)}
+                                />
+                              </div>
+                            ) : (
+                              <p className="text-sm text-gray-700 leading-relaxed bg-purple-50 p-3 rounded border border-purple-200">
+                                {segment.description}
+                              </p>
+                            )}
+                          </>
                         )}
                       </div>
                     )}

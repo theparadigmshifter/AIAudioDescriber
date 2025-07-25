@@ -65,18 +65,22 @@ export class MemStorage implements IStorage {
       transcript: [
         { start: 0, end: 5, text: "You clearly don't know who you're talking to, so let me clue you in.", speaker: "SPEAKER_1" },
         { start: 5, end: 10, text: "I am not in danger, Skyler. I am the danger!", speaker: "SPEAKER_1" },
-        { start: 15, end: 20, text: "A guy opens his door and gets shot, and you think that of me?", speaker: "SPEAKER_1" },
-        { start: 25, end: 30, text: "No. I am the one who knocks!", speaker: "SPEAKER_1" }
+        { start: 15, end: 20, text: "A guy opens his door and gets shot, and you think that of me?", speaker: "SPEAKER_2" },
+        { start: 25, end: 30, text: "No. I am the one who knocks!", speaker: "SPEAKER_3" }
       ],
       speakerSegments: [
         { start: 0, end: 5, speaker: "SPEAKER_1", confidence: 0.9 },
         { start: 5, end: 10, speaker: "SPEAKER_1", confidence: 0.9 },
-        { start: 15, end: 20, speaker: "SPEAKER_1", confidence: 0.9 },
-        { start: 25, end: 30, speaker: "SPEAKER_1", confidence: 0.9 }
+        { start: 15, end: 20, speaker: "SPEAKER_2", confidence: 0.9 },
+        { start: 25, end: 30, speaker: "SPEAKER_3", confidence: 0.9 }
       ],
-      thumbnailMap: { "SPEAKER_1": "/thumbnails/speaker_1.jpg" },
+      thumbnailMap: {
+        "SPEAKER_1": "thumbnails/speaker_1_speaker_1_3.jpg",
+        "SPEAKER_2": "thumbnails/speaker_1_speaker_2_18.jpg", 
+        "SPEAKER_3": "thumbnails/speaker_1_speaker_3_28.jpg"
+      },
       hasCustomTranscript: false,
-      metadata: { duration: 35, confidence: 0.95 },
+      metadata: { duration: 132.024, confidence: 0.95 },
       createdAt: new Date(),
       updatedAt: new Date(),
     };
