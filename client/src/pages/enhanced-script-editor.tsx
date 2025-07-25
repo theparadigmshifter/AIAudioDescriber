@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Slider } from "@/components/ui/slider";
@@ -75,6 +76,39 @@ export default function EnhancedScriptEditor() {
   const uniqueSpeakers = scriptData?.segments
     ? Array.from(new Set(scriptData.segments.map(s => s.speaker).filter(Boolean)))
     : [];
+
+  // Calculate gaps between dialog segments for Audio Description insertion
+  const calculateGaps = () => {
+    if (!scriptData?.segments) return [];
+    
+    const dialogSegments = scriptData.segments
+      .filter(seg => seg.text) // Only dialog segments
+      .sort((a, b) => a.startTime - b.startTime);
+    
+    const gaps = [];
+    for (let i = 0; i < dialogSegments.length - 1; i++) {
+      const current = dialogSegments[i];
+      const next = dialogSegments[i + 1];
+      const gapStart = current.endTime;
+      const gapEnd = next.startTime;
+      const duration = gapEnd - gapStart;
+      
+      // Only include gaps longer than 2 seconds for AD insertion
+      if (duration >= 2) {
+        gaps.push({
+          id: `gap-${i}`,
+          startTime: gapStart,
+          endTime: gapEnd,
+          duration,
+          position: i + 1, // Position after dialog segment
+          type: 'ad-gap' as const
+        });
+      }
+    }
+    return gaps;
+  };
+
+  const dialogGaps = calculateGaps();
 
   // Video event handlers
   useEffect(() => {
@@ -525,17 +559,27 @@ export default function EnhancedScriptEditor() {
                     preload="metadata"
                     controls={false}
                     width="100%"
+                    onLoadedMetadata={() => {
+                      const video = videoRef.current;
+                      if (video) {
+                        setDuration(video.duration);
+                        console.log('Video metadata loaded. Duration:', video.duration);
+                      }
+                    }}
                     onError={(e) => {
                       console.error('Video load error:', e);
                       console.log('Available data:', { 
-                        scriptFileName: scriptData.fileName, 
+                        scriptFileName: scriptData?.fileName, 
                         fileData: fileData,
                         s3Url: fileData?.s3Url 
                       });
                     }}
                   >
-                    {/* Use local upload files with proper URL encoding */}
-                    <source src="/uploads/1753466854346-I%20Am%20the%20Danger%20-%20Breaking%20Bad%20(1080p-h264).mp4" type="video/mp4" />
+                    {/* Use correct file source from fileData */}
+                    {fileData?.s3Url && <source src={fileData.s3Url} type="video/mp4" />}
+                    {fileData?.fileName && !fileData?.s3Url && (
+                      <source src={`/uploads/${encodeURIComponent(fileData.fileName)}`} type="video/mp4" />
+                    )}
                     Your browser does not support the video tag.
                   </video>
                   
@@ -689,16 +733,17 @@ export default function EnhancedScriptEditor() {
                   </div>
                 </div>
                 
-                {scriptData.segments.map((segment, index) => (
-                  <div
-                    key={segment.id}
-                    data-segment-index={index}
-                    className={`border rounded-lg p-4 transition-all ${
-                      index === currentSegmentIndex 
-                        ? 'border-blue-500 bg-blue-50 shadow-md ring-2 ring-blue-200' 
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
+                {scriptData.segments.map((segment, index) => {
+                  const renderSegment = (
+                    <div
+                      key={segment.id}
+                      data-segment-index={index}
+                      className={`border rounded-lg p-4 transition-all ${
+                        index === currentSegmentIndex 
+                          ? 'border-blue-500 bg-blue-50 shadow-md ring-2 ring-blue-200' 
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
                     {/* Segment Header with Thumbnail */}
                     {/* Visual separation: Dialog vs AD segments */}
                     <div className={`flex items-start justify-between mb-3 ${
@@ -888,8 +933,65 @@ export default function EnhancedScriptEditor() {
                         )}
                       </div>
                     )}
-                  </div>
-                ))}
+                    </div>
+                  );
+
+                  const elements = [renderSegment];
+                  
+                  // Add Audio Description gap after dialog segments
+                  if (segment.text && index < scriptData.segments.length - 1) {
+                    const nextSegment = scriptData.segments[index + 1];
+                    const gapDuration = nextSegment.startTime - segment.endTime;
+                    
+                    // Only show gap if there's enough time (2+ seconds) and next segment exists
+                    if (gapDuration >= 2) {
+                      elements.push(
+                        <div
+                          key={`gap-after-${segment.id}`}
+                          className="border-2 border-dashed border-purple-300 rounded-lg p-4 bg-purple-50/50 mb-4"
+                        >
+                          <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center space-x-2">
+                              <Badge variant="outline" className="bg-purple-100 text-purple-700">
+                                🎭 Audio Description Gap
+                              </Badge>
+                              <span className="text-xs text-gray-500">
+                                {formatTime(segment.endTime)} - {formatTime(nextSegment.startTime)} 
+                                ({gapDuration.toFixed(1)}s available)
+                              </span>
+                            </div>
+                          </div>
+                          
+                          <div className="space-y-3">
+                            <Textarea
+                              placeholder="Add audio description here for visual elements, actions, or scene details..."
+                              className="min-h-[80px] bg-white border-purple-200 focus:border-purple-400"
+                              rows={3}
+                            />
+                            
+                            <div className="flex items-center justify-between">
+                              <div className="text-xs text-gray-500">
+                                Timing: Max {Math.floor(gapDuration * 2.8)} words or {Math.floor(gapDuration * 18)} characters
+                              </div>
+                              
+                              <div className="space-x-2">
+                                <Button size="sm" variant="outline" className="text-purple-600 border-purple-300">
+                                  <Check className="w-3 h-3 mr-1" />
+                                  Save AD
+                                </Button>
+                                <Button size="sm" variant="ghost" className="text-gray-500">
+                                  Skip Gap
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+                  }
+                  
+                  return elements;
+                })}
               </CardContent>
             </Card>
           </div>
