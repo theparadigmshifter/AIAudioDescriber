@@ -315,3 +315,9 @@ The application follows a monorepo structure with shared TypeScript schemas betw
 - ✓ Integrated user notes and customization capabilities with editable analysis storage
 - ✓ Enhanced script editor with AI Analysis button and comprehensive scene context integration
 - ✓ Created speaker name suggestion workflow to inform detection and improve AD generation context
+
+### January 25, 2025 - Storage Cleanup for Deployment
+- ✓ Cleaned up all temporary files for manageable app download (1.5MB thumbnails, 197MB OCR data removed)
+- ✓ Removed thumbnail JPGs, temp video files, audio extractions, and OCR processing cache
+- ✓ Maintained clean directory structure with empty upload/thumbnail/ocr folders for runtime processing
+- ✓ Application now ready for deployment with minimal storage footprint
