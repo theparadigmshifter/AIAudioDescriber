@@ -82,6 +82,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
 
   try {
     console.log(`Starting enhanced Whisper transcription for file: ${file.originalname}`);
+    console.log(`Stage: Transcription | Progress: 10% | Message: Initializing Whisper API`);
     
     // Check if it's a video file for thumbnail extraction
     const isVideo = file.mimetype?.startsWith('video/') || false;
@@ -94,6 +95,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       try {
         videoMetadata = await getVideoMetadata(file.path);
         console.log(`Video metadata: ${videoMetadata.duration}s, ${videoMetadata.width}x${videoMetadata.height}`);
+        console.log(`Stage: Transcription | Progress: 25% | Message: Video processed, extracting audio for transcription`);
         
         // Extract audio for transcription
         audioPath = file.path.replace(path.extname(file.path), '_audio.mp3');
@@ -124,6 +126,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
     }
 
     console.log(`Transcription extracted ${transcriptionResult.segments.length} segments`);
+    console.log(`Stage: Emotion | Progress: 50% | Message: Starting emotion analysis for ${transcriptionResult.segments.length} dialogue segments`);
 
     // Detect speakers with confidence assessment
     const speakerAnalysis = getSpeakerConfidence(transcriptionResult.segments);
@@ -171,6 +174,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
     const dialogueGaps = findDialogueGaps(transcriptionResult.segments, 0.5);
 
     console.log(`Found ${dialogueGaps.length} dialogue gaps for potential audio description insertion`);
+    console.log(`Stage: Script | Progress: 90% | Message: Processing complete - ${dialogueGaps.length} natural pauses detected for AD insertion`);
 
     // Cleanup temporary files
     fs.unlinkSync(file.path);
@@ -178,6 +182,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       fs.unlinkSync(audioPath);
     }
     console.log(`Enhanced transcription completed successfully for ${file.originalname}`);
+    console.log(`Stage: Completed | Progress: 100% | Message: All processing stages completed successfully`);
 
     const response: TranscriptionResponse = {
       segments: processedSegments,

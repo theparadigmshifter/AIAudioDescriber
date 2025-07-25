@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Upload, FileVideo, FileAudio, Play, X, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { DetailedProgress } from "@/components/detailed-progress";
 
 interface UploadProgress {
   stage: 'upload' | 'transcription' | 'emotion' | 'script' | 'completed' | 'error';
