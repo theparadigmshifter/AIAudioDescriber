@@ -156,4 +156,27 @@ router.post("/script/:fileId/sample", async (req, res) => {
   }
 });
 
+// Create script segments endpoint
+router.post("/script/segments", async (req, res) => {
+  try {
+    const segmentData = insertScriptSegmentSchema.parse(req.body);
+    
+    // Validate segment data
+    if (!segmentData.originalText || segmentData.originalText.trim().length === 0) {
+      return res.status(400).json({ error: "Segment text cannot be empty" });
+    }
+    
+    if (segmentData.startTime < 0 || segmentData.endTime <= segmentData.startTime) {
+      return res.status(400).json({ error: "Invalid time range" });
+    }
+    
+    const segment = await storage.createScriptSegment(segmentData);
+    
+    res.json(segment);
+  } catch (error) {
+    console.error("Error creating script segment:", error);
+    res.status(500).json({ error: "Failed to create script segment" });
+  }
+});
+
 export { router as scriptRouter };

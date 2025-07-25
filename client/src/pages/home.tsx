@@ -1,5 +1,5 @@
 import { StatusCards } from "@/components/status-cards";
-import { UploadZone } from "@/components/upload-zone";
+import { MediaDropzone } from "@/components/media-dropzone";
 import { FileList } from "@/components/file-list";
 import { ConfigurationPanel } from "@/components/configuration-panel";
 import { Settings, Radio, TestTube } from "lucide-react";
@@ -41,7 +41,7 @@ export default function Home() {
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <StatusCards />
-        <UploadZone />
+        <MediaDropzone />
         <FileList />
         <ConfigurationPanel />
       </main>
