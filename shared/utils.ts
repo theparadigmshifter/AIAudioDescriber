@@ -1,4 +1,4 @@
-import { FILE_CONSTRAINTS, EMOTION_COLORS, AD_TIMING } from './constants';
+import { FILE_CONSTRAINTS, EMOTION_COLORS } from './constants';
 
 // File validation utilities
 export function validateFile(file: File): { valid: boolean; error?: string } {
@@ -46,35 +46,10 @@ export function getEmotionColor(emotion: string): string {
   return EMOTION_COLORS[emotion.toLowerCase() as keyof typeof EMOTION_COLORS] || EMOTION_COLORS.neutral;
 }
 
-// Audio description timing
-export function estimateSpeakingTime(text: string): number {
-  return text.length / AD_TIMING.CHARS_PER_SECOND;
-}
+// Audio description timing lives in shared/timing.ts.
 
 export function estimateWordCount(text: string): number {
   return text.trim().split(/\s+/).length;
-}
-
-export function validateTimingConstraints(text: string, gapDuration: number): {
-  isValid: boolean;
-  estimatedTime: number;
-  maxChars: number;
-  suggestion?: string;
-} {
-  const estimatedTime = estimateSpeakingTime(text);
-  const availableTime = gapDuration - AD_TIMING.BUFFER_TIME;
-  const maxChars = Math.floor(availableTime * AD_TIMING.CHARS_PER_SECOND);
-  
-  if (estimatedTime <= availableTime) {
-    return { isValid: true, estimatedTime, maxChars };
-  }
-  
-  return {
-    isValid: false,
-    estimatedTime,
-    maxChars,
-    suggestion: `Reduce to max ${maxChars} characters (current: ${text.length})`
-  };
 }
 
 // Generic debounce utility

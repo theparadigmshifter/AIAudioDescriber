@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { OpenAI } from "openai";
+import { checkFit, promptLengthLimit } from "@shared/timing";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS, type DescriptionContext } from "../services/netflix-ad-standards";
 
 const router = Router();
@@ -36,9 +37,8 @@ router.post("/generateAD", async (req, res) => {
     const generatedADs = [];
 
     for (const gap of gaps) {
-      // Enforce gap-based character limit: ~2.8 words per second for natural AD speech
-      const maxWords = Math.floor(gap.duration * 2.8);
-      const maxCharacters = Math.floor(gap.duration * 18); // More conservative character limit
+      // Length limit comes from the shared timing rule (see shared/timing.ts)
+      const lengthLimit = promptLengthLimit(gap.duration);
 
       // Build context for AI prompt
       const emotionContext = gap.precedingEmotion && gap.followingEmotion 
@@ -61,32 +61,33 @@ router.post("/generateAD", async (req, res) => {
           },
           {
             role: "user", 
-            content: `Describe the scene between ${gap.startTime} and ${gap.endTime} seconds. Only describe non-verbal, visual actions or settings. Avoid describing what any character says. Scene context: ${emotionContext}. Limit your response to ${maxWords} words. Style: ${styleInstructions[style]} Return only the description text, no quotes or formatting.`
+            content: `Describe the scene between ${gap.startTime} and ${gap.endTime} seconds. Only describe non-verbal, visual actions or settings. Avoid describing what any character says. Scene context: ${emotionContext}. The description must be ${lengthLimit}. Style: ${styleInstructions[style]} Return only the description text, no quotes or formatting.`
           }
         ],
-        max_tokens: Math.min(80, Math.floor(maxCharacters / 4)), // More conservative token limit
+        // Generous cap so the model always finishes its sentence; length is checked below, not cut
+        max_tokens: 200,
         temperature: 0.7
       });
 
       const generatedText = completion.choices[0].message.content?.trim() || '';
       
-      // Validate length and truncate if necessary
-      let finalText = generatedText;
-      if (finalText.length > maxCharacters) {
-        finalText = finalText.substring(0, maxCharacters - 3) + '...';
-        console.warn(`AD truncated for ${gap.duration}s gap: "${finalText}"`);
+      // Never cut the text: report the overrun so the writer decides what to change
+      const fit = checkFit(generatedText, gap.duration);
+      if (!fit.fits) {
+        console.warn(`AD over limit for ${gap.duration}s gap by ${fit.overBy} characters`);
       }
 
       generatedADs.push({
         startTime: gap.startTime,
         endTime: gap.endTime,
         duration: gap.duration,
-        description: finalText,
-        maxLength: maxCharacters,
-        wordCount: finalText.split(' ').length,
+        description: generatedText,
+        maxLength: fit.maxChars,
+        wordCount: generatedText.split(' ').length,
         validation: {
-          lengthValid: finalText.length <= maxCharacters,
-          timingValid: finalText.split(' ').length <= maxWords
+          lengthValid: fit.fits,
+          timingValid: fit.fits,
+          overBy: fit.overBy
         }
       });
     }
@@ -122,8 +123,7 @@ router.post("/generateAD/segment", async (req, res) => {
       return res.status(400).json({ error: "Missing gap data" });
     }
 
-    const maxWords = Math.floor(gap.duration * 2.8);
-    const maxCharacters = Math.floor(gap.duration * 18);
+    const lengthLimit = promptLengthLimit(gap.duration);
 
     const contextPrompt = [
       sceneContext && `Scene: ${sceneContext}`,
@@ -140,21 +140,25 @@ router.post("/generateAD/segment", async (req, res) => {
         },
         {
           role: "user",
-          content: `Describe the scene between ${gap.startTime} and ${gap.endTime} seconds. Only describe non-verbal, visual actions or settings. Avoid describing what any character says. ${contextPrompt ? `Context: ${contextPrompt}` : ''} Limit your response to ${maxWords} words.`
+          content: `Describe the scene between ${gap.startTime} and ${gap.endTime} seconds. Only describe non-verbal, visual actions or settings. Avoid describing what any character says. ${contextPrompt ? `Context: ${contextPrompt}` : ''} The description must be ${lengthLimit}.`
         }
       ],
-      max_tokens: 60,
+      // Generous cap so the model always finishes its sentence; length is checked below, not cut
+      max_tokens: 200,
       temperature: 0.7
     });
 
     const description = completion.choices[0].message.content?.trim() || '';
+    const fit = checkFit(description, gap.duration);
     
     res.json({
       success: true,
-      description: description.length > maxCharacters ? description.substring(0, maxCharacters - 3) + '...' : description,
+      description,
       duration: gap.duration,
       wordCount: description.split(' ').length,
-      maxWords: maxWords
+      maxChars: fit.maxChars,
+      fits: fit.fits,
+      overBy: fit.overBy
     });
 
   } catch (error) {

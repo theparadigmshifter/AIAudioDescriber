@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import { sortSegmentsByTime } from '@shared/utils';
+import { AD_TIMING } from "@shared/constants";
 
 export interface ScriptSegment {
   id: number;
@@ -72,7 +73,7 @@ export function useScriptSegments(initialSegments: ScriptSegment[] = []) {
   }, [sortedSegments]);
 
   // Get gaps between dialogue segments (for AD insertion)
-  const getDialogueGaps = useCallback((minGapDuration = 0.5) => {
+  const getDialogueGaps = useCallback((minGapDuration: number = AD_TIMING.MIN_GAP_SECONDS) => {
     const dialogueSegments = getSegmentsByType('dialogue');
     const gaps: { start: number; end: number; duration: number }[] = [];
     

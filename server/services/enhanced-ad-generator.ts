@@ -1,5 +1,6 @@
 // Enhanced Audio Description Generator with Netflix Standards Implementation
 import OpenAI from "openai";
+import { isUsableGap, promptLengthLimit } from "@shared/timing";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS, type DescriptionContext } from "./netflix-ad-standards";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -181,9 +182,8 @@ CHARACTERS: ${context.knownCharacters.join(', ')}
 TONE: ${context.emotionalTone}
 
 TIMING CONSTRAINTS:
-- Maximum ${Math.floor(context.duration * 2.5)} words (Netflix standard: 2.5 words/second)
-- Leave 0.2s buffer for natural speech flow
-- Fit within ${context.duration - 0.2}s effective duration
+- The description must be ${promptLengthLimit(context.duration)}.
+- This is a hard limit: a longer description talks over dialogue.
 
 RESPONSE FORMAT:
 Return JSON with:
@@ -289,13 +289,11 @@ Focus on the most plot-relevant visual information that would be missed by blind
     nextText: string,
     visualContext: string[]
   ): Promise<string> {
-    if (gapDuration < 1) {
-      return ""; // Too short for meaningful description
+    if (!isUsableGap(gapDuration)) {
+      return ""; // Too short for any description
     }
 
-    const maxWords = Math.floor(gapDuration * 2.5);
-    
-    const prompt = `Generate a ${maxWords}-word audio description for a ${gapDuration}s gap.
+    const prompt = `Generate an audio description for a ${gapDuration}s gap, ${promptLengthLimit(gapDuration)}.
 Previous: "${previousText}"
 Next: "${nextText}"
 Visual elements: ${visualContext.join(', ')}

@@ -1,3 +1,4 @@
+import { checkFit, countChars, isUsableGap } from "@shared/timing";
 // Professional Audio Description Validation Service
 // Following Netflix/Amazon industry standards
 
@@ -48,16 +49,13 @@ const validationRules: ValidationRule[] = [
     name: 'Gap Duration Compliance',
     severity: 'error',
     check: (ad, gap) => {
-      const estimatedSpeakingTime = ad.characterCount / 25; // ~25 chars/second
-      const bufferTime = 0.2; // 200ms buffer for natural flow
-      
-      if (estimatedSpeakingTime + bufferTime > gap.duration) {
-        const maxChars = Math.floor((gap.duration - bufferTime) * 25);
+      const fit = checkFit(ad.text, gap.duration);
+      if (!fit.fits) {
         return {
           isValid: false,
-          message: `Description too long for ${gap.duration.toFixed(1)}s gap`,
-          suggestion: `Reduce to max ${maxChars} characters`,
-          autoFix: ad.text.substring(0, maxChars - 3) + '...'
+          message: `Description too long for ${gap.duration.toFixed(1)}s gap (${fit.charCount} of ${fit.maxChars} characters)`,
+          suggestion: `Reduce to max ${fit.maxChars} characters`,
+          autoFix: ad.text.substring(0, Math.max(0, fit.maxChars - 3)) + '...'
         };
       }
       return { isValid: true };
@@ -69,7 +67,7 @@ const validationRules: ValidationRule[] = [
     name: 'Natural Pause Threshold',
     severity: 'warning',
     check: (ad, gap) => {
-      if (gap.duration < 0.5) {
+      if (!isUsableGap(gap.duration)) {
         return {
           isValid: false,
           message: 'Gap too short for professional AD insertion',
@@ -128,35 +126,6 @@ const validationRules: ValidationRule[] = [
           };
         }
       }
-      return { isValid: true };
-    }
-  },
-
-  // Character Count Limits
-  {
-    name: 'Character Count Standards',
-    severity: 'warning',
-    check: (ad, gap) => {
-      const minChars = Math.max(10, Math.floor(gap.duration * 15));
-      const maxChars = Math.floor(gap.duration * 25);
-      
-      if (ad.characterCount < minChars) {
-        return {
-          isValid: false,
-          message: `Description too short (${ad.characterCount} chars)`,
-          suggestion: `Minimum ${minChars} characters for ${gap.duration.toFixed(1)}s gap`
-        };
-      }
-      
-      if (ad.characterCount > maxChars) {
-        return {
-          isValid: false,
-          message: `Description too long (${ad.characterCount} chars)`,
-          suggestion: `Maximum ${maxChars} characters for timing`,
-          autoFix: ad.text.substring(0, maxChars - 3) + '...'
-        };
-      }
-      
       return { isValid: true };
     }
   },
@@ -407,7 +376,7 @@ export function validateAudioDescription(
     startTime: 0,
     endTime: gapDuration,
     duration: gapDuration,
-    characterCount: text.length
+    characterCount: countChars(text)
   };
   
   const gap: DialogueGap = {

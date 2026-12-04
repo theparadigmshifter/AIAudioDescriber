@@ -4,12 +4,14 @@ import fs from "fs";
 import path from "path";
 import { transcribeWithWhisper, tagEmotion, type WhisperVerboseResponse } from "../services/openai.js";
 import OpenAI from "openai";
+import { AD_TIMING } from "@shared/constants";
+import { checkFit, isUsableGap, maxCharsForGap, promptLengthLimit } from "@shared/timing";
 import { extractTextFromThumbnails, summarizeOCRForContext } from "../services/ocr.js";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 // Auto-generate AD description for a gap using GPT-4o
-async function generateADForGap(gap: any, segments: any[], maxWords: number, ocrContext: string = ''): Promise<string> {
+async function generateADForGap(gap: any, segments: any[], ocrContext: string = ''): Promise<string> {
   try {
     // Build context from surrounding segments
     const contextBefore = segments.find(s => s.end <= gap.startTime);
@@ -32,21 +34,20 @@ async function generateADForGap(gap: any, segments: any[], maxWords: number, ocr
         },
         {
           role: "user",
-          content: `Describe the scene between ${gap.startTime.toFixed(1)} and ${gap.endTime.toFixed(1)} seconds. Only describe non-verbal, visual actions or settings. Avoid describing what any character says. ${contextPrompt ? `Context: ${contextPrompt}` : ''} ${ocrContext ? `Visual text context: ${ocrContext}` : ''} Limit your response to ${maxWords} words.`
+          content: `Describe the scene between ${gap.startTime.toFixed(1)} and ${gap.endTime.toFixed(1)} seconds. Only describe non-verbal, visual actions or settings. Avoid describing what any character says. ${contextPrompt ? `Context: ${contextPrompt}` : ''} ${ocrContext ? `Visual text context: ${ocrContext}` : ''} The description must be ${promptLengthLimit(gap.duration)}.`
         }
       ],
-      max_tokens: Math.min(150, maxWords * 2), // Conservative token limit
+      // Generous cap so the model always finishes its sentence; length is checked below, not cut
+      max_tokens: 200,
       temperature: 0.7
     });
 
     const description = completion.choices[0].message.content?.trim() || '';
     
-    // Validate word count
-    const wordCount = description.split(/\s+/).length;
-    if (wordCount > maxWords) {
-      // Truncate if too long
-      const words = description.split(/\s+/).slice(0, maxWords);
-      return words.join(' ') + '...';
+    // Never cut the text: log the overrun; the editor shows it to the writer
+    const fit = checkFit(description, gap.duration);
+    if (!fit.fits) {
+      console.warn(`Generated AD over limit for ${gap.duration.toFixed(1)}s gap by ${fit.overBy} characters`);
     }
     
     return description;
@@ -182,7 +183,7 @@ function detectSpeakers(segments: any[]): string[] {
 }
 
 // Find natural pauses for audio description insertion with industry standards
-function findDialogueGaps(segments: any[], minGapDuration: number = 0.5): DialogueGap[] {
+function findDialogueGaps(segments: any[], minGapDuration: number = AD_TIMING.MIN_GAP_SECONDS): DialogueGap[] {
   const gaps: DialogueGap[] = [];
   
   for (let i = 1; i < segments.length; i++) {
@@ -190,7 +191,7 @@ function findDialogueGaps(segments: any[], minGapDuration: number = 0.5): Dialog
     const currentStart = segments[i].start;
     const gapDuration = currentStart - prevEnd;
     
-    // Include natural pauses ≥ 0.5 seconds for AD insertion
+    // Include natural pauses at or above the minimum usable gap
     if (gapDuration >= minGapDuration) {
       gaps.push({
         start: prevEnd,
@@ -311,8 +312,8 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       })
     );
 
-    // Find natural pauses for audio description insertion (≥ 0.5 seconds)
-    const dialogueGaps = findDialogueGaps(transcriptionResult.segments, 0.5);
+    // Find natural pauses for audio description insertion
+    const dialogueGaps = findDialogueGaps(transcriptionResult.segments);
 
     console.log(`Found ${dialogueGaps.length} dialogue gaps for potential audio description insertion`);
     
@@ -342,10 +343,9 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
     const adSegments = [];
     for (const gap of dialogueGaps) {
       if (gap.duration >= 2.0) {
-        const maxWords = Math.floor(gap.duration * 2.8); // Conservative 2.8 words/second
-        console.log(`Generating AD for ${gap.duration.toFixed(1)}s gap (max ${maxWords} words)`);
+        console.log(`Generating AD for ${gap.duration.toFixed(1)}s gap (max ${maxCharsForGap(gap.duration)} characters)`);
         
-        const adDescription = await generateADForGap(gap, processedSegments, maxWords, ocrContext);
+        const adDescription = await generateADForGap(gap, processedSegments, ocrContext);
         
         adSegments.push({
           start: gap.startTime,
@@ -395,7 +395,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
       videoMetadata: videoMetadata,
       thumbnailCount: thumbnailCount,
       speakerConfidence: speakerAnalysis.confidence,
-      naturalPauseCount: dialogueGaps.filter(gap => gap.duration >= 0.5).length,
+      naturalPauseCount: dialogueGaps.filter(gap => isUsableGap(gap.duration)).length,
       extendedGapCount: dialogueGaps.filter(gap => gap.type === 'extended').length,
       adSegmentCount: adSegments.length,
       message: `${isVideo ? 'Video' : 'Audio'} transcribed with ${speakerAnalysis.shouldUseSpeakerLabels ? 'speaker detection, ' : ''}${adSegments.length} AI-generated audio descriptions, natural pause detection (${dialogueGaps.length} gaps ≥0.5s)${thumbnailCount > 0 ? `, and ${thumbnailCount} emotion-tagged thumbnails` : ''}`

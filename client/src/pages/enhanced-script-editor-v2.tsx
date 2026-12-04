@@ -585,8 +585,8 @@ export default function EnhancedScriptEditorV2() {
                               <div className="flex items-center justify-between">
                                 <div className="text-xs text-gray-500">
                                   <TimingValidator 
-                                    text={segmentTexts[segment.id] || segment.text || segment.description || ''}
-                                    duration={segment.endTime - segment.startTime}
+                                    description={segmentTexts[segment.id] || segment.text || segment.description || ''}
+                                    availableTime={segment.endTime - segment.startTime}
                                   />
                                 </div>
                                 <div className="flex items-center space-x-2">

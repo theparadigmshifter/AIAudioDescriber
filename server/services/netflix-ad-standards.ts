@@ -1,3 +1,4 @@
+import { checkFit, promptLengthLimit } from "@shared/timing";
 // Netflix Audio Description Standards v2.5 Implementation
 // Based on: https://partnerhelp.netflixstudios.com/hc/en-us/articles/215510667-Audio-Description-Style-Guide-v2-5
 
@@ -332,19 +333,17 @@ export class NetflixADValidator {
   }
   
   static validateTimingConstraints(description: string, gapDuration: number, standards: NetflixADStandards): TimingValidation {
-    const wordsPerSecond = 2.5; // Netflix standard speaking rate
-    const words = description.trim().split(/\s+/).length;
-    const estimatedDuration = words / wordsPerSecond;
-    const buffer = 0.2; // seconds
-    
+    const fit = checkFit(description, gapDuration);
     return {
-      isWithinTiming: estimatedDuration <= (gapDuration - buffer),
-      estimatedDuration,
-      availableDuration: gapDuration - buffer,
-      wordCount: words,
-      recommendation: estimatedDuration > (gapDuration - buffer) 
-        ? `Reduce by ${Math.ceil((estimatedDuration - (gapDuration - buffer)) * wordsPerSecond)} words`
-        : 'Timing is appropriate'
+      isWithinTiming: fit.fits,
+      estimatedDuration: fit.estimatedSeconds,
+      availableDuration: fit.availableSeconds,
+      wordCount: description.trim() ? description.trim().split(/\s+/).length : 0,
+      charCount: fit.charCount,
+      maxChars: fit.maxChars,
+      recommendation: fit.fits
+        ? 'Timing is appropriate'
+        : `Reduce by ${fit.overBy} characters (${fit.charCount} of ${fit.maxChars} allowed)`
     };
   }
   
@@ -374,7 +373,7 @@ ${context.genre === 'horror' ? '- Respect dramatic pauses and suspense buildup' 
 - Use globally relevant size comparisons
 - Match emotional tone of the content
 
-Generate a concise, Netflix-compliant audio description (max ${Math.floor(context.duration * 2.5)} words):`;
+Generate a concise, Netflix-compliant audio description, ${promptLengthLimit(context.duration)}:`;
   }
 }
 
@@ -390,6 +389,8 @@ export interface TimingValidation {
   estimatedDuration: number;
   availableDuration: number;
   wordCount: number;
+  charCount: number;
+  maxChars: number;
   recommendation: string;
 }
 

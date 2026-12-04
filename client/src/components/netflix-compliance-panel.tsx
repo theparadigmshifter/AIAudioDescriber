@@ -6,6 +6,7 @@ import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CheckCircle, AlertCircle, XCircle, Info, Zap } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
+import { AD_TIMING } from "@shared/constants";
 
 interface NetflixComplianceProps {
   description: string;
@@ -30,6 +31,8 @@ interface ValidationResult {
     estimatedDuration: number;
     availableDuration: number;
     wordCount: number;
+    charCount: number;
+    maxChars: number;
     recommendation: string;
   };
   recommendations: Array<{
@@ -130,7 +133,7 @@ export function NetflixCompliancePanel({ description, duration, onValidationComp
               <div className="text-sm space-y-2">
                 <div><strong>Language:</strong> Present tense, third-person omniscient, conversational</div>
                 <div><strong>Focus:</strong> Plot-critical and character-integral information only</div>
-                <div><strong>Timing:</strong> 2.5 words/second maximum, respect dialogue priority</div>
+                <div><strong>Timing:</strong> {AD_TIMING.CHARS_PER_SECOND} characters/second, {AD_TIMING.BUFFER_SECONDS}s buffer, respect dialogue priority</div>
                 <div><strong>Character:</strong> Person-first language, avoid assumptions about identity</div>
                 <div><strong>Style:</strong> Strong verbs over adverbs, specific over general terms</div>
               </div>
@@ -232,8 +235,8 @@ export function NetflixCompliancePanel({ description, duration, onValidationComp
                 
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div className="space-y-1">
-                    <div className="font-medium">Word Count</div>
-                    <div>{validation.timing.wordCount} words</div>
+                    <div className="font-medium">Characters</div>
+                    <div>{validation.timing.charCount} of {validation.timing.maxChars}</div>
                   </div>
                   <div className="space-y-1">
                     <div className="font-medium">Estimated Duration</div>
@@ -245,7 +248,7 @@ export function NetflixCompliancePanel({ description, duration, onValidationComp
                   </div>
                   <div className="space-y-1">
                     <div className="font-medium">Speaking Rate</div>
-                    <div>2.5 words/sec (Netflix)</div>
+                    <div>{AD_TIMING.CHARS_PER_SECOND} characters/sec</div>
                   </div>
                 </div>
 

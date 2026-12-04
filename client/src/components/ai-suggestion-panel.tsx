@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RefreshCw, Lightbulb, CheckCircle, AlertTriangle, Wand2 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { checkFit, estimateSpeakingSeconds, maxCharsForGap } from "@shared/timing";
 
 interface AISuggestion {
   id: string;
@@ -25,8 +26,8 @@ interface SuggestionAnalysis {
   recommendedStyle: string;
   timingAnalysis: {
     availableTime: number;
-    recommendedLength: number;
-    wordsPerSecond: number;
+    maxChars: number;
+    charsPerSecond: number;
   };
 }
 
@@ -189,8 +190,8 @@ export function AISuggestionPanel({
                 <span className="ml-2">{availableTime.toFixed(1)}s</span>
               </div>
               <div>
-                <span className="font-medium">Recommended Words:</span>
-                <span className="ml-2">{Math.floor(availableTime * 2.8 * 0.8)}</span>
+                <span className="font-medium">Max Characters:</span>
+                <span className="ml-2">{maxCharsForGap(availableTime)}</span>
               </div>
               <div>
                 <span className="font-medium">Time Range:</span>
@@ -312,17 +313,17 @@ export function AISuggestionPanel({
                       <div>
                         <span className="font-medium">Est. Duration:</span>
                         <span className="ml-2">
-                          {Math.ceil(customDescription.trim().split(/\s+/).filter(w => w.length > 0).length / 2.8)}s
+                          {estimateSpeakingSeconds(customDescription).toFixed(1)}s
                         </span>
                       </div>
                       <div>
                         <span className="font-medium">Timing:</span>
                         <span className={`ml-2 ${
-                          Math.ceil(customDescription.trim().split(/\s+/).filter(w => w.length > 0).length / 2.8) <= availableTime
+                          checkFit(customDescription, availableTime).fits
                             ? 'text-green-600' 
                             : 'text-red-600'
                         }`}>
-                          {Math.ceil(customDescription.trim().split(/\s+/).filter(w => w.length > 0).length / 2.8) <= availableTime 
+                          {checkFit(customDescription, availableTime).fits
                             ? 'Good' 
                             : 'Too Long'
                           }

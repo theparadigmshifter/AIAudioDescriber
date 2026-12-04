@@ -34,11 +34,25 @@ export const SPEAKER_VOICES = {
   'authoritative': 'Authoritative'
 } as const;
 
+/**
+ * Audio description timing: the single source of truth.
+ *
+ * Every validator, prompt and editor limit derives from these values through
+ * the functions in shared/timing.ts. Never hard-code a speaking rate anywhere
+ * else (see CLAUDE.md).
+ */
 export const AD_TIMING = {
-  WORDS_PER_SECOND: 2.8,
-  CHARS_PER_SECOND: 18,
-  MIN_GAP_DURATION: 0.5,
-  BUFFER_TIME: 0.2
+  /** Narration speaking rate. Decided Dec 4, 2026. */
+  CHARS_PER_SECOND: 15,
+  /** Silence left before dialogue resumes. Decided Dec 4, 2026. */
+  BUFFER_SECONDS: 0.2,
+  /** Shortest gap that can hold a description at all. */
+  MIN_GAP_SECONDS: 0.5,
+  /**
+   * Rough characters per English word, used ONLY to phrase prompt limits in
+   * words for the model. Never use it to validate length.
+   */
+  CHARS_PER_WORD_ESTIMATE: 6,
 } as const;
 
 export const OCR_CONFIG = {
