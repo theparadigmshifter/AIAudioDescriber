@@ -218,7 +218,7 @@ export function EmotionTimeline({
           <h4 className="font-medium text-gray-800">Dialogue Segments & Audio Description Gaps</h4>
           
           {/* Combine segments and gaps in chronological order */}
-          {[...segments, ...gaps.map((gap, index) => ({ ...gap, isGap: true, gapIndex: index }))
+          {[...segments, ...gaps.map((gap, index) => ({ ...gap, isGap: true, gapIndex: index }))]
             .sort((a, b) => a.startTime - b.startTime)
             .map((item: any, index) => (
               <div
