@@ -1,0 +1,237 @@
+# AIAudioDescriber — Roadmap
+
+Dec 4, 2026. Builds on `docs/migration-brief.md`. The brief's phase order stands;
+this document adds what the code review and a survey of current AI audio
+description (AD) technology turned up, and slots it into that order.
+
+## Decisions on record
+
+| Decision | Value | Decided |
+| --- | --- | --- |
+| Speaking rate (the one constant) | **15 characters per second** | Dec 4, 2026 |
+| Safety gap before dialogue resumes | **0.2 seconds** | Dec 4, 2026 |
+| Minimum usable gap | 0.5 seconds (from the brief) | — |
+| Times in the database | Integer milliseconds | Brief |
+
+15 cps is a starting value. Phase 3 measures real spoken length from the voice
+step; that measurement, not this constant, becomes the final word on fit.
+
+## The most important finding: the generator never sees the picture
+
+The two main description paths (`server/services/enhanced-ad-generator.ts` and
+`server/routes/generateAD.ts`) send GPT-4o **only text**: the gap times, the
+transcript-derived mood, genre, and speaker names. No video frame is attached.
+Only the side suggestion engine (`ai-suggestion-engine.ts`) sends an image.
+
+So the main pipeline writes descriptions of scenes it has not looked at. The
+output will read fluently, and it is guesswork. That is the single biggest
+quality and liability risk in the product: a confident, wrong description is
+worse for a blind viewer than none. Research backs this up — blind and
+low-vision users' trust in AI AD drops sharply with even small inaccuracies
+(Describe Now, DIS '25), and the RNIB/BBC 2025 evaluation found AI AD fluent
+but often inaccurate and lacking context.
+
+Fixing this moves ahead of everything in Phase 3. See **Phase 1.5**.
+
+## What the field looks like now (Dec 2026)
+
+**Models watch video directly.** Current multimodal models take a video file
+and its audio together and answer with timestamps (Gemini: about 1 hour of
+video at default resolution, sampled at 1 frame/second, with an agentic mode
+that reads the transcript first and pulls frames only where needed). Research
+systems built this way — ViDscribe (CHI '26), AutoAD-Zero, Shot-by-Shot,
+StrAD — find gaps from silence, speech detection and scene changes, then
+describe with scene-level memory of who is who. This is the architecture to
+move toward: send the model the actual frames for each gap, plus the
+surrounding context.
+
+**Character naming is the known hard problem.** The research benchmark for it
+is a metric called CRITIC (AutoAD III), which checks whether a description
+names the right character. Practical lesson: keep a per-programme character
+list (name, look, first appearance) that the writer confirms once, and feed
+it to every description call. The app already has speaker naming; it needs
+to become the character bank for descriptions too.
+
+**Extended AD is standard in the market.** Brightcove, Wistia, YuJa, Recap and
+CASTUS all offer "extended" description: when there is no gap long enough,
+playback pauses while the description plays. For lectures and talking-head
+content — a large share of the institutional work CaptionLabs is chasing —
+there are often no usable gaps at all, so without extended AD the tool can
+deliver nothing. ViddyScribe and others ship it as a compliance feature.
+
+**Text-track delivery exists but is not yet usable alone.** WCAG technique H96
+delivers description as a WebVTT `kind="descriptions"` track for screen
+readers. Browser support is thin (Safari added synthesized AD in 2025), so it
+is a cheap extra export, not a replacement for the audio track.
+
+**Speech-to-text is changing under us.** OpenAI's speech-to-text guide now
+recommends `gpt-transcribe` and lists `whisper-1` (what this app uses) as
+deprecated, with shutdown dates in early 2027 reported. The code also pins
+`gpt-4o` in about 20 places with a comment saying never to change it. Both
+need a deliberate model choice, made in one config place. Verify current
+deprecation dates on OpenAI's deprecations page before acting.
+
+**Voice timing.** ElevenLabs returns character-level timestamps with its
+"with timestamps" endpoint and has a speed setting of about 0.7–1.2. Together
+these give Phase 3 exactly what it needs: render, measure, re-render at a
+nudged speed if it overruns, and report back if it still does not fit.
+
+**Mixing.** No regulator publishes a fixed dip figure. Research (CNAM/Dundalk
+2023) found user experience inconsistent precisely because dip values are not
+standardised, and proposes different dips for quiet, normal and loud
+programme audio. ITU guidance puts AD narration around −23 LUFS and says to
+duck the programme no more than needed. EBU R128 delivery is −23 ±0.5 LUFS,
+−1 dBTP. So the mixer should pick a dip inside Netflix's −6 to −12 dB range
+based on how loud the programme is under each description, and run a loudness
+check on the result.
+
+**Delivery specs.** Netflix requires AD tracks to match the original mix's
+channel layout (2.0 / 5.1 / Atmos), 48 kHz / 24-bit, no extra leader, and
+archival AD stems as clearly labelled 8-channel files. Phase 3 should start
+with a stereo or 5.1 WAV that meets this, not a bespoke format.
+
+**Regulation drives demand.**
+- US broadcast: FCC AD rules expand by 10 markets every Jan 1 through 2035
+  (markets 121–130 on Jan 1, 2027).
+- ADA Title II (US state and local government, WCAG 2.1 AA, which requires AD
+  for pre-recorded video): DOJ pushed deadlines to **Apr 26, 2027** for
+  entities over 50,000 people and **Apr 26, 2028** for smaller ones. This is
+  the institutional backlog market.
+- EU: the European Accessibility Act has applied since June 2025; the AVMSD
+  revision is expected by end of 2026 and advocates are pushing for AD targets.
+- Spain: UNE 153020 is the Spanish AD standard, and the 2022 audiovisual law
+  requires described films to meet it. Relevant the moment this touches
+  Spanish.
+- Pending US bill S.4322 (introduced Apr 2026) would have the FCC set AD
+  technical-quality rules, including online video. Watch, don't build for it.
+
+**Pricing context** (vendor-published, not verified): AI-only AD about
+$1–3/min; AI with human review $5–20/min; 3Play reported from $1.25/min AI to
+$9/min scripted; human-written $15–30/min, up to $75/min for features. The
+brief's "underserved below $9/min" sits inside the AI-plus-review band —
+which is exactly where accuracy, not price, is the differentiator.
+
+**What users want.** Studies agree: accuracy matters more than voice quality;
+users want AI AD clearly labelled and human-checked; "better than nothing" is
+real but not the bar for paid work. The tool's design — AI drafts, a
+professional edits and signs off — is the right one. Make the sign-off
+visible.
+
+## Roadmap
+
+Phases 0–4 come from the brief. New items are marked **new**.
+
+### Phase 1 — Make the timing honest (in progress next)
+
+As planned, with the decided values:
+1. Get the test runner working (Jest/ts-jest versions are mismatched; there
+   are currently no test files).
+2. One timing module in `shared/` — 15 cps, 0.2 s buffer, 0.5 s minimum gap —
+   with tests, and every one of the ~15 hard-coded rates (server **and**
+   client: 2.5, 2.8 and 3.5 words/sec; 15, 18 and 25 chars/sec) pointed at it.
+3. Times to integer milliseconds. The app currently runs on in-memory storage,
+   so there are no database rows to convert.
+4. Delete `applyNetflixPostProcessing`.
+5. Fix the past-tense check; auto-fixes stay suggestions only; profanity rule
+   to info, error only for children's content.
+
+### Phase 1.5 — Let the model see the picture (new, ~3–4 days)
+
+6. **new** Send real frames for each gap to the description call: several
+   frames across the gap plus one either side, not one thumbnail. Keep the
+   transcript around the gap as context.
+7. **new** One model setting in config instead of ~20 hard-coded `gpt-4o`
+   strings, so a model can be swapped or compared in one place.
+8. **new** Character bank: the writer confirms names and a one-line visual
+   note per character once per programme; every description call gets it.
+9. **new** Evaluate one alternative that takes whole video natively (e.g.
+   Gemini) on two or three real clips, side by side with frames-to-GPT.
+   Decide on evidence, not on a vendor page.
+10. **new** A small "golden set": 3–5 short clips you have described
+    professionally. Every model or prompt change is scored against them
+    before it ships. This is how quality stops being a matter of opinion.
+
+### Phase 2 — Close the security gap (unchanged)
+
+11. Audit S3 writes, remove public-read, presigned URLs only.
+12. Drop `aws-sdk` v2.
+13. Wire storage to Postgres (confirmed: in-memory is live today).
+14. Lifecycle rule on the bucket.
+15. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
+    on the new model's timings, since every gap depends on them.
+
+### Phase 3 — Voice and mix (unchanged scope, sharper spec)
+
+16. `services/tts.ts`, provider-agnostic. ElevenLabs first: render with
+    timestamps, measure, re-render at adjusted speed (within ~0.7–1.2) once,
+    then report overrun to the editor with the measured number.
+17. Overrun warnings in the editor.
+18. `services/mix.ts`: centre-channel-only duck, dip chosen per description
+    within −6 to −12 dB from the programme's local loudness; loudness check
+    against −23 LUFS / −1 dBTP on the output.
+19. Export: described track as WAV matching the source channel layout
+    (48 kHz/24-bit), plus WAV-and-marker list for Pro Tools.
+20. **new** Export WebVTT description track (`kind="descriptions"`) — nearly
+    free from the script data; satisfies WCAG technique H96 for web clients.
+
+**Stop here and run one real paid job end to end** (the brief's rule).
+
+### Phase 4 — Make it usable on real jobs
+
+21. Batch processing.
+22. Per-client voice and terminology presets.
+23. Descriptive-transcript export.
+24. **new** Extended AD: when a needed description cannot fit any gap, mark it
+    "extended" and produce a version that pauses the picture (exported as a
+    timed pause list plus audio, or a re-rendered video). Essential for
+    lectures and talking-head institutional content.
+25. **new** Spanish: UNE 153020 rules alongside the Netflix ones, and a
+    measured Spanish speaking rate (the 15 cps constant is English).
+26. **new** "AI-assisted, human-reviewed" sign-off recorded per programme,
+    shown on exports. Users and procurement both ask for this.
+
+### Ideas parked (worth knowing, not worth building yet)
+
+- On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
+  it works; it is a player feature, not a production-tool feature.
+- User-chosen description detail levels (brief / standard / rich).
+- Automatic CRITIC-style character-accuracy scoring on the golden set.
+- AD for Atmos / 7.1.2 deliveries (VO on separate beds per Netflix archival
+  spec) — only when a client asks.
+- Watch S.4322 and the AVMSD revision for quality rules that may become
+  requirements.
+
+## Things to verify before relying on them
+
+Several numbers above come from vendor pages or secondary sources: OpenAI
+deprecation dates, ElevenLabs speed range on the TTS endpoint, vendor prices,
+ADA Title II applicability details. Each is checked against the primary
+source at the point it is implemented.
+
+## Sources
+
+- ViDscribe (CHI EA '26): https://pmc.ncbi.nlm.nih.gov/articles/PMC13157971/
+- AutoAD III and CRITIC: https://arxiv.org/abs/2404.14412
+- AutoAD-Zero: https://arxiv.org/abs/2407.15850
+- Shot-by-Shot: https://arxiv.org/abs/2504.01020
+- StrAD: https://arxiv.org/abs/2608.12549
+- Describe Now (DIS '25): https://dl.acm.org/doi/10.1145/3715336.3735685
+- "Better Than Nothing" or Not Enough?: https://dl.acm.org/doi/full/10.1145/3663547.3759702
+- RNIB AI AD evaluation (Aug 2025): https://media.rnib.org.uk/documents/AI-Generated_Audio_Description_Report_August_2025.pdf
+- Gemini video understanding: https://ai.google.dev/gemini-api/docs/video-understanding
+- OpenAI speech to text: https://developers.openai.com/api/docs/guides/speech-to-text
+- ElevenLabs timestamps: https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps
+- ElevenLabs speed: https://elevenlabs.io/docs/help-center/product/core-capabilities/text-to-speech/can-i-change-the-pace-of-the-voice
+- Netflix AD Delivery Specification: https://backlothelp.netflix.com/hc/en-us/articles/360060568773-Audio-Description-Delivery-Specification
+- Netflix Dubbing and AD Archival Specs: https://backlothelp.netflix.com/hc/en-us/articles/360002110287-Dubbing-and-Audio-Description-Archival-Asset-Specifications
+- AD dip values study (CNAM, 2023): https://www.cnam.ie/app/uploads/2023/06/20230619_Investigating-a-Standardised-Approach-to-Setting-Audio-Description-Dip-Values_vFINAL-1.pdf
+- ITU-R BS.2434 (loudness): https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BS.2434-2018-PDF-E.pdf
+- WCAG technique H96: https://www.w3.org/WAI/WCAG22/Techniques/html/H96.html
+- AD support in HTML video: https://adrianroselli.com/2023/12/ad-support-in-html-video.html
+- Extended AD (Brightcove): https://studio.support.brightcove.com/ai-features/content-suite/extended-audio-description.html
+- FCC AD expansion: https://www.commlawcenter.com/2026/12/audio-description-requirements-expand-to-nielsen-television-designated-market-areas-121-to-130-on-january-1.html
+- ADA Title II extension: https://www.federalregister.gov/documents/2026/04/20/2026-07663/extension-of-compliance-dates-for-nondiscrimination-on-the-basis-of-disability-accessibility-of-web
+- S.4322: https://www.congress.gov/bill/119th-congress/senate-bill/4322/text/is
+- EAA and AV media: https://www.taylorwessing.com/en/interface/2025/media-hot-topics-2025/access-to-audiovisual-media-services-under-the-european-accessibility-act
+- UNE 153020: https://accessibilitas.es/en/2019/08/une-1530202005-audio-description-for-people-with-visual-disabilities-requirements-for-audio-description-and-preparation-of-audio-guides/
+- Vendor pricing comparison: https://synchrogen.app/audio-description-vendors
