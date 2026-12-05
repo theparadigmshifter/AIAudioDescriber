@@ -8,7 +8,9 @@ APP="aiaudiodescriber"
 BUCKET="aiaudiodescriber-media-jsv"      # private media bucket (Block Public Access on)
 SECRET_NAME="aiaudiodescriber/production"
 GITHUB_REPO="theparadigmshifter/AIAudioDescriber"
-BRANCH="${AIAD_BRANCH:-claude/determined-planck-dwvwqs}"
+# The branch that goes live. A merge into it starts a build, and the build
+# switches the app over. AIAD_BRANCH=<name> builds another branch by hand.
+BRANCH="${AIAD_BRANCH:-main}"
 
 ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
 REPO_URI="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${APP}"

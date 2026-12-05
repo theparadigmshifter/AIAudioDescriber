@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Builds the app image from GitHub in CodeBuild and stores it in ECR.
-# Takes about 8-12 minutes. Usage: bash deploy/aws/build.sh
+# Builds the app from GitHub (branch main) in CodeBuild, stores the image in
+# ECR and, if the app is already running, switches it to the new version.
+# A merge into main does the same by itself. Takes about 12-20 minutes.
+# Usage: bash deploy/aws/build.sh
 source "$(dirname "$0")/config.sh"
 
 say "Building branch $BRANCH (CodeBuild project $BUILD_PROJECT)"
@@ -27,4 +29,4 @@ COMMIT="$(aws codebuild batch-get-builds --ids "$BUILD_ID" --query 'builds[0].re
 IMAGE="${REPO_URI}:${COMMIT:0:12}"
 echo "$IMAGE" > "$LAST_IMAGE_FILE"
 say "Image ready: $IMAGE"
-echo "Next (first time): bash deploy/aws/create-service.sh   (afterwards: bash deploy/aws/deploy.sh)"
+echo "If this is the first launch: bash deploy/aws/create-service.sh"

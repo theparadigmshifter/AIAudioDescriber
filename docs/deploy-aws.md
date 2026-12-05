@@ -66,16 +66,19 @@ refuses to start the app and names the missing key (`why.sh` shows it).
 The repository is private, so CloudShell cannot download it directly:
 
 1. On GitHub, open the repository, switch to the branch
-   `claude/determined-planck-dwvwqs`, then **Code → Download ZIP**.
+   `main`, then **Code → Download ZIP** (or open
+   `https://github.com/theparadigmshifter/AIAudioDescriber/archive/refs/heads/main.zip`
+   while signed in to GitHub).
 2. In the AWS console (Ohio), click the **CloudShell** icon (`>_`, top bar).
 3. In CloudShell: **Actions → Upload file** → pick the ZIP.
 4. Paste:
 
 ```bash
-unzip -q -o AIAudioDescriber-*.zip && cd AIAudioDescriber-*/ && ls deploy/aws
+cd ~ && rm -rf AIAudioDescriber-*/ && unzip -q -o AIAudioDescriber-*.zip && rm AIAudioDescriber-*.zip && cd AIAudioDescriber-*/ && ls deploy/aws
 ```
 
-(After each new code version, repeat this step with the new ZIP.)
+You only need a fresh ZIP when the **scripts** change (I'll say so). New
+app versions don't need one: they ship by themselves (below).
 
 ### 4. Run set-up, build, launch
 
@@ -96,11 +99,26 @@ bash deploy/aws/create-service.sh
 (`https://….ecs.us-east-2.on.aws`) and `health check: ok`. Open the address
 and sign in with `AIAD_OWNER_USERNAME` / `AIAD_OWNER_PASSWORD`.
 
+## Shipping a new version: just merge
+
+Every push to `main` builds the app and switches the live site over to it,
+with no downtime, about 15–20 minutes later. In practice:
+
+1. I work on my own branch and open a **pull request** when something is ready.
+2. You look at it on GitHub and click **Merge pull request**. That click is
+   the release; nothing reaches `main` (or your testers) without it.
+3. Watch progress in the console under **CodeBuild → aiaudiodescriber-image →
+   Build history**, or run `bash deploy/aws/status.sh` afterwards.
+
+If a build fails, the live site keeps the previous version. If the new
+version fails its health check, ECS keeps the old one running and the build
+shows as failed; `bash deploy/aws/why.sh` says why.
+
 ## Everyday commands
 
 | Command | What it does |
 | --- | --- |
-| `bash deploy/aws/deploy.sh` | Builds the latest code on the branch and switches over with no downtime |
+| `bash deploy/aws/deploy.sh` | Builds `main` and switches over by hand (normally a merge does this) |
 | `bash deploy/aws/status.sh` | Address, copies running, health check |
 | `bash deploy/aws/logs.sh 1h` | The app's log lines from the last hour |
 | `bash deploy/aws/why.sh` | Why the app won't start (stop reason, events, last logs) |

@@ -1,6 +1,10 @@
-# AWS CodeBuild: builds the container image (ARM64) and stores it in ECR.
-# Started by deploy/aws/build.sh. REPO_URI comes from the CodeBuild project.
+# AWS CodeBuild: builds the container image (ARM64), stores it in ECR, then
+# switches the live app to it (deploy/aws/rollout.sh). Started by every push
+# to main (a merged pull request), or by hand with deploy/aws/build.sh.
+# REPO_URI comes from the CodeBuild project.
 version: 0.2
+env:
+  shell: bash
 phases:
   pre_build:
     commands:
@@ -16,3 +20,4 @@ phases:
       - docker push "$REPO_URI:$TAG"
       - docker push "$REPO_URI:latest"
       - echo "IMAGE=$REPO_URI:$TAG"
+      - bash deploy/aws/rollout.sh "$REPO_URI:$TAG"

@@ -66,7 +66,7 @@ aws iam put-role-policy --role-name "$TASK_ROLE" --policy-name media-bucket --po
      \"Resource\":[\"arn:aws:s3:::${BUCKET}/uploads/*\",\"arn:aws:s3:::${BUCKET}/thumbnails/*\"]},
     {\"Effect\":\"Allow\",\"Action\":\"s3:ListBucket\",\"Resource\":\"arn:aws:s3:::${BUCKET}\"}]}"
 
-say "Role: CodeBuild (read the GitHub connection, push to this one repository, write build logs)"
+say "Role: CodeBuild (read the GitHub connection, push to this one repository, write build logs, switch the live app)"
 ensure_role "$BUILD_ROLE" codebuild.amazonaws.com
 aws iam put-role-policy --role-name "$BUILD_ROLE" --policy-name build-image --policy-document "{
   \"Version\":\"2012-10-17\",
@@ -79,7 +79,14 @@ aws iam put-role-policy --role-name "$BUILD_ROLE" --policy-name build-image --po
        \"ecr:UploadLayerPart\",\"ecr:CompleteLayerUpload\",\"ecr:PutImage\"],
      \"Resource\":\"arn:aws:ecr:${AWS_REGION}:${ACCOUNT_ID}:repository/${APP}\"},
     {\"Effect\":\"Allow\",\"Action\":[\"logs:CreateLogStream\",\"logs:PutLogEvents\"],
-     \"Resource\":\"arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:/codebuild/${BUILD_PROJECT}:*\"}]}"
+     \"Resource\":\"arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:/codebuild/${BUILD_PROJECT}:*\"},
+    {\"Sid\":\"SwitchTheLiveApp\",\"Effect\":\"Allow\",\"Action\":[\"ecs:DescribeServices\",\"ecs:DescribeExpressGatewayService\",
+       \"ecs:UpdateExpressGatewayService\",\"ecs:ListTasks\",\"ecs:DescribeTasks\"],\"Resource\":\"*\"},
+    {\"Effect\":\"Allow\",\"Action\":\"iam:PassRole\",
+     \"Resource\":[\"$(role_arn "$EXEC_ROLE")\",\"$(role_arn "$TASK_ROLE")\"]},
+    {\"Effect\":\"Allow\",\"Action\":\"secretsmanager:DescribeSecret\",\"Resource\":\"$SECRET_ARN\"},
+    {\"Effect\":\"Allow\",\"Action\":[\"logs:FilterLogEvents\",\"logs:DescribeLogGroups\",\"logs:DescribeLogStreams\"],
+     \"Resource\":\"arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:${LOG_GROUP}:*\"}]}"
 
 say "Waiting 15 s for the new roles to take effect"
 sleep 15
@@ -97,4 +104,12 @@ else
     --query project.name --output text
 fi
 
-say "Setup done. Next: bash deploy/aws/build.sh"
+say "Automatic releases: a push to $BRANCH (a merged pull request) starts a build"
+FILTERS="[[{\"type\":\"EVENT\",\"pattern\":\"PUSH\"},{\"type\":\"HEAD_REF\",\"pattern\":\"^refs/heads/${BRANCH}\$\"}]]"
+if [[ "$(aws codebuild batch-get-projects --names "$BUILD_PROJECT" --query 'projects[0].webhook' --output text)" == "None" ]]; then
+  aws codebuild create-webhook --project-name "$BUILD_PROJECT" --filter-groups "$FILTERS" --query webhook.filterGroups --output text
+else
+  aws codebuild update-webhook --project-name "$BUILD_PROJECT" --filter-groups "$FILTERS" --query webhook.filterGroups --output text
+fi
+
+say "Setup done. Next: bash deploy/aws/build.sh (first time), afterwards just merge into $BRANCH"

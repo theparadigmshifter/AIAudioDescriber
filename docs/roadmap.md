@@ -415,6 +415,12 @@ programme alongside the quality gain on the golden set.
     devices). Testers get new passwords from the owner instead. Follow-up:
     projects private to each tester (today everyone signed in sees every
     project; owner's call).
+16e. ✅ **new** Automatic releases (Dec 5, 2026; owner chose "main, via
+    Merge"). A push to `main` (a merged pull request) starts the CodeBuild
+    build, which then switches the live service over (`deploy/aws/rollout.sh`).
+    Claude works on its own branch; the owner's Merge click is the release.
+    The build role may only update ECS services, pass the app's two roles,
+    and read the app's log group.
 17. ✅ Lifecycle rule on the bucket (Step E, Dec 5, 2026; owner chose 90 days).
     `deploy/aws/media-retention.sh`: `uploads/` and `thumbnails/` deleted 90
     days after upload; old versions after 1 day; unfinished uploads after 7.
