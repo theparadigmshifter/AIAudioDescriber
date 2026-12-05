@@ -16,9 +16,49 @@ description (AD) technology turned up, and slots it into that order.
 | Phase order | Phase 1.5 (model sees the picture) before Phases 2 and 3 | Dec 4, 2026 |
 | SRT exports | Two files: descriptions only (`.ad.srt`) and dialogue with descriptions (`.full.srt`, AD cues marked `[AD]`) | Dec 5, 2026 |
 | Project storage | A "download project" package first; saved exports in the existing S3 bucket after the Phase 2 security work | Dec 5, 2026 (proposed) |
+| Product name | **NarrateCue** everywhere (`shared/brand.ts`) | Dec 5, 2026 |
+| Short gaps | Under **1.5 s** folded in the editor and skipped by Draft all (`AD_TIMING.SHORT_GAP_SECONDS`) | Dec 5, 2026 |
+| Other languages' speaking rates | ONE per-language table in `shared/constants.ts`, when translation is built | Dec 5, 2026 |
+| Price to test | **$2–4 per source minute** for studios, or **$29–49 a month** for freelancers | Dec 5, 2026 |
+| Duck control | **One slider** for how much the programme dips, with the owner's chain as the default | Dec 5, 2026 |
+| Lines too long for their gap | See "Overrun flow" in Phase 3 | Dec 5, 2026 |
 
 15 cps is a starting value. Phase 3 measures real spoken length from the voice
 step; that measurement, not this constant, becomes the final word on fit.
+
+## Where we are (Dec 5, 2026)
+
+**Working in the app today (PRs #9–#20, all merged):**
+upload with automatic transcription and speakers (Amazon Transcribe);
+import of Premiere .txt and SRT scripts by timecode (drop-frame aware);
+Cast with pictures, play-the-moment, merge and approve; AI drafts that see
+the picture, one slot at a time with a progress bar and Stop; per-line AI
+dialog and "Shorter" suggestions (never applied without the writer);
+timing checks; free voice preview (Kokoro) with speed-up within limits;
+line preview with pre/post roll and a click-to-play setting; Netflix style
+check; project zip and SRT exports; testers (accounts) page; "new version"
+notice; plain-language errors; short gaps folded; NarrateCue name.
+
+**Not built yet (the end of the journey):** voicing every line at once,
+the mix in the app, and audio/video export. The mix engine itself is built
+and tested (item 22) but has no button. Next, in three PRs:
+
+- **A. Voice all** (item 20): one button, progress bar; each voiced line
+  saved privately in S3 and cached by text + voice + speed, so unchanged
+  lines are never voiced twice. Applies the overrun flow below.
+- **B. Mix and Review page** (item 22 into the app): the mix runs as a
+  background job (long programmes pass the load balancer's ~60 s limit),
+  with progress; the page plays the video with the described mix, lists
+  lines with timing, has the **one duck slider** and **Re-mix**.
+- **C. Export panel** (items 23–24): described mix WAV, description-only
+  WAV (what post houses want), described MP4 (picture copied, new sound),
+  WebVTT descriptions, plus the existing SRT and script, each with a
+  one-line "what it's for".
+
+**Market work** (OpenAI marketing agent, see `docs/marketing/`): first
+research and 90-day plan done; first buyers are post-production houses
+and freelance AD writers, then US public bodies (DOJ deadlines Apr 26,
+2027 / Apr 26, 2028).
 
 ## The most important finding: the generator never sees the picture
 
@@ -546,6 +586,17 @@ programme alongside the quality gain on the golden set.
     (48 kHz/24-bit), plus WAV-and-marker list for Pro Tools.
 24. **new** Export WebVTT description track (`kind="descriptions"`) — nearly
     free from the script data; satisfies WCAG technique H96 for web clients.
+
+**Overrun flow** (owner, Dec 5, 2026), when a line is too long for its gap:
+1. The app suggests a rewrite that fits (the "Shorter" step). The writer
+   accepts or edits it; text is never changed without the writer
+   (CLAUDE.md rule).
+2. If the suggestion is still too long, the app says so and offers a
+   second, tighter rewrite (or the writer edits by hand).
+3. If the line is then only slightly long, the voice is time-compressed
+   (sped up without changing pitch) within the natural-sounding limit
+   already used by Listen. Past that limit the line stays flagged; the mix
+   never drops or cuts a line silently.
 
 **Stop here and run one real paid job end to end** (the brief's rule).
 
