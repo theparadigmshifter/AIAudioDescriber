@@ -314,6 +314,67 @@ async function icon(name, color, size = 256) {
     s.addNotes(NOTES[7] + "\n\n" + "Updated Dec 5, 2026: post-production (mixing, rendering, delivery) is handled by the localization team and priced separately, per program or per minute, on top of the software. The first manual mix took about 8 minutes.\n\nA source minute is one minute of the original video. The $2–$4 range is a price to test in conversation; volume and support terms are still to agree. It is a software charge only: you set your own client price for the full service. Before any paid work, agree on billing, revisions and who answers client questions. A fully branded app would be a separate scope.");
   }
 
+  // 8b. Client prices, margins and markups (v3)
+  pres.addSection({ title: "The numbers" });
+  {
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The numbers" });
+    T(s, "Priced below the market, with room to spare", "Suggested client prices per finished minute, against our direct cost");
+    const head = (t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: C.text2 }, fontSize: 14, align: "center" } });
+    const cell = (t, o = {}) => ({ text: t, options: { fontSize: 14, color: C.text1, align: "center", ...o } });
+    const rows = [
+      [head("What the client buys"), head("Client price"), head("Direct cost"), head("Gross margin"), head("Markup"), head("Market today")],
+      [cell("AD script + timed text (SRT, WebVTT)", { align: "left", bold: true, color: C.text2 }), cell("$6", { bold: true, color: C.accent1, fontSize: 18 }), cell("$2.15"), cell("64%", { bold: true }), cell("2.8×"), cell("$9 pro script + synthetic voice¹", { fontSize: 12 })],
+      [cell("Mixed AD audio, delivered", { align: "left", bold: true, color: C.text2 }), cell("$12", { bold: true, color: C.accent1, fontSize: 18 }), cell("$2.43"), cell("80%", { bold: true }), cell("4.9×"), cell("$18 studio mix¹; $15–30 traditional²", { fontSize: 12 })],
+      [cell("Broadcast spec or rush", { align: "left", bold: true, color: C.text2 }), cell("$15", { bold: true, color: C.accent1, fontSize: 18 }), cell("$2.83"), cell("81%", { bold: true }), cell("5.3×"), cell("$15–75 traditional²", { fontSize: 12 })],
+    ];
+    s.addTable(rows, { objectName: "Price table", x: 0.6, y: 2.0, w: 12.1, colW: [3.5, 1.5, 1.4, 1.5, 1.2, 3.0], rowH: [0.55, 0.75, 0.75, 0.75], border: { type: "solid", pt: 1, color: HEX.mist }, fill: { color: HEX.white }, valign: "middle", margin: [0.05, 0.12, 0.05, 0.12] });
+    const pts = [
+      ["LuCirclePlus", "Doubles a caption order", "Captions sell at $8–12 a minute. AD adds $6–15 a minute to the same job, from the same caption file."],
+      ["LuTrendingUp", "Margin grows with the mix", "Writer review is most of the cost. Mixing is minutes per program, so delivered audio earns the most."],
+      ["LuScale", "Still under the big names", "Clients pay less than the leading AD services, from the company that already does their captions."],
+    ];
+    for (let i = 0; i < 3; i++) {
+      const x = 0.6 + i * 4.1;
+      card(s, `Point ${i + 1}`, x, 5.0, 3.9, 1.55);
+      await iconDot(s, `Point ${i + 1}`, pts[i][0], x + 0.25, 5.2, 0.55, i === 1 ? HEX.orange : HEX.blue);
+      text(s, `Point ${i + 1} title`, pts[i][1], { x: x + 0.95, y: 5.2, w: 2.85, h: 0.5, fontSize: 15, bold: true, color: C.text2, valign: "middle" });
+      text(s, `Point ${i + 1} body`, pts[i][2], { x: x + 0.25, y: 5.75, w: 3.5, h: 0.8, fontSize: 12 });
+    }
+    text(s, "Footnote", "Direct cost = software plus writer review (3 min per finished minute at $40/h) plus mix time; assumptions to confirm in the pilot. ¹3Play Media price list. ²Industry ranges (Cooper Hewitt toolkit; ACB AD Project guide). Checked Dec 5, 2026.", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 9, color: C.text1 });
+    s.addNotes("These are suggested client prices per finished minute of program. Direct cost includes the software, about three minutes of writer review per finished minute at forty dollars an hour, and the mix time. Writer review is most of the cost, so the margin is highest on mixed audio, where the price goes up but the cost barely moves. For comparison: 3Play Media lists nine dollars a minute for a professional script with a synthetic voice and eighteen for a studio mix. Traditional AD runs fifteen to thirty dollars a minute and more. The costs are planning assumptions: the pilot measures the real writer and mix time.\n\nSources (checked Dec 5, 2026): https://www.3playmedia.com/pricing-list/ ; https://adp.acb.org/docs/Beginners-Guide-to-Audio-Description.pdf ; ROI model: docs/marketing/2026-12-05-014-narratecue-roi-projection.md");
+  }
+
+  // 8c. 12-month ROI (v3)
+  {
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The numbers" });
+    T(s, "Year one: what AD could add", "12 months at the suggested prices, three adoption scenarios from existing caption clients");
+    s.addChart(pres.charts.BAR, [
+      { name: "Revenue", labels: ["Cautious", "Base", "Upside"], values: [8100, 46725, 139028] },
+      { name: "Gross profit", labels: ["Cautious", "Base", "Upside"], values: [2888, 36223, 128108] },
+    ], {
+      objectName: "ROI chart", x: 0.6, y: 1.95, w: 7.4, h: 4.6, barDir: "col", barGapWidthPct: 60,
+      chartColors: [HEX.blue, HEX.orange], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "$#,##0", dataLabelFontSize: 11, dataLabelFontFace: "+mn-lt",
+      showLegend: true, legendPos: "t", legendFontSize: 12, legendFontFace: "+mn-lt",
+      catAxisLabelColor: HEX.text, catAxisLabelFontSize: 14, catAxisLabelFontFace: "+mn-lt",
+      valAxisLabelColor: HEX.text, valAxisLabelFontSize: 11, valAxisLabelFormatCode: "$#,##0", valAxisLabelFontFace: "+mn-lt",
+      valGridLine: { color: HEX.mist, size: 1 }, catGridLine: { style: "none" },
+    });
+    const stats = [
+      ["~200%", "return on added cost in the base case", "4,450 finished minutes; profit about $31k after setup and running costs", HEX.orange],
+      ["78%", "gross margin in the base case", "Most minutes delivered as mixed audio at $12", HEX.blue],
+      ["5 hours", "of writer time saved per 100 finished minutes", "Versus writing from scratch (3 vs 6 min per minute)", HEX.green],
+    ];
+    for (let i = 0; i < 3; i++) {
+      const y = 1.95 + i * 1.55;
+      card(s, `Stat ${i + 1}`, 8.3, y, 4.4, 1.4);
+      text(s, `Stat ${i + 1} number`, stats[i][0], { x: 8.5, y: y + 0.1, w: 4.0, h: 0.6, fontSize: 28, bold: true, color: i === 0 ? C.accent1 : i === 1 ? C.accent2 : C.accent3, valign: "middle" });
+      text(s, `Stat ${i + 1} label`, stats[i][1], { x: 8.5, y: y + 0.68, w: 4.0, h: 0.3, fontSize: 12, bold: true, color: C.text2 });
+      text(s, `Stat ${i + 1} body`, stats[i][2], { x: 8.5, y: y + 0.98, w: 4.0, h: 0.38, fontSize: 11 });
+    }
+    text(s, "Footnote", "Planning model, not a forecast. Finished minutes: 900 / 4,450 / 12,525 (cautious loses about $7k after setup). Assumes 100 eligible caption accounts, 2–12% buying AD; the pilot replaces these.", { x: 0.6, y: 6.6, w: 12.1, h: 0.35, fontSize: 9, color: C.text1 });
+    s.addNotes("This is a planning model, not a forecast. It keeps the adoption and cost assumptions from our ROI model and applies the suggested prices: six dollars for a script, twelve for mixed audio. In the base case, about one in eight eligible caption clients buys AD by month twelve, and the year brings about forty-seven thousand dollars in AD revenue and about thirty-six thousand in gross profit. After setup and running costs, that's about thirty-one thousand dollars of profit, roughly two dollars back for every dollar added. The cautious case loses money in year one, which is why we start with a paid pilot: it replaces these assumptions with real timings and real orders.\n\nWorking: revenue = minutes x (mixed share x $12 + script share x $6). Direct costs per scenario as in the ROI model (docs/marketing/2026-12-05-014-narratecue-roi-projection.md). Setup and running costs: $10,000 cautious, $5,000 base, $2,200 upside.");
+  }
+
   // 9. Pilot
   pres.addSection({ title: "The pilot" });
   {

@@ -903,10 +903,15 @@ the founder profile drafts (job 8).
 
 1. **Pitch** (30 minutes): deck v3 → a live demo of the full chain → ask for the 30-day paid pilot (the slide-12 decision card).
 2. **Pilot (30 days):** run real client work through the chain. A staff writer reviews, and you (the localization team) mix and deliver. Log what the ROI file's pilot plan lists: writer minutes per finished minute, mix minutes per program (with program length), software cost per minute, and client acceptance. This turns the assumptions into facts.
-3. **Deal options, best for you first** (figures are the model's base case; replace them with pilot data):
-   - **B + C, keep ownership (recommended):** a non-exclusive license for the company to use NarrateCue (e.g. $0.60–1.00 per finished minute, $250–500 per month, or 12–20% of AD revenue), **plus** a separate contract for your post-production (e.g. $15 per program or a per-minute rate). In the model this gives the company the best ROI (about 28–38%), and you keep the software.
-   - **A, employee raise plus a bonus tied to AD gross profit:** simplest for them, weakest for you (model ROI about 7% for the company). Only acceptable if they **don't** take ownership, or if they pay separately for it.
-   - **Sale of the software to the company:** only with a lawyer, at a price that reflects the upside, and ideally with a royalty.
+3. **Deal options, in the owner's order (decided Dec 5, 2026: a great raise and job security first, a contract second):**
+   - **First ask: a raise plus security, in writing.**
+     - A raise sized to the value you bring. In the base case, AD adds about $31k of profit a year at the suggested prices (deck slide 11), and a $10–15k raise still leaves the company a strong return.
+     - Plus a bonus tied to AD gross profit (e.g. 10%).
+     - A new title and written role (e.g. "Audio Description Lead"), and a written agreement with notice and severance terms.
+     - **Say how ownership is handled.** Either the company gets a license while you keep the software, or the raise and bonus are stated as payment for assigning it. Never leave this unspoken.
+   - **Second: a contract alongside the job.** If the raise is small, add a non-exclusive license (e.g. $0.60–1.00 per finished minute, $250–500 per month, or 12–20% of AD revenue) and/or a post-production contract (e.g. $15 per program). In the model this gives the company about 28–38% ROI on those payments.
+   - **Last resort: sale of the software,** only with a lawyer, at a price that reflects the upside, ideally with a royalty.
+   - Legal preparation: `docs/marketing/2026-12-05-015-*` (agent "lawyer" briefing, reviewed).
 4. **Must-haves in any deal:** you keep the software (or are paid for it); the license is **non-exclusive**, so you can sell outside their client base; a clear end date and exit terms; who owns client deliverables; data and media handling; written in a contract, not a handshake.
 5. **Walk-away line:** they ask you to hand over the software for free "because you're an employee". Pause, see the lawyer, and keep Playbook B ready.
 6. **Their numbers to ask for** (aggregate only): how many caption accounts have prerecorded web or TV video, typical program lengths, and how much AD they already buy or turn away.
