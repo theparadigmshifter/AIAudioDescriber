@@ -327,6 +327,18 @@ programme alongside the quality gain on the golden set.
     production). Also fixed: the OCR thumbnail route accepted `..` in its
     path (could read any server file). 7 tests, plus a real browser run.
 16. Wire storage to Postgres (confirmed: in-memory is live today).
+    In progress. Database: Neon free tier, project `little-term-18612552`
+    ("my-first-project", branch `production`, AWS Ohio `us-east-2`, same
+    region as the app). Code uses plain `pg`, so moving to Amazon RDS later
+    is a `DATABASE_URL` change only. Production settings live in AWS Secrets
+    Manager, Ohio, secret `aiaudiodescriber/production` (keys
+    `DATABASE_URL` = pooled Neon string, plus the owner/session settings);
+    rotation off (rotate by resetting the password in Neon). The test IAM
+    user `aiaudiodescriber-app` cannot read it, by design; the hosting role
+    gets read access to that one secret only. Local copies: `.env.local`
+    and `.neon` (from `neon init`, git-ignored). Cloud sessions cannot reach
+    the Neon database (Postgres traffic does not pass the web proxy), so
+    tests here use a throwaway local Postgres.
 17. Lifecycle rule on the bucket.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.
