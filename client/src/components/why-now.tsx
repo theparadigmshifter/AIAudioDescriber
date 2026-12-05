@@ -15,9 +15,22 @@ const longDate = (iso: string) => {
 export function WhyNow() {
   const days = daysUntil(DEADLINES.adaTitleIILarge);
   const dates = [
-    { iso: DEADLINES.fccMarkets130, text: tx("FCC description rules reach TV markets 121–130 (87.5 described hours per quarter for covered stations).") },
-    { iso: DEADLINES.adaTitleIILarge, text: tx("ADA Title II: state and local governments serving 50,000+ people, including public universities, must meet WCAG 2.1 AA, which requires audio description for recorded video.") },
-    { iso: DEADLINES.adaTitleIISmall, text: tx("The same rule for smaller governments and special districts.") },
+    {
+      iso: DEADLINES.fccMarkets130,
+      text: tx("FCC rules reach 10 more TV markets (121–130): covered network affiliates must air 87.5 hours of described programming per quarter."),
+      impact: tx("Shows delivered to these stations need an AD track to count toward that quota."),
+    },
+    {
+      iso: DEADLINES.adaTitleIILarge,
+      text: tx("ADA Title II: state and local governments serving 50,000+ people, including public universities, must meet WCAG 2.1 AA,"),
+      strong: tx("which requires audio description for recorded video."),
+      impact: tx("Any recorded video they publish without description puts them out of compliance: it gets described or comes down."),
+    },
+    {
+      iso: DEADLINES.adaTitleIISmall,
+      text: tx("The same rule for smaller governments and special districts."),
+      impact: tx("One more year, the same backlog: their video libraries need description too."),
+    },
   ];
   const points = [
     { Icon: Captions, title: tx("Start from your captions"), body: tx("Bring the SRT or Premiere transcript you already deliver. No new intake process.") },
@@ -45,7 +58,7 @@ export function WhyNow() {
           {dates.map((d) => (
             <li key={d.iso} className="flex gap-3 rounded-xl bg-white/10 p-3 text-sm">
               <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-brand-yellow" aria-hidden="true" />
-              <span><b className="block text-white">{longDate(d.iso)}</b><span className="text-white/85">{d.text}</span></span>
+              <span><b className="block text-white">{longDate(d.iso)}</b><span className="text-white/85">{d.text}{d.strong && <strong className="mt-1 block text-lg font-extrabold leading-snug text-brand-cyan">{d.strong}</strong>}</span><span className="mt-1.5 block text-brand-yellow"><b>{tx("What it means:")}</b> {d.impact}</span></span>
             </li>
           ))}
         </ol>

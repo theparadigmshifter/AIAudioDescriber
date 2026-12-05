@@ -17,6 +17,8 @@ description (AD) technology turned up, and slots it into that order.
 | Lines with no take in the voice-over download | **Voiced for the download** (not left silent) | Dec 5, 2026 |
 | First manual mix | **Done by the owner in Premiere (Dec 5, 2026):** the voice-over zip laid out at 00:00, mixed, ready to render. The hand-off works. | Dec 5, 2026 |
 | Mix time and stem player | The first mix took **about 8 minutes**; with Pro Tools and Premiere templates the owner expects about half that. **Built:** a stem player under the editor video: "Original audio" and "AD voice-over" lanes with mute, solo, volume and a clickable waveform, plus "Duck original under AD" (about −8 dB). The AD lane is rebuilt **only when Refresh is clicked** (owner's choice). Note for mobile: iPhones ignore volume set by a page, so the sliders won't work there. | Dec 5, 2026 |
+| Editor video, Dec 5 | **Built:** a master switch under the video ("Original only" / "With AD"), back and forward buttons (3 s by default; 5 or 10 s in Settings), and on-video subtitles (Off / Dialogue / Dialogue + AD). The app language is now saved on the account and follows the person to any browser. | Dec 5, 2026 |
+| Later: AD loudness | Make every AD line equally loud in the downloads and the stem track (owner: not now, keep on the roadmap). | Dec 5, 2026 |
 | Minimum usable gap | 0.5 seconds (from the brief) | — |
 | Times in the database | Integer milliseconds | Brief |
 | Description slots in the editor | Every gap of 0.5 s or more, opening and closing included | Dec 4, 2026 |
@@ -885,6 +887,74 @@ email magnet; a pricing page; a short security and privacy page (buyers
 in government ask first); case-study template after the first pilot;
 consistent UTM links so we know which channel works; LinkedIn posts from
 the founder profile drafts (job 8).
+
+### Business playbooks: the employer pitch, and going solo (planned Dec 5, 2026)
+
+**Context.** The owner works at the caption company and will present NarrateCue to its leadership with deck v3 (`docs/marketing/deck/narratecue-partner-deck-v3.pdf`). The private client-list analysis is used **only** for that pitch. ROI model: `docs/marketing/2026-12-05-014-narratecue-roi-projection.md` (agent draft, reviewed). Nothing here is legal advice.
+
+#### Step 0, before either playbook: protect the ownership question
+1. **Read your employment paperwork** (offer letter, handbook, any "inventions" or "confidentiality" agreement). Look for clauses that give the company what you create. Some reach work done on your own time if it relates to the company's business.
+2. **Book one hour with an employment/IP lawyer** before the pitch. Bring the paperwork and the lawyer questions from the ROI file. Ask: "Do I own NarrateCue today, and what must I avoid saying or signing in the meeting?"
+3. **Keep a clean record**, gathered now: NarrateCue was built on your own time, devices and accounts (your own GitHub, AWS and Neon). The commit history is dated evidence. Don't use company equipment, files or paid time for NarrateCue from here on.
+4. **In the meeting, don't sign or agree to anything about ownership on the spot.** "Let me put that in writing and come back to you" is enough.
+
+#### Playbook A: the company likes it
+**Goal:** a paid pilot now, then a deal that pays you for the software and for the post-production, based on measured results.
+
+1. **Pitch** (30 minutes): deck v3 → a live demo of the full chain → ask for the 30-day paid pilot (the slide-12 decision card).
+2. **Pilot (30 days):** run real client work through the chain. A staff writer reviews, and you (the localization team) mix and deliver. Log what the ROI file's pilot plan lists: writer minutes per finished minute, mix minutes per program (with program length), software cost per minute, and client acceptance. This turns the assumptions into facts.
+3. **Deal options, in the owner's order (decided Dec 5, 2026: a great raise and job security first, a contract second):**
+   - **First ask: a raise plus security, in writing.**
+     - A raise sized to the value you bring. In the base case, AD adds about $31k of profit a year at the suggested prices (deck slide 11), and a $10–15k raise still leaves the company a strong return.
+     - Plus a bonus tied to AD gross profit (e.g. 10%).
+     - A new title and written role (e.g. "Audio Description Lead"), and a written agreement with notice and severance terms.
+     - **Say how ownership is handled.** Either the company gets a license while you keep the software, or the raise and bonus are stated as payment for assigning it. Never leave this unspoken.
+   - **If ownership turns out to be shared or uncertain** (decided with the lawyer), the strongest version of the first ask is a **paid transfer**: you confirm the company's rights in exchange for the raise, title, bonus and severance, all signed together. Your leverage is then your know-how and the measured results, not the code.
+   - **Second: a contract alongside the job.** If the raise is small, add a non-exclusive license (e.g. $0.60–1.00 per finished minute, $250–500 per month, or 12–20% of AD revenue) and/or a post-production contract (e.g. $15 per program). In the model this gives the company about 28–38% ROI on those payments.
+   - **Last resort: sale of the software,** only with a lawyer, at a price that reflects the upside, ideally with a royalty.
+   - Legal preparation: `docs/marketing/2026-12-05-015-*` (agent "lawyer" briefing, reviewed).
+4. **Must-haves in any deal:** you keep the software (or are paid for it); the license is **non-exclusive**, so you can sell outside their client base; a clear end date and exit terms; who owns client deliverables; data and media handling; written in a contract, not a handshake.
+5. **Walk-away line:** they ask you to hand over the software for free "because you're an employee". Pause, see the lawyer, and keep Playbook B ready.
+6. **Their numbers to ask for** (aggregate only): how many caption accounts have prerecorded web or TV video, typical program lengths, and how much AD they already buy or turn away.
+
+#### Playbook B: the company passes
+**Goal:** launch independently within about 90 days, cleanly and without risk to your job.
+
+1. **Get a written release before launching.** A short, friendly email: "Thanks for looking at NarrateCue. I'll keep developing it on my own time." Then a release the lawyer drafts, confirming the company claims no rights to it. **No release, no independent launch:** without it, a launch risks a dispute over ownership.
+2. **Hard separation:**
+   - Don't contact the company's clients or use its client list. Delete the private analysis.
+   - No company time, equipment, media or brand.
+   - Change the app's colours from the company's to NarrateCue's own palette (the CLAUDE.md brand rule changes then).
+   - Check your paperwork for non-compete and non-solicit terms.
+3. **Weeks 0–2, set up:** an LLC, a business bank account, terms of service and a privacy policy, a pricing page, and a business email on the narratecue.com domain. Apply for AWS Activate credits.
+4. **Weeks 2–6, first customers** (from market research 013):
+   - Offer a free 3-minute sample of the buyer's own video, and a **$100 pilot for 30 minutes**.
+   - Software at about $3 per minute; $2.25 per minute for resellers (post houses).
+   - Your mixing as an optional add-on, per program.
+   - Aim: 10 samples and 3 paid pilots.
+5. **Who to target (public sources only):**
+   - Public bodies facing the **Apr 26, 2027** ADA Title II deadline: transit agencies, public universities, counties and cities. Their procurement portals list video and accessibility bids.
+   - Independent post-production houses, as resellers.
+   - Faith and lifestyle broadcasters found through public directories (e.g. the NRB member directory).
+   - Streaming and FAST channel suppliers whose delivery lists ask for AD.
+6. **Weeks 6–12, grow:**
+   - Content around the deadline countdown (the home page band already does this).
+   - LinkedIn posts with before/after clips.
+   - Conferences: CSUN Assistive Technology (March) and NAB Show (April), just before the deadline.
+   - A reseller program for post houses.
+7. **Compete on what others don't do:** writer control line by line, a Netflix-guide check, the mix-ready package and stems, and the Spanish interface. Watch Synchrogen ($66 per seat per month + $1 per minute) and AI-only tools at $1–3 per minute.
+8. **Keep the day job** until there are about 3 paying customers, or monthly revenue covers the gap. Decide the number in advance.
+
+#### Reused by both playbooks
+The deck (generic, no company name or logo), the ROI model and the pilot plan. A version of the deck that doesn't mention a localization team is a small edit for Playbook B.
+
+### AI listener check: a simulated blind-viewer pass (planned Dec 5, 2026, owner's request; build only if it can be arranged)
+- **What:** after a script is approved, a second AI listens to the program *without the picture*: only the dialogue track plus the description lines, in timing order. It writes what it thinks happened, then a separate step compares that account with what the frames show and gives a rating.
+- **Rating (draft):** a 1–5 "could you follow it?" score per scene, plus a short list of gaps ("who entered the room?", "what does the sign say?") and lines that over-describe or interpret (Netflix guide v2.5: describe, don't interpret). Each gap links to its moment in the editor.
+- **What it is not:** it never replaces a blind or low-vision reviewer and never edits text by itself. It only flags lines; a writer decides. Labelled in the app as "AI listener check (simulated)". Its score is a pre-check before a human listening review, not a quality certificate.
+- **How (cheap first):** step 1 text only: the transcript plus the AD lines go to a low-cost model (no audio or video sent), and the frame captions we already make are the "truth" to compare against. Step 2, later: feed the actual mixed audio to a model that listens, so timing, overlap with dialogue and voice clarity count too.
+- **Cost and limits:** about one cheap model call per scene; runs only when a writer asks for it. Known risk: an AI "listener" knows the world differently from a blind viewer, so the pilot should compare its scores with a real listening review before anyone trusts them.
+- **Owner's decisions:** whether the rating appears in client deliverables or stays internal; the score scale.
 
 ### Ideas parked (worth knowing, not worth building yet)
 

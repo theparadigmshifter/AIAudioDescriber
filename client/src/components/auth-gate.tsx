@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { BRAND } from "@shared/brand";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { LanguageSwitcher, saveAccountLanguage } from "@/components/language-switcher";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { LogOut, Users } from "lucide-react";
 import { Link } from "wouter";
@@ -10,8 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getQueryFn, queryClient, ME_KEY } from "@/lib/queryClient";
 
-import { t as tx } from "@/i18n";
-type Me = { username: string; isOwner?: boolean } | null;
+import i18n, { t as tx } from "@/i18n";
+type Me = { username: string; isOwner?: boolean; language?: string | null } | null;
 
 /** Drops every cached answer except "who is signed in", so one user never sees another's data. */
 function forgetOtherData() {
@@ -32,7 +32,7 @@ function SignIn() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Could not sign in.");
-      return body as { username: string; isOwner?: boolean };
+      return body as NonNullable<Me>;
     },
     onSuccess: (me) => {
       setPassword("");
@@ -100,9 +100,23 @@ function SignOutButton({ username, isOwner }: { username: string; isOwner?: bool
   );
 }
 
+/**
+ * The language saved on the account wins over this browser's: it follows the
+ * person to any device. An account with none yet keeps what this browser shows.
+ */
+function useAccountLanguage(me: Me | undefined) {
+  useEffect(() => {
+    if (!me) return;
+    const here = i18n.resolvedLanguage ?? "en";
+    if (me.language && me.language !== here) void i18n.changeLanguage(me.language);
+    else if (!me.language) void saveAccountLanguage(here);
+  }, [me?.username, me?.language]);
+}
+
 /** Shows the sign-in page until there is a session; signs out everywhere on any 401. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { data: me, isLoading } = useQuery<Me>({ queryKey: ME_KEY, queryFn: getQueryFn({ on401: "returnNull" }) });
+  useAccountLanguage(me);
   if (isLoading) return <div className="min-h-screen" aria-busy="true" />;
   if (!me) return <SignIn />;
   return (

@@ -10,6 +10,7 @@
  *   the Testers page (server/auth/testers.ts) or with `npm run user:add`.
  */
 import type { Express, NextFunction, Request, Response } from "express";
+import { APP_LANGUAGE_CODES } from "@shared/app-languages";
 import session from "express-session";
 import createMemoryStore from "memorystore";
 import connectPgSimple from "connect-pg-simple";
@@ -171,7 +172,7 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
       if (err) return res.status(500).json({ error: "Could not sign in." });
       req.session.userId = user.id;
       req.session.username = user.username;
-      res.json({ username: user.username, isOwner: isOwner(user.username) });
+      res.json({ username: user.username, isOwner: isOwner(user.username), language: user.language ?? null });
     });
   });
 
@@ -182,12 +183,21 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
     });
   });
 
-  app.get("/api/auth/me", (req, res) => {
+  app.get("/api/auth/me", async (req, res) => {
     if (!req.session.userId) return res.status(401).json({ error: "Please sign in." });
-    res.json({ username: req.session.username, isOwner: isOwner(req.session.username) });
+    const user = await storage.getUser(req.session.userId);
+    res.json({ username: req.session.username, isOwner: isOwner(req.session.username), language: user?.language ?? null });
   });
 
   app.use(requireAuth);
+
+  // The app language follows the person to any browser they sign in from.
+  app.put("/api/auth/language", async (req, res) => {
+    const language = req.body?.language;
+    if (!APP_LANGUAGE_CODES.includes(language)) return res.status(400).json({ error: "Unknown language." });
+    await storage.setUserLanguage(req.session.userId!, language);
+    res.json({ language });
+  });
 
   // The owner changes their own password (testers get new ones from the owner
   // on the Testers page). Needs the current password; wrong guesses count

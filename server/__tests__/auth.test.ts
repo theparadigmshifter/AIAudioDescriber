@@ -59,7 +59,7 @@ describe("sign-in guard", () => {
     expect(cookie).toMatch(/SameSite=Lax/);
     expect((await agent.get("/api/files")).body).toEqual(["private"]);
     expect((await agent.get("/uploads/clip.mp4")).text).toBe("video bytes");
-    expect((await agent.get("/api/auth/me")).body).toEqual({ username: "owner", isOwner: false });
+    expect((await agent.get("/api/auth/me")).body).toEqual({ username: "owner", isOwner: false, language: null });
     await agent.post("/api/auth/logout");
     expect((await agent.get("/api/files")).status).toBe(401);
   });
@@ -160,5 +160,20 @@ describe("change my password (owner only)", () => {
     expect((await me.post("/api/auth/password").send({ currentPassword: PASSWORD, newPassword: NEW })).status).toBe(429);
     now = 61_000;
     expect((await me.post("/api/auth/password").send({ currentPassword: PASSWORD, newPassword: NEW })).status).toBe(200);
+  });
+});
+
+describe("app language on the account", () => {
+  test("saved on the account and returned at sign-in and by /me", async () => {
+    const agent = request.agent(await makeApp());
+    const first = await agent.post("/api/auth/login").send({ username: "owner", password: PASSWORD });
+    expect(first.body.language).toBeNull();
+    expect((await agent.put("/api/auth/language").send({ language: "xx" })).status).toBe(400);
+    expect((await agent.put("/api/auth/language").send({ language: "es" })).body).toEqual({ language: "es" });
+    expect((await agent.get("/api/auth/me")).body.language).toBe("es");
+    await agent.post("/api/auth/logout");
+    expect((await agent.put("/api/auth/language").send({ language: "en" })).status).toBe(401);
+    const again = await agent.post("/api/auth/login").send({ username: "owner", password: PASSWORD });
+    expect(again.body.language).toBe("es");
   });
 });

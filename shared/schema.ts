@@ -65,6 +65,8 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  /** The app language this person chose ("en", "es"); null until they choose. */
+  language: text("language"),
 });
 
 // Sign-in sessions, so they survive a restart. The layout is the one

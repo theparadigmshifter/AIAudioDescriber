@@ -99,6 +99,8 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
   const audio = useRef<HTMLAudioElement>(null);
   const [lanes, setLanes] = useState(loadLanes);
   const [duck, setDuck] = useState(() => localStorage.getItem(`${STORE}-duck`) !== "off");
+  // Master: play the original only, or the original with the AD stem (like the final mix).
+  const [withAd, setWithAd] = useState(() => localStorage.getItem(`${STORE}-master`) !== "original");
   const [timeS, setTimeS] = useState(0);
   const [durationS, setDurationS] = useState(0);
   const lastSet = useRef<number | null>(null);
@@ -115,12 +117,13 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
     localStorage.setItem(STORE, JSON.stringify({ program: lanes.program.volume, ad: lanes.ad.volume }));
   }, [lanes.program.volume, lanes.ad.volume]);
   useEffect(() => { localStorage.setItem(`${STORE}-duck`, duck ? "on" : "off"); }, [duck]);
+  useEffect(() => { localStorage.setItem(`${STORE}-master`, withAd ? "ad" : "original"); }, [withAd]);
 
   // Keep the voice-over in step with the video, and set both volumes.
   const apply = useCallback(() => {
     const v = videoRef.current, a = audio.current;
     if (!v) return;
-    const gains = laneGains(lanes);
+    const gains = laneGains(lanes, withAd);
     const ms = v.currentTime * 1000;
     const programGain = gains.program * (duck && adInfo && gains.ad > 0 ? duckAt(ms, adInfo.cues ?? []) : 1);
     // Another part of the editor (line preview) may lower the video for a moment: leave it alone then.
@@ -137,7 +140,7 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
     }
     setTimeS(v.currentTime);
     if (v.duration && isFinite(v.duration)) setDurationS(v.duration);
-  }, [videoRef, lanes, duck, adInfo]);
+  }, [videoRef, lanes, duck, adInfo, withAd]);
 
   useEffect(() => {
     const v = videoRef.current;
@@ -193,6 +196,24 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
 
   return (
     <div className="mt-3 space-y-2 rounded-md border border-gray-200 p-2 dark:border-gray-700">
+      <div className="flex items-center gap-2" role="radiogroup" aria-label={tx("Play")}>
+        <span className="text-xs text-gray-700 dark:text-gray-300">{tx("Play")}</span>
+        <div className="inline-flex overflow-hidden rounded-md border border-gray-300 dark:border-gray-600">
+          {([[false, tx("Original only")], [true, tx("With AD")]] as const).map(([value, label]) => (
+            <button
+              key={String(value)}
+              type="button"
+              role="radio"
+              aria-checked={withAd === value}
+              onClick={() => setWithAd(value)}
+              className={`px-2.5 py-1 text-xs ${withAd === value ? "bg-blue-600 text-white" : "bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {withAd && !adInfo && <span className="text-[11px] text-gray-500">{tx("Build the AD track below to hear it.")}</span>}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium text-gray-900 dark:text-white">{tx("Stems")}</span>
         <div className="flex items-center gap-3">
