@@ -4,6 +4,8 @@
  * Read at call time, so a changed environment variable applies on restart.
  */
 export type DescriptionProvider = "openai" | "anthropic";
+/** Per-project choice in the editor: "fast" (cheap, default) or "best". */
+export type ClaudeTier = "fast" | "best";
 
 export const AI_MODELS = {
   /** Writing and checking descriptions, analysing scenes (OpenAI). */
@@ -14,13 +16,21 @@ export const AI_MODELS = {
   get transcription(): string {
     return process.env.AI_TRANSCRIPTION_MODEL || "whisper-1";
   },
-  /** Who writes descriptions from video frames: "openai" or "anthropic". */
+  /** Who writes descriptions from video frames: "anthropic" (default) or "openai". */
   get descriptionProvider(): DescriptionProvider {
-    return process.env.AI_DESCRIPTION_PROVIDER === "anthropic" ? "anthropic" : "openai";
+    return process.env.AI_DESCRIPTION_PROVIDER === "openai" ? "openai" : "anthropic";
   },
-  /** Claude model used when the description provider is "anthropic". */
+  /** Claude model for the "fast" setting (default): Haiku, about $0.10 per programme hour. */
   get claude(): string {
-    return process.env.AI_CLAUDE_MODEL || "claude-opus-5-5";
+    return process.env.AI_CLAUDE_MODEL || "claude-haiku-5-5";
+  },
+  /** Claude model for the "best" setting: Opus, about $3 per programme hour. */
+  get claudeBest(): string {
+    return process.env.AI_CLAUDE_BEST_MODEL || "claude-opus-5-5";
+  },
+  /** The Claude model for a project's setting. */
+  claudeFor(tier: ClaudeTier | string | null | undefined): string {
+    return tier === "best" ? this.claudeBest : this.claude;
   },
   /** Claude effort: low | medium | high | xhigh | max. Lower is cheaper and faster. */
   get claudeEffort(): "low" | "medium" | "high" | "xhigh" | "max" {

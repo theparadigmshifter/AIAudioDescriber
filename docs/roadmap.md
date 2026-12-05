@@ -170,17 +170,27 @@ programme alongside the quality gain on the golden set.
    and an estimated cost. Replaces the fake generator with canned sentences.
 7. ✅ One model setting (`server/config/ai-models.ts`) instead of 17
    hand-typed model names. **Claude is an option:** set
-   `AI_DESCRIPTION_PROVIDER=anthropic` (default Claude Opus 5.5, effort
-   "medium"; Sonnet 5.5 or Haiku 5.5 by setting `AI_CLAUDE_MODEL`). Claude
-   calls have Anthropic's server-side fallback on, so a rare safety decline
-   on a violent scene retries on another Claude model instead of failing.
+   `AI_DESCRIPTION_PROVIDER=anthropic`. **Owner decision (Dec 2026): Claude
+   is the default describer, Haiku 5.5 by default** (about $0.10 per
+   programme hour), with a per-project **"Best quality (Opus)"** switch in
+   the editor header (Opus 5.5, about $3 per programme hour). OpenAI stays
+   selectable with `AI_DESCRIPTION_PROVIDER=openai`. Opus calls have
+   Anthropic's server-side fallback on, so a rare safety decline on a
+   violent scene retries on another Claude model instead of failing (Haiku
+   has no fallback).
    Transcription stays on OpenAI (Claude does not transcribe audio).
 7b. ✅ **moved up from Phase 3** Free scratch voice with Kokoro: a
    **Listen** button on every description line (plays the unsaved edit if
    there is one) and a voice list with Kokoro's 28 US and UK voices. It
-   measures the audio against the gap; a line that overruns is re-read once
-   up to 15% faster, then reported ("over by 0.6 s, cut about 9
-   characters"). Text is never changed. Rendered lines are cached, so an
+   measures the audio against the gap. A line that overruns is (1) re-read
+   once up to 15% faster by the voice, then (2) time-stretched with the
+   pitch kept (ffmpeg `atempo`; `rubberband` selectable for comparison),
+   capped at 25% faster in total. If it still overruns it is reported
+   ("over by 0.6 s, cut about 9 characters") and a **Shorter** button asks
+   Claude for a shorter version. The suggestion is shown next to the line;
+   "Use this" puts it in the edit box and the writer saves it. Text is
+   never changed on its own. Finding: Kokoro's own "25% faster" only
+   shortens a line by about 13%; the stretch gives the exact amount. Rendered lines are cached, so an
    unchanged line is never rendered twice. This is the first piece of the
    Phase 3 voice module: ElevenLabs and booth recordings plug into the same
    interface. Runs on our server via `kokoro-js` (CPU only; `.npmrc` skips

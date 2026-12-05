@@ -14,7 +14,7 @@ voiceRouter.get("/voices", (_req, res) => {
 // Render one description line to WAV. Uses `text` from the body if given (so
 // the writer can hear an unsaved edit), else the saved description. Timing is
 // reported in headers: X-Duration-Ms, X-Available-Ms, X-Fits, X-Over-By-Ms,
-// X-Chars-To-Cut, X-Speed, X-Voice.
+// X-Chars-To-Cut, X-Speed, X-Stretch, X-Voice.
 voiceRouter.post("/script/:fileId/segments/:segmentId/listen", async (req, res) => {
   try {
     const fileId = parseInt(req.params.fileId);
@@ -39,8 +39,9 @@ voiceRouter.post("/script/:fileId/segments/:segmentId/listen", async (req, res) 
       "X-Over-By-Ms": String(line.overByMs),
       "X-Chars-To-Cut": String(line.charsToCut),
       "X-Speed": String(line.speed),
+      "X-Stretch": String(line.stretch),
       "X-Voice": line.voice,
-      "Access-Control-Expose-Headers": "X-Duration-Ms, X-Available-Ms, X-Fits, X-Over-By-Ms, X-Chars-To-Cut, X-Speed, X-Voice",
+      "Access-Control-Expose-Headers": "X-Duration-Ms, X-Available-Ms, X-Fits, X-Over-By-Ms, X-Chars-To-Cut, X-Speed, X-Stretch, X-Voice",
     });
     res.send(line.wav);
   } catch (error) {

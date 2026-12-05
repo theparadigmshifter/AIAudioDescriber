@@ -230,6 +230,54 @@ export default function EnhancedScriptEditorV2() {
     }
   };
 
+  // Which Claude model drafts this project: fast (Haiku) or best (Opus)
+  const setBestQuality = async (on: boolean) => {
+    try {
+      const r = await apiRequest('PUT', `/api/files/${fileId}/ai-tier`, { aiTier: on ? 'best' : 'fast' });
+      const data = await r.json();
+      queryClient.invalidateQueries({ queryKey: [`/api/files/${fileId}`] });
+      toast({
+        title: on ? 'Best quality: on (Opus)' : 'Best quality: off (Haiku)',
+        description: on
+          ? `AI drafts now use ${data.model}: richer, about 30× the cost of Haiku.`
+          : `AI drafts now use ${data.model}: fast and low-cost.`,
+      });
+    } catch {
+      toast({ title: 'Could not change the setting', variant: 'destructive' });
+    }
+  };
+
+  // Lines that ran long when listened to (characters to cut), and AI
+  // suggestions for shorter versions. A suggestion is never saved on its own:
+  // "Use this" puts it in the edit box, and the writer saves it.
+  const [overruns, setOverruns] = useState<Record<string, number>>({});
+  const [shorter, setShorter] = useState<Record<string, { suggestion: string; suggestionChars: number; targetChars: number; fits: boolean }>>({});
+  const [shorteningId, setShorteningId] = useState<string | number | null>(null);
+  const suggestShorter = async (segment: ScriptSegment) => {
+    setShorteningId(segment.id);
+    try {
+      const edited = (segmentTexts as Record<string, string | undefined>)[String(segment.id)];
+      const r = await apiRequest('POST', `/api/script/${fileId}/segments/${segment.id}/shorten`, {
+        ...(edited !== undefined ? { text: edited } : {}),
+        charsToCut: overruns[String(segment.id)],
+      });
+      const data = await r.json();
+      setShorter(prev => ({ ...prev, [String(segment.id)]: data }));
+    } catch (error) {
+      toast({ title: 'Could not suggest a shorter version', description: error instanceof Error ? error.message : '', variant: 'destructive' });
+    } finally {
+      setShorteningId(null);
+    }
+  };
+  const applyShorter = (segmentId: number | string) => {
+    const s = shorter[String(segmentId)];
+    if (!s) return;
+    setEditingSegments(prev => new Set(prev).add(Number(segmentId)));
+    setSegmentTexts(prev => ({ ...prev, [segmentId]: s.suggestion }));
+    setShorter(prev => { const n = { ...prev }; delete n[String(segmentId)]; return n; });
+    toast({ title: 'Suggestion is in the edit box', description: 'Review it, then click Save to keep it.' });
+  };
+
   // Voices offered by the server's voice engine (free Kokoro by default)
   const { data: voiceData } = useQuery<{ engine: string; defaultVoice: string; voices: { id: string; label: string }[] }>({
     queryKey: ['/api/voices'],
@@ -257,12 +305,16 @@ export default function EnhancedScriptEditorV2() {
       await audio.play();
 
       const secs = (ms: string) => (Number(ms) / 1000).toFixed(1);
-      const faster = Number(h('X-Speed')) > 1 ? ` (read ${Math.round((Number(h('X-Speed')) - 1) * 100)}% faster)` : '';
+      const total = Number(h('X-Speed') || 1) * Number(h('X-Stretch') || 1);
+      const faster = total > 1.005 ? ` (played ${Math.round((total - 1) * 100)}% faster, same pitch)` : '';
+      const key = String(segment.id);
+      if (h('X-Fits') === 'true') setOverruns(prev => { const n = { ...prev }; delete n[key]; return n; });
+      else setOverruns(prev => ({ ...prev, [key]: Number(h('X-Chars-To-Cut')) }));
       toast(h('X-Fits') === 'true'
         ? { title: 'Fits the gap', description: `${secs(h('X-Duration-Ms'))} s of ${secs(h('X-Available-Ms'))} s available${faster}.` }
         : {
             title: 'Too long for the gap',
-            description: `Over by ${secs(h('X-Over-By-Ms'))} s${faster}. Cut about ${h('X-Chars-To-Cut')} characters.`,
+            description: `Over by ${secs(h('X-Over-By-Ms'))} s${faster}. Cut about ${h('X-Chars-To-Cut')} characters, or click "Shorter" for a suggestion.`,
             variant: 'destructive',
           });
     } catch (error) {
@@ -511,6 +563,16 @@ export default function EnhancedScriptEditorV2() {
                 <span>Children's content</span>
               </label>
 
+              {/* AI model: Haiku (fast, default) or Opus (best quality) */}
+              <label className="flex items-center space-x-2 text-sm mr-2 cursor-pointer" title="Off: Claude Haiku, fast and low-cost. On: Claude Opus, richer descriptions at about 30× the cost.">
+                <Switch
+                  checked={(fileData as { aiTier?: string } | undefined)?.aiTier === 'best'}
+                  onCheckedChange={setBestQuality}
+                  aria-label="Best quality (Opus)"
+                />
+                <span>Best quality (Opus)</span>
+              </label>
+
               {/* Export Button */}
               <div className="flex items-center">
                 <Button
@@ -664,6 +726,19 @@ export default function EnhancedScriptEditorV2() {
                                 <Volume2 className="h-3 w-3 mr-1" />
                                 {listeningId === segment.id ? 'Rendering…' : 'Listen'}
                               </Button>
+                              {overruns[String(segment.id)] !== undefined && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => suggestShorter(segment)}
+                                  disabled={shorteningId === segment.id}
+                                  className="text-xs px-2 py-1 h-7 text-amber-700"
+                                  title="Ask the AI for a shorter version. Nothing changes until you save it."
+                                >
+                                  <Wand2 className="h-3 w-3 mr-1" />
+                                  {shorteningId === segment.id ? 'Thinking…' : 'Shorter'}
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -688,6 +763,22 @@ export default function EnhancedScriptEditorV2() {
                       ) : (
                         /* Editable Segments */
                         <div className="space-y-3">
+                          {shorter[String(segment.id)] && (
+                            <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950 p-3 text-sm space-y-2">
+                              <div className="font-medium">
+                                Suggested shorter version ({shorter[String(segment.id)].suggestionChars} of {shorter[String(segment.id)].targetChars} characters
+                                {shorter[String(segment.id)].fits ? ')' : ', still a little long)'}
+                              </div>
+                              <div className="italic">{shorter[String(segment.id)].suggestion}</div>
+                              <div className="flex gap-2">
+                                <Button size="sm" className="h-7 text-xs" onClick={() => applyShorter(segment.id)}>Use this</Button>
+                                <Button size="sm" variant="outline" className="h-7 text-xs"
+                                  onClick={() => setShorter(prev => { const n = { ...prev }; delete n[String(segment.id)]; return n; })}>
+                                  Dismiss
+                                </Button>
+                              </div>
+                            </div>
+                          )}
                           {editingSegments.has(Number(segment.id)) ? (
                             <div className="space-y-3">
                               <textarea

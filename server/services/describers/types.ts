@@ -6,6 +6,10 @@ export interface DescribeRequest {
   text: string;
   /** JPEG frames in time order; `label` says where each one sits. */
   frames: Array<{ label: string; jpeg: Buffer }>;
+  /** Claude model to use (from the project's fast/best setting). Ignored by OpenAI. */
+  model?: string;
+  /** Longest answer allowed, in tokens (default 16000 for Claude). */
+  maxTokens?: number;
 }
 
 export interface DescribeResult {

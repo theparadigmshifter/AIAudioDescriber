@@ -2,6 +2,8 @@ import { Router } from "express";
 import { IStorage } from "../storage";
 import { buildSrt, toEditorSegment } from "@shared/script";
 import { buildProjectZip, buildScriptJson } from "../services/project-package";
+import { suggestShorter } from "../services/shorten";
+import { AI_MODELS } from "../config/ai-models";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 import { DraftError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
 
@@ -18,6 +20,34 @@ export function createWorkflowRoutes(storage: IStorage) {
     if (!(await storage.getFile(fileId))) return res.status(404).json({ error: 'File not found' });
     const file = await storage.updateFile(fileId, { audience });
     res.json({ success: true, audience: file.audience });
+  });
+
+  // Which Claude model writes this project's drafts: "fast" (Haiku) or "best" (Opus).
+  router.put('/files/:fileId/ai-tier', async (req, res) => {
+    const fileId = parseInt(req.params.fileId);
+    const { aiTier } = req.body ?? {};
+    if (aiTier !== 'fast' && aiTier !== 'best') {
+      return res.status(400).json({ error: 'aiTier must be "fast" or "best"' });
+    }
+    if (!(await storage.getFile(fileId))) return res.status(404).json({ error: 'File not found' });
+    const file = await storage.updateFile(fileId, { aiTier });
+    res.json({ success: true, aiTier: file.aiTier, model: AI_MODELS.claudeFor(file.aiTier) });
+  });
+
+  // Suggest a shorter version of a description line. Returns a suggestion
+  // only; nothing is saved. Body: { text?, charsToCut? }.
+  router.post('/script/:fileId/segments/:segmentId/shorten', async (req, res) => {
+    try {
+      const charsToCut = Number(req.body?.charsToCut);
+      const result = await suggestShorter(parseInt(req.params.fileId), parseInt(req.params.segmentId), {
+        text: typeof req.body?.text === 'string' ? req.body.text : undefined,
+        charsToCut: Number.isFinite(charsToCut) && charsToCut > 0 ? charsToCut : undefined,
+      });
+      res.json({ success: true, ...result });
+    } catch (error) {
+      const status = error instanceof DraftError ? error.status : 500;
+      res.status(status).json({ error: error instanceof Error ? error.message : 'Could not suggest a shorter version' });
+    }
   });
 
   // Draft every EMPTY description slot from the video frames and save the

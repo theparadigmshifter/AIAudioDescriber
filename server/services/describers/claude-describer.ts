@@ -3,7 +3,7 @@ import { AI_MODELS } from "../../config/ai-models";
 import type { DescribeRequest, DescribeResult, Describer } from "./types";
 
 /**
- * Descriptions from Claude. Reads ANTHROPIC_API_KEY. Thinking is adaptive
+ * Descriptions from Claude (Haiku by default, Opus on "best"). Reads ANTHROPIC_API_KEY. Thinking is adaptive
  * (the model decides how much to think); `AI_CLAUDE_EFFORT` sets how hard.
  *
  * Server-side fallback is on: if a safety check declines a request (rare,
@@ -15,7 +15,7 @@ export class ClaudeDescriber implements Describer {
   private client = new Anthropic();
 
   async describe(req: DescribeRequest): Promise<DescribeResult> {
-    const model = AI_MODELS.claude;
+    const model = req.model ?? AI_MODELS.claude;
     const content: Anthropic.Beta.BetaContentBlockParam[] = [];
     for (const f of req.frames) {
       content.push({ type: "text", text: f.label });
@@ -26,7 +26,7 @@ export class ClaudeDescriber implements Describer {
     const withFallback = !model.startsWith("claude-haiku");
     const response = await this.client.beta.messages.create({
       model,
-      max_tokens: 16000,
+      max_tokens: req.maxTokens ?? 16000,
       system: req.system,
       output_config: { effort: AI_MODELS.claudeEffort },
       messages: [{ role: "user", content }],

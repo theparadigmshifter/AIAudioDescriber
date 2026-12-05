@@ -11,6 +11,7 @@ jest.mock("openai", () => ({
 }));
 
 import { ClaudeDescriber } from "../services/describers/claude-describer";
+import { AI_MODELS } from "../config/ai-models";
 import { OpenAIDescriber } from "../services/describers/openai-describer";
 import { getDescriber } from "../services/describers";
 
@@ -26,10 +27,25 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test("provider switch defaults to OpenAI and can choose Claude", () => {
-  expect(getDescriber()).toBeInstanceOf(OpenAIDescriber);
-  process.env.AI_DESCRIPTION_PROVIDER = "anthropic";
+test("provider switch defaults to Claude and can choose OpenAI", () => {
   expect(getDescriber()).toBeInstanceOf(ClaudeDescriber);
+  process.env.AI_DESCRIPTION_PROVIDER = "openai";
+  expect(getDescriber()).toBeInstanceOf(OpenAIDescriber);
+});
+
+test("Claude: Haiku by default, no fallback (Haiku has none); Opus on request with fallback", async () => {
+  anthropicCreate.mockResolvedValue({
+    stop_reason: "end_turn", model: "claude-haiku-5-5",
+    content: [{ type: "text", text: "She runs." }], usage: { input_tokens: 900, output_tokens: 30 },
+  });
+  await new ClaudeDescriber().describe(req);
+  expect(anthropicCreate.mock.calls[0][0].model).toBe("claude-haiku-5-5");
+  expect(anthropicCreate.mock.calls[0][0].fallbacks).toBeUndefined();
+  await new ClaudeDescriber().describe({ ...req, model: AI_MODELS.claudeFor("best") });
+  expect(anthropicCreate.mock.calls[1][0].model).toBe("claude-opus-5-5");
+  expect(anthropicCreate.mock.calls[1][0].fallbacks).toBe("default");
+  expect(AI_MODELS.claudeFor("fast")).toBe("claude-haiku-5-5");
+  expect(AI_MODELS.claudeFor(undefined)).toBe("claude-haiku-5-5");
 });
 
 test("OpenAI: frames sent at low detail, text returned as written", async () => {
@@ -41,13 +57,13 @@ test("OpenAI: frames sent at low detail, text returned as written", async () => 
   expect(r).toMatchObject({ text: "She runs.", provider: "openai", inputTokens: 5, outputTokens: 2 });
 });
 
-test("Claude: Opus 5.5 by default, images as base64, fallback on, effort set", async () => {
+test("Claude on Opus: images as base64, fallback on, effort set", async () => {
   anthropicCreate.mockResolvedValue({
     stop_reason: "end_turn", model: "claude-opus-5-5",
     content: [{ type: "thinking", thinking: "" }, { type: "text", text: "She runs." }],
     usage: { input_tokens: 900, output_tokens: 30 },
   });
-  const r = await new ClaudeDescriber().describe(req);
+  const r = await new ClaudeDescriber().describe({ ...req, model: "claude-opus-5-5" });
   const sent = anthropicCreate.mock.calls[0][0];
   expect(sent.model).toBe("claude-opus-5-5");
   expect(sent.fallbacks).toBe("default");

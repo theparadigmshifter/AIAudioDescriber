@@ -7,7 +7,7 @@
  */
 import type { ScriptSegment } from "@shared/schema";
 import { checkFit, promptLengthLimit } from "@shared/timing";
-import { estimateCostUsd } from "../config/ai-models";
+import { AI_MODELS, estimateCostUsd } from "../config/ai-models";
 import { getDescriber, type Describer } from "./describers";
 import { framesForGap, type GapFrame } from "./frames";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS } from "./netflix-ad-standards";
@@ -110,6 +110,7 @@ export async function draftForSlot(fileId: number, segmentId: number, deps: Draf
     system,
     text,
     frames: frames.map((f) => ({ label: frameLabel(f, slot.startMs), jpeg: f.jpeg })),
+    model: AI_MODELS.claudeFor(file.aiTier),
   });
   const style = NetflixADValidator.validateCharacterDescription(result.text, NETFLIX_AD_STANDARDS);
   const costUsd = estimateCostUsd(result.model, result.inputTokens, result.outputTokens);

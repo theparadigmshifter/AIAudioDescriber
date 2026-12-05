@@ -1,10 +1,12 @@
 /**
  * Renders one description line to audio and checks it against its gap.
  *
- * - The text is never changed. If the audio overruns the gap, the line is
- *   rendered once more, a little faster (at most VOICE.MAX_SPEEDUP). If it
- *   still overruns, the result says by how much and roughly how many
- *   characters to cut, for the writer to decide.
+ * - The text is never changed. If the audio overruns the gap:
+ *     1. the voice renders it once more, a little faster (at most VOICE.MAX_SPEEDUP);
+ *     2. if it still overruns, the audio is time-stretched with the pitch kept
+ *        (total speed-up at most VOICE.MAX_TOTAL_SPEEDUP).
+ *   If it still overruns, the result says by how much and roughly how many
+ *   characters to cut; the writer can ask for a shorter version to approve.
  * - Rendered lines are cached on disk by engine + voice + speed + text, so
  *   an unchanged line is never rendered (or, on a paid engine, paid) twice.
  */
@@ -15,6 +17,7 @@ import { join } from "path";
 import { AD_TIMING } from "@shared/constants";
 import { VOICE } from "../../config/voice";
 import { KokoroEngine, SilentEngine } from "./engines";
+import { stretchWav } from "./stretch";
 import type { RenderedAudio, VoiceEngine } from "./types";
 import { wavDurationMs } from "./wav";
 
@@ -52,6 +55,8 @@ export interface LineAudio extends RenderedAudio {
   engine: string;
   voice: string;
   speed: number;
+  /** Extra time-stretch applied after rendering (1 = none). Total speed-up = speed × stretch. */
+  stretch: number;
   /** Time the line may take: gap minus the safety buffer. Null if no gap given. */
   availableMs: number | null;
   fits: boolean;
@@ -76,12 +81,27 @@ export async function renderLine(
     out = await renderCached(engine, text, voice, speed);
   }
 
+  let stretch = 1;
+  if (availableMs !== null && out.durationMs > availableMs && availableMs > 0) {
+    const wanted = out.durationMs / availableMs;
+    stretch = Math.min(wanted, VOICE.MAX_TOTAL_SPEEDUP / speed);
+    if (stretch > 1.005) {
+      // Round up a hair so rounding never leaves it a millisecond over.
+      stretch = Math.ceil(stretch * 1000) / 1000;
+      const wav = await stretchWav(out.wav, stretch, VOICE.stretchEngine);
+      out = { ...out, wav, durationMs: wavDurationMs(wav) };
+    } else {
+      stretch = 1;
+    }
+  }
+
   const overByMs = availableMs === null ? 0 : Math.max(0, out.durationMs - availableMs);
   return {
     ...out,
     engine: engine.id,
     voice,
     speed,
+    stretch,
     availableMs,
     fits: overByMs === 0,
     overByMs,
