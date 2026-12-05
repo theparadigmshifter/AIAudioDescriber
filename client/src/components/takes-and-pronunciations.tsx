@@ -5,13 +5,14 @@
  */
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { friendlyError } from "@shared/friendly-error";
-import { CheckCircle, AlertTriangle, Play, Trash2 } from "lucide-react";
+import { CheckCircle, AlertTriangle, Play, Trash2, Check, Volume2 } from "lucide-react";
+import { pronunciationsIn } from "@shared/pronunciation";
 
 interface Take {
   id: number; number: number; voice: string; baseSpeed: number; speed: number;
@@ -87,8 +88,12 @@ export function TakesDialog({ fileId, segmentId, voiceLabel, onClose }: {
   );
 }
 
-export function PronunciationsDialog({ open, startWord, onClose, onAdded }: {
+export function PronunciationsDialog({ open, startWord, onClose, onAdded, line, onSaveAndListen }: {
   open: boolean; startWord?: string; onClose: () => void; onAdded?: () => void;
+  /** The description line it was opened from: its fixes are shown as "used on this line". */
+  line?: string;
+  /** Opened from a line: close and make a new take with the fixes. */
+  onSaveAndListen?: () => void;
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -115,6 +120,9 @@ export function PronunciationsDialog({ open, startWord, onClose, onAdded }: {
     catch (e) { toast({ title: "Could not remove it", description: friendlyError(e), variant: "destructive" }); }
   };
   const list = data?.pronunciations ?? [];
+  const usedHere = new Set(line ? pronunciationsIn(line, list).map((p) => p.id) : []);
+  // Fixes this line uses come first.
+  const shown = line ? [...list].sort((a, b) => Number(usedHere.has(b.id)) - Number(usedHere.has(a.id))) : list;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
@@ -125,6 +133,17 @@ export function PronunciationsDialog({ open, startWord, onClose, onAdded }: {
             Use a phrase when a word can be said two ways, e.g. "bows his head" → "bowz his head" (like "cows"), but "ties two bows" stays.
           </DialogDescription>
         </DialogHeader>
+        {line !== undefined && (
+          <div className="rounded-md bg-gray-50 px-3 py-2 text-sm">
+            <div className="text-[11px] font-medium text-gray-600">This line</div>
+            <p className="text-gray-900">{line || <span className="italic text-gray-500">(empty)</span>}</p>
+            <p className="mt-1 text-xs text-gray-600">
+              {usedHere.size
+                ? `${usedHere.size} saved fix${usedHere.size > 1 ? "es apply" : " applies"} to it automatically.`
+                : "No saved fix applies yet. Click a saved fix to start from it, or add a new one."}
+            </p>
+          </div>
+        )}
         <form className="flex flex-wrap gap-2 items-end" onSubmit={(e) => { e.preventDefault(); if (word.trim() && sayAs.trim()) add(); }}>
           <label className="text-xs text-gray-700 flex-1 min-w-[10rem]">Written
             <Input ref={wordBox} value={word} onChange={(e) => setWord(e.target.value)} placeholder="bows his head" maxLength={60} />
@@ -138,15 +157,35 @@ export function PronunciationsDialog({ open, startWord, onClose, onAdded }: {
           <p className="text-sm text-gray-600">None yet.</p>
         ) : (
           <ul className="divide-y text-sm max-h-60 overflow-auto">
-            {list.map((p) => (
+            {shown.map((p) => (
               <li key={p.id} className="py-1.5 flex items-center gap-2">
-                <span className="flex-1"><b>{p.word}</b> → {p.sayAs}</span>
+                <button
+                  type="button"
+                  className="flex-1 rounded px-1 text-left hover:bg-gray-50 focus-visible:outline focus-visible:outline-2"
+                  onClick={() => { setWord(p.word); setSayAs(p.sayAs); wordBox.current?.focus(); }}
+                  title="Start from this fix: edit it to match this line, then Add"
+                >
+                  <b>{p.word}</b> → {p.sayAs}
+                </button>
+                {usedHere.has(p.id) && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-800">
+                    <Check className="h-3 w-3" aria-hidden="true" /> Used on this line
+                  </span>
+                )}
                 <Button size="sm" variant="ghost" className="h-7" onClick={() => remove(p.id)} aria-label={`Remove ${p.word}`}>
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               </li>
             ))}
           </ul>
+        )}
+        {onSaveAndListen && (
+          <DialogFooter>
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            <Button onClick={onSaveAndListen} disabled={!line?.trim()}>
+              <Volume2 className="h-4 w-4 mr-1" aria-hidden="true" /> Save and make a new take
+            </Button>
+          </DialogFooter>
         )}
       </DialogContent>
     </Dialog>

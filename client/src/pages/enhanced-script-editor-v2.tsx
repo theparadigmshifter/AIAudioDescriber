@@ -14,6 +14,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
 import { TakesDialog, PronunciationsDialog } from "@/components/takes-and-pronunciations";
 import { NewTakeMenu } from "@/components/new-take-menu";
+import { pronunciationsIn } from "@shared/pronunciation";
 import { ToolbarScroller } from "@/components/toolbar-scroller";
 import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -434,7 +435,11 @@ export default function EnhancedScriptEditorV2() {
   // The last take's settings per line, so "New take" can change one thing at a time.
   const [lastTake, setLastTake] = useState<Record<string, { baseSpeed: number; voice: string }>>({});
   const [takesFor, setTakesFor] = useState<number | string | null>(null);
-  const [pronunciationsOpen, setPronunciationsOpen] = useState(false);
+  // "Fix a pronunciation…" opened from a line (that line's fixes are listed first).
+  const [pronunciationsFor, setPronunciationsFor] = useState<ScriptSegment | null>(null);
+  const { data: pronData } = useQuery<{ pronunciations: { id: number; word: string; sayAs: string }[] }>({ queryKey: ["/api/pronunciations"] });
+  const lineText = (segment: ScriptSegment) =>
+    (segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '';
   const listenToSegment = async (segment: ScriptSegment, take: { baseSpeed?: number; voice?: string } = {}) => {
     setListeningId(segment.id);
     try {
@@ -971,9 +976,23 @@ export default function EnhancedScriptEditorV2() {
                                 voices={voiceData?.voices ?? []}
                                 onTake={(t) => listenToSegment(segment, t)}
                                 onRewrite={() => openAISuggestions(segment)}
-                                onPronunciation={() => setPronunciationsOpen(true)}
+                                onPronunciation={() => setPronunciationsFor(segment)}
                                 onTakes={() => setTakesFor(segment.id)}
                               />
+                              {(() => {
+                                const used = pronunciationsIn(lineText(segment), pronData?.pronunciations ?? []);
+                                return used.length ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPronunciationsFor(segment)}
+                                    className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800 hover:bg-blue-100"
+                                    title={`The voice says: ${used.map((p) => `"${p.word}" as "${p.sayAs}"`).join(', ')}. The written text and exports are unchanged.`}
+                                    aria-label={`Pronunciation fix in use on this line: ${used.map((p) => p.word).join(', ')}`}
+                                  >
+                                    <Volume2 className="h-3 w-3" aria-hidden="true" /> Pronunciation{used.length > 1 ? `s (${used.length})` : ''}
+                                  </button>
+                                ) : null;
+                              })()}
                               {overruns[String(segment.id)] !== undefined && (
                                 <Button
                                   variant="ghost"
@@ -1292,7 +1311,16 @@ export default function EnhancedScriptEditorV2() {
 
       <TakesDialog fileId={fileId!} segmentId={takesFor} onClose={() => setTakesFor(null)}
         voiceLabel={(id) => voiceData?.voices.find(v => v.id === id)?.label ?? id} />
-      <PronunciationsDialog open={pronunciationsOpen} onClose={() => setPronunciationsOpen(false)} />
+      <PronunciationsDialog
+        open={!!pronunciationsFor}
+        line={pronunciationsFor ? lineText(pronunciationsFor) : undefined}
+        onClose={() => setPronunciationsFor(null)}
+        onSaveAndListen={() => {
+          const seg = pronunciationsFor;
+          setPronunciationsFor(null);
+          if (seg) listenToSegment(seg, lastTake[String(seg.id)] ?? {}); // same voice and speed, new pronunciations
+        }}
+      />
 
       {/* AI on one description: a fresh draft, saved only on "Use this" */}
       <AiDraftDialog

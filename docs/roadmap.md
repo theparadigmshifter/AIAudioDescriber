@@ -49,10 +49,13 @@ a self-playing 5-step tour, a compact upload strip, Library cards with
 video previews and play controls, warm and professional copy).
 
 **Asked for on Dec 5 (to build next, small):**
-- **Pronunciation flow:** "Fix a pronunciation…" lists saved fixes; one
-  click applies a fix to the line, Save closes the window and makes a new
-  take; the editor shows a "pronunciation in use" marker on that line.
-  Exports (SRT, WebVTT, script) never contain the sounds-like spelling.
+- **Pronunciation flow (built, in the next PR):** "Fix a pronunciation…"
+  shows the line and the saved fixes it uses ("Used on this line"); a click
+  on a saved fix starts a new one from it; "Save and make a new take"
+  closes and re-renders with the same voice and speed; the editor shows a
+  "Pronunciation" marker on lines that use a fix. Exports (SRT, script)
+  are built from the written text only, so they never contain the
+  sounds-like spelling.
 - **Regulation selling points on the home page** (ADA Title II dates, FCC
   quarter-hours), moving later to the landing page.
 - **Logo:** agent concepts (job 9) → pick one → app header, favicon, Slack
@@ -60,6 +63,13 @@ video previews and play controls, warm and professional copy).
 - **"New version building" logo:** the header logo turns into a spinner
   while a new version is being built and deployed (needs a small read-only
   AWS permission from the owner, or a status file the build writes).
+- **Editor, video panel:** a resize handle on the video; a "Video
+  details" tab in Playback Info (frame rate, resolution, audio channels and
+  layout, embedded subtitle tracks, from ffprobe at upload); a current
+  language indicator in the editor header.
+- **Planned:** subtitle playback on the editor video (SRT/WebVTT tracks,
+  on/off); a multi-language switch in the editor once Phase 5 adds
+  languages (es-419, es-US).
 - **Agent results in Slack:** every agent report is posted to the research
   channel with Claude's comments, plus an index page in `docs/marketing/`.
 
