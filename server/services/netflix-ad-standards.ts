@@ -1,3 +1,5 @@
+import { checkFit, promptLengthLimit } from "@shared/timing";
+import { findIdentityFirst, findPastTense, findWeakVerbs } from "./language-checks";
 // Netflix Audio Description Standards v2.5 Implementation
 // Based on: https://partnerhelp.netflixstudios.com/hc/en-us/articles/215510667-Audio-Description-Style-Guide-v2-5
 
@@ -299,30 +301,31 @@ export class NetflixADValidator {
     const issues: string[] = [];
     const suggestions: string[] = [];
     
+    // All checks match whole words only (see ./language-checks).
+
     // Check for person-first language
     if (standards.fundamentals.characterFocus.personFirstApproach) {
-      const personFirstPattern = /(one-legged|disabled|blind) (person|man|woman|character)/gi;
-      if (personFirstPattern.test(description)) {
-        issues.push('Use person-first language: "person with disability" not "disabled person"');
+      const phrase = findIdentityFirst(description);
+      if (phrase) {
+        issues.push(`Use person-first language ("${phrase}"): e.g. "a man who is blind", not "a blind man"`);
       }
     }
-    
+
     // Check for present tense
     if (standards.fundamentals.linguisticApproach.presentTense) {
-      const pastTensePattern = /(walked|ran|looked|smiled|frowned)/gi;
-      if (pastTensePattern.test(description)) {
-        suggestions.push('Consider using present tense: "walks" instead of "walked"');
+      const hits = findPastTense(description);
+      if (hits.length > 0) {
+        suggestions.push(`Consider present tense: ${hits.map(h => `"${h.suggestion}" instead of "${h.word}"`).join(', ')}`);
       }
     }
-    
+
     // Check for strong verbs
     if (standards.fundamentals.linguisticApproach.strongVerbs) {
-      const weakVerbPattern = /(walks quickly|moves slowly|looks angrily)/gi;
-      if (weakVerbPattern.test(description)) {
-        suggestions.push('Use stronger verbs: "strides" instead of "walks quickly"');
+      for (const weak of findWeakVerbs(description)) {
+        suggestions.push(`Use a stronger verb: "${weak.suggestion}" instead of "${weak.phrase}"`);
       }
     }
-    
+
     return {
       isValid: issues.length === 0,
       issues,
@@ -332,19 +335,17 @@ export class NetflixADValidator {
   }
   
   static validateTimingConstraints(description: string, gapDuration: number, standards: NetflixADStandards): TimingValidation {
-    const wordsPerSecond = 2.5; // Netflix standard speaking rate
-    const words = description.trim().split(/\s+/).length;
-    const estimatedDuration = words / wordsPerSecond;
-    const buffer = 0.2; // seconds
-    
+    const fit = checkFit(description, gapDuration);
     return {
-      isWithinTiming: estimatedDuration <= (gapDuration - buffer),
-      estimatedDuration,
-      availableDuration: gapDuration - buffer,
-      wordCount: words,
-      recommendation: estimatedDuration > (gapDuration - buffer) 
-        ? `Reduce by ${Math.ceil((estimatedDuration - (gapDuration - buffer)) * wordsPerSecond)} words`
-        : 'Timing is appropriate'
+      isWithinTiming: fit.fits,
+      estimatedDuration: fit.estimatedSeconds,
+      availableDuration: fit.availableSeconds,
+      wordCount: description.trim() ? description.trim().split(/\s+/).length : 0,
+      charCount: fit.charCount,
+      maxChars: fit.maxChars,
+      recommendation: fit.fits
+        ? 'Timing is appropriate'
+        : `Reduce by ${fit.overBy} characters (${fit.charCount} of ${fit.maxChars} allowed)`
     };
   }
   
@@ -374,7 +375,7 @@ ${context.genre === 'horror' ? '- Respect dramatic pauses and suspense buildup' 
 - Use globally relevant size comparisons
 - Match emotional tone of the content
 
-Generate a concise, Netflix-compliant audio description (max ${Math.floor(context.duration * 2.5)} words):`;
+Generate a concise, Netflix-compliant audio description, ${promptLengthLimit(context.duration)}:`;
   }
 }
 
@@ -390,6 +391,8 @@ export interface TimingValidation {
   estimatedDuration: number;
   availableDuration: number;
   wordCount: number;
+  charCount: number;
+  maxChars: number;
   recommendation: string;
 }
 

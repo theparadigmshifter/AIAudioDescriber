@@ -258,7 +258,8 @@ export default function EnhancedScriptEditorV2() {
   };
 
   // Export functionality
-  const exportScript = async (format: 'srt' | 'json') => {
+  // srt = audio descriptions only; srt-full = dialogue + descriptions; json = full script
+  const exportScript = async (format: 'srt' | 'srt-full' | 'json') => {
     try {
       const response = await apiRequest('GET', `/api/script/${fileId}/export?format=${format}`);
       const data = await response.json();
@@ -270,7 +271,9 @@ export default function EnhancedScriptEditorV2() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${scriptData?.fileName?.replace(/\.[^/.]+$/, '')}.${format}`;
+      const baseName = scriptData?.fileName?.replace(/\.[^/.]+$/, '') || 'script';
+      const fileSuffix = format === 'srt' ? 'ad.srt' : format === 'srt-full' ? 'full.srt' : 'json';
+      a.download = `${baseName}.${fileSuffix}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -278,7 +281,7 @@ export default function EnhancedScriptEditorV2() {
       
       toast({
         title: "Export Complete",
-        description: `Script exported as ${format.toUpperCase()} file.`,
+        description: `Downloaded ${a.download}`,
       });
     } catch (error) {
       toast({
@@ -408,7 +411,15 @@ export default function EnhancedScriptEditorV2() {
                   className="text-sm mr-1"
                 >
                   <Download className="h-4 w-4 mr-1.5" />
-                  SRT
+                  SRT (AD only)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => exportScript('srt-full')}
+                  className="text-sm mr-1"
+                >
+                  SRT (with dialogue)
                 </Button>
                 <Button
                   variant="outline"
@@ -585,8 +596,8 @@ export default function EnhancedScriptEditorV2() {
                               <div className="flex items-center justify-between">
                                 <div className="text-xs text-gray-500">
                                   <TimingValidator 
-                                    text={segmentTexts[segment.id] || segment.text || segment.description || ''}
-                                    duration={segment.endTime - segment.startTime}
+                                    description={segmentTexts[segment.id] || segment.text || segment.description || ''}
+                                    availableTime={segment.endTime - segment.startTime}
                                   />
                                 </div>
                                 <div className="flex items-center space-x-2">

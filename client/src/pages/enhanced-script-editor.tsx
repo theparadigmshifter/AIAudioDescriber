@@ -11,6 +11,7 @@ import { Slider } from "@/components/ui/slider";
 import { EmotionThumbnail } from "@/components/emotion-thumbnail";
 import { EmotionTag } from "@/components/emotion-tag";
 import { TimingValidator } from "@/components/timing-validator";
+import { checkFit, maxCharsForGap, trimToFit } from "@shared/timing";
 import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Save, RefreshCw, Edit3, Check, X, Volume2, Maximize, RotateCcw, Users, Wand2, FileText, Brain } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -295,17 +296,13 @@ export default function EnhancedScriptEditor() {
     if (!segment) return;
     
     const segmentIndex = scriptData.segments.findIndex(s => s.id === segmentId);
-    const availableTime = getAvailableTimeForSegment(segmentIndex);
-    const wordsPerSecond = 3.5;
-    const maxWords = Math.floor(availableTime * wordsPerSecond * 0.9);
+    const gapSeconds = getAvailableTimeForSegment(segmentIndex);
     
     const currentText = segmentTexts[segmentId] || segment.description;
-    const words = currentText.trim().split(/\s+/);
+    if (checkFit(currentText, gapSeconds).fits) return;
     
-    if (words.length <= maxWords) return;
-    
-    const truncated = words.slice(0, maxWords).join(' ') + '...';
-    setSegmentTexts(prev => ({ ...prev, [segmentId]: truncated }));
+    // Writer clicked "Trim to fit": cut at the last whole word that fits
+    setSegmentTexts(prev => ({ ...prev, [segmentId]: trimToFit(currentText, gapSeconds) }));
   };
 
   const handleSave = (segmentId: number) => {
@@ -1148,7 +1145,7 @@ export default function EnhancedScriptEditor() {
                             
                             <div className="flex items-center justify-between">
                               <div className="text-xs text-gray-500">
-                                Timing: Max {Math.floor(gapDuration * 2.8)} words or {Math.floor(gapDuration * 18)} characters
+                                Timing: Max {maxCharsForGap(gapDuration)} characters
                               </div>
                               
                               <div className="space-x-2">

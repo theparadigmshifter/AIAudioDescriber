@@ -1,3 +1,4 @@
+import { estimateSpeakingSeconds } from "@shared/timing";
 import OpenAI from "openai";
 import fs from "fs";
 import path from "path";
@@ -72,7 +73,7 @@ Respond with JSON in this format: { "description": "detailed description text", 
 
     return {
       text: result.description,
-      duration: Math.ceil(result.description.length / 15), // Estimate reading time
+      duration: estimateSpeakingSeconds(result.description),
       confidence: Math.max(0, Math.min(1, result.confidence || 0.8)),
       style
     };

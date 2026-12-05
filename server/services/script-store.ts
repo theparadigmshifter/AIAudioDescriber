@@ -1,0 +1,69 @@
+/**
+ * The saved script for a file. Built from the transcript the first time it is
+ * needed, then read and edited in place, so descriptions survive reloads.
+ */
+import type { ScriptSegment } from "@shared/schema";
+import { buildScriptFromTranscript, type TranscriptLine } from "@shared/script";
+import { storage } from "../storage";
+
+function thumbnailLookup(thumbnailMap: unknown) {
+  const map = (thumbnailMap && typeof thumbnailMap === "object" ? thumbnailMap : {}) as Record<string, string>;
+  return (speaker: string) => {
+    const full = map[speaker];
+    if (!full) return null;
+    return full.includes("/") ? full.split("/").pop() ?? null : full;
+  };
+}
+
+/**
+ * Returns the file's saved script, creating it from the transcript if none
+ * exists yet. Returns null if the file does not exist; an empty list if the
+ * file has no transcript yet (nothing is saved in that case).
+ */
+export async function getOrCreateScript(fileId: number): Promise<ScriptSegment[] | null> {
+  const file = await storage.getFile(fileId);
+  if (!file) return null;
+
+  const existing = await storage.getScriptSegments(fileId);
+  if (existing.length > 0) return existing;
+
+  const transcript = Array.isArray(file.transcript) ? (file.transcript as TranscriptLine[]) : [];
+  if (transcript.length === 0) return [];
+
+  const metadata = (file.metadata ?? {}) as { duration?: number };
+  const rows = buildScriptFromTranscript(fileId, transcript, {
+    totalSeconds: typeof metadata.duration === "number" ? metadata.duration : undefined,
+    thumbnailFor: thumbnailLookup(file.thumbnailMap),
+  });
+  for (const row of rows) {
+    await storage.createScriptSegment(row);
+  }
+  return storage.getScriptSegments(fileId);
+}
+
+/** Fields the editor may change on a saved segment. Times are never edited here. */
+export interface SegmentEdit {
+  /** Dialogue text, for correcting the transcript. */
+  text?: string;
+  description?: string;
+  emotion?: string;
+  speaker?: string | null;
+  voice?: string | null;
+}
+
+/**
+ * Save an edit to one segment of one file. Text is stored exactly as given.
+ * Returns null if the segment does not exist or belongs to another file.
+ */
+export async function saveSegmentEdit(fileId: number, segmentId: number, edit: SegmentEdit): Promise<ScriptSegment | null> {
+  const segment = await storage.getScriptSegment(segmentId);
+  if (!segment || segment.fileId !== fileId) return null;
+
+  const updates: Partial<ScriptSegment> = {};
+  if (typeof edit.text === "string") updates.originalText = edit.text;
+  if (typeof edit.description === "string") updates.description = edit.description;
+  if (typeof edit.emotion === "string") updates.emotion = edit.emotion;
+  if (edit.speaker === null || typeof edit.speaker === "string") updates.speaker = edit.speaker;
+  if (edit.voice === null || typeof edit.voice === "string") updates.voice = edit.voice;
+  return storage.updateScriptSegment(segmentId, updates);
+}

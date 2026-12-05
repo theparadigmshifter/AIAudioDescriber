@@ -1,5 +1,6 @@
 // Enhanced Audio Description Generator with Netflix Standards Implementation
 import OpenAI from "openai";
+import { isUsableGap, promptLengthLimit } from "@shared/timing";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS, type DescriptionContext } from "./netflix-ad-standards";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -100,17 +101,15 @@ export class EnhancedADGenerator {
         NETFLIX_AD_STANDARDS
       );
 
-      // Apply Netflix standards post-processing
-      const enhancedDescription = await this.applyNetflixPostProcessing(
-        result.description,
-        netflixContext
-      );
+      // The description is returned exactly as written. Never rewrite it
+      // here: style issues go to the writer as suggestions (see CLAUDE.md).
+      const description: string = result.description;
 
       return {
         success: true,
-        description: enhancedDescription,
+        description,
         metadata: {
-          wordCount: enhancedDescription.trim().split(/\s+/).length,
+          wordCount: description.trim().split(/\s+/).length,
           estimatedDuration: timingValidation.estimatedDuration,
           netflixCompliance: {
             score: complianceValidation.complianceScore,
@@ -181,9 +180,8 @@ CHARACTERS: ${context.knownCharacters.join(', ')}
 TONE: ${context.emotionalTone}
 
 TIMING CONSTRAINTS:
-- Maximum ${Math.floor(context.duration * 2.5)} words (Netflix standard: 2.5 words/second)
-- Leave 0.2s buffer for natural speech flow
-- Fit within ${context.duration - 0.2}s effective duration
+- The description must be ${promptLengthLimit(context.duration)}.
+- This is a hard limit: a longer description talks over dialogue.
 
 RESPONSE FORMAT:
 Return JSON with:
@@ -211,59 +209,6 @@ NETFLIX COMPLIANCE REQUIRED: ${request.netflixCompliance ? 'YES' : 'NO'}
 Focus on the most plot-relevant visual information that would be missed by blind/low-vision viewers.`;
   }
 
-  private async applyNetflixPostProcessing(description: string, context: DescriptionContext): Promise<string> {
-    // Apply Netflix-specific language improvements
-    let enhanced = description;
-
-    // Ensure present tense
-    enhanced = enhanced.replace(/(\w+)ed\b/g, (match, verb) => {
-      const presentTense = this.getPresentTense(verb);
-      return presentTense || match;
-    });
-
-    // Improve verb choices (Netflix guideline: strong verbs over adverb combinations)
-    const verbImprovements = {
-      'walks quickly': 'strides',
-      'moves slowly': 'ambles',
-      'looks angrily': 'glares',
-      'smiles broadly': 'grins',
-      'walks with difficulty': 'hobbles',
-      'speaks quietly': 'whispers',
-      'speaks loudly': 'shouts'
-    };
-
-    Object.entries(verbImprovements).forEach(([weak, strong]) => {
-      enhanced = enhanced.replace(new RegExp(weak, 'gi'), strong);
-    });
-
-    // Ensure person-first language
-    enhanced = enhanced.replace(/disabled (\w+)/gi, '$1 with a disability');
-    enhanced = enhanced.replace(/blind (\w+)/gi, '$1 who is blind');
-
-    // Global size references (avoid US-centric)
-    enhanced = enhanced.replace(/football field/gi, 'soccer field');
-    enhanced = enhanced.replace(/(\d+) feet/gi, '$1 meters');
-
-    return enhanced.trim();
-  }
-
-  private getPresentTense(verb: string): string | null {
-    const presentTenseMap: Record<string, string> = {
-      'walked': 'walks',
-      'ran': 'runs',
-      'looked': 'looks',
-      'smiled': 'smiles',
-      'frowned': 'frowns',
-      'jumped': 'jumps',
-      'moved': 'moves',
-      'turned': 'turns',
-      'opened': 'opens',
-      'closed': 'closes'
-    };
-    
-    return presentTenseMap[verb] || null;
-  }
-
   private extractSettingType(sceneDescription: string): string {
     const settingKeywords = {
       'indoor': ['room', 'house', 'building', 'office', 'kitchen', 'bedroom'],
@@ -289,13 +234,11 @@ Focus on the most plot-relevant visual information that would be missed by blind
     nextText: string,
     visualContext: string[]
   ): Promise<string> {
-    if (gapDuration < 1) {
-      return ""; // Too short for meaningful description
+    if (!isUsableGap(gapDuration)) {
+      return ""; // Too short for any description
     }
 
-    const maxWords = Math.floor(gapDuration * 2.5);
-    
-    const prompt = `Generate a ${maxWords}-word audio description for a ${gapDuration}s gap.
+    const prompt = `Generate an audio description for a ${gapDuration}s gap, ${promptLengthLimit(gapDuration)}.
 Previous: "${previousText}"
 Next: "${nextText}"
 Visual elements: ${visualContext.join(', ')}

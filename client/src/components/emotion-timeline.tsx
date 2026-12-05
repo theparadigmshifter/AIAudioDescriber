@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { maxCharsForGap } from "@shared/timing";
 import { 
   Clock, 
   Volume2, 
@@ -218,7 +219,7 @@ export function EmotionTimeline({
           <h4 className="font-medium text-gray-800">Dialogue Segments & Audio Description Gaps</h4>
           
           {/* Combine segments and gaps in chronological order */}
-          {[...segments, ...gaps.map((gap, index) => ({ ...gap, isGap: true, gapIndex: index }))
+          {[...segments, ...gaps.map((gap, index) => ({ ...gap, isGap: true, gapIndex: index }))]
             .sort((a, b) => a.startTime - b.startTime)
             .map((item: any, index) => (
               <div
@@ -260,12 +261,12 @@ export function EmotionTimeline({
                         <Input
                           value={editingDescription}
                           onChange={(e) => setEditingDescription(e.target.value)}
-                          placeholder={`Enter audio description (max ${Math.floor(item.duration * 25)} chars)`}
-                          maxLength={Math.floor(item.duration * 25)}
+                          placeholder={`Enter audio description (max ${maxCharsForGap(item.duration)} chars)`}
+                          maxLength={maxCharsForGap(item.duration)}
                         />
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-gray-500">
-                            {editingDescription.length} / {Math.floor(item.duration * 25)} characters
+                            {editingDescription.length} / {maxCharsForGap(item.duration)} characters
                           </span>
                           <div className="flex space-x-2">
                             <Button size="sm" onClick={saveDescriptionEdit}>

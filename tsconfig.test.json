@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["shared/**/*", "server/**/*"],
+  "exclude": ["node_modules", "build", "dist"],
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "allowImportingTsExtensions": false,
+    "isolatedModules": true,
+    "types": ["node", "jest"]
+  }
+}

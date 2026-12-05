@@ -1,6 +1,8 @@
 import OpenAI from "openai";
 import { promises as fs } from "fs";
 import path from "path";
+import { AD_TIMING } from "@shared/constants";
+import { availableSeconds, estimateSpeakingSeconds, maxCharsForGap, promptLengthLimit } from "@shared/timing";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS, type DescriptionContext } from "./netflix-ad-standards";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -51,14 +53,12 @@ export interface SuggestionAnalysis {
   recommendedStyle: string;
   timingAnalysis: {
     availableTime: number;
-    recommendedLength: number;
-    wordsPerSecond: number;
+    maxChars: number;
+    charsPerSecond: number;
   };
 }
 
 export class AISuggestionEngine {
-  private readonly WORDS_PER_SECOND = 2.8; // Conservative speaking rate
-  private readonly CHARS_PER_SECOND = 18; // Character limit for readability
 
   /**
    * Generate multiple AI-powered audio description suggestions
@@ -143,7 +143,7 @@ export class AISuggestionEngine {
   ): Promise<AISuggestion[]> {
     
     const suggestions: AISuggestion[] = [];
-    const maxWords = Math.floor(context.currentSegment.duration * this.WORDS_PER_SECOND * 0.9);
+    const lengthLimit = promptLengthLimit(context.currentSegment.duration);
 
     // Generate different style variations
     const styles = [
@@ -159,7 +159,7 @@ export class AISuggestionEngine {
       
       Scene Context: ${sceneContext}
       Available Time: ${context.currentSegment.duration} seconds
-      Max Words: ${maxWords}
+      Length limit: ${lengthLimit}
       Style Requested: ${context.style}
       
       Previous Context: ${context.previousSegment?.text || 'Scene start'}
@@ -169,7 +169,7 @@ export class AISuggestionEngine {
       
       Requirements:
       - Focus specifically on ${style.focus}
-      - Stay within ${maxWords} words
+      - Stay within the length limit above
       - Match ${context.style} style
       - Avoid describing dialog or sound effects
       - Use present tense, active voice
@@ -222,16 +222,11 @@ export class AISuggestionEngine {
    * Analyze timing constraints and recommendations
    */
   private analyzeTimingConstraints(context: SuggestionContext) {
-    const availableTime = context.currentSegment.duration;
-    const maxWords = Math.floor(availableTime * this.WORDS_PER_SECOND * 0.9); // 90% buffer
-    const recommendedLength = Math.floor(availableTime * this.WORDS_PER_SECOND * 0.8); // 80% target
-
+    const duration = context.currentSegment.duration;
     return {
-      availableTime,
-      recommendedLength,
-      wordsPerSecond: this.WORDS_PER_SECOND,
-      maxWords,
-      timingBuffer: availableTime * 0.1 // 10% buffer
+      availableTime: availableSeconds(duration),
+      maxChars: maxCharsForGap(duration),
+      charsPerSecond: AD_TIMING.CHARS_PER_SECOND
     };
   }
 
@@ -250,7 +245,7 @@ export class AISuggestionEngine {
         reasoning: 'Fallback description due to generation error',
         category: 'action',
         wordCount: 5,
-        estimatedDuration: 2,
+        estimatedDuration: estimateSpeakingSeconds('Scene continues with visual action.'),
         alternatives: []
       };
     }
@@ -261,9 +256,10 @@ export class AISuggestionEngine {
       
       // Timing score (prefer descriptions that fit well within time limit)
       const timingRatio = suggestion.estimatedDuration / timingAnalysis.availableTime;
-      if (timingRatio > 0.6 && timingRatio < 0.9) {
+      // availableTime already excludes the safety buffer, so anything up to 1.0 fits
+      if (timingRatio > 0.6 && timingRatio <= 1) {
         score += 20; // Good timing
-      } else if (timingRatio > 0.9) {
+      } else if (timingRatio > 1) {
         score -= 30; // Too long
       } else {
         score -= 10; // Too short
@@ -274,11 +270,6 @@ export class AISuggestionEngine {
         score += 10;
       }
       
-      // Word count optimization
-      if (suggestion.wordCount >= timingAnalysis.recommendedLength * 0.8) {
-        score += 10;
-      }
-
       return { ...suggestion, score };
     });
 
@@ -313,8 +304,7 @@ export class AISuggestionEngine {
    * Estimate speaking duration for text
    */
   private estimateDuration(text: string): number {
-    const wordCount = this.countWords(text);
-    return Math.ceil(wordCount / this.WORDS_PER_SECOND);
+    return estimateSpeakingSeconds(text);
   }
 
   /**
@@ -375,7 +365,7 @@ export class AISuggestionEngine {
     Visual Context: ${visualContext || 'General scene'}
     
     Each suggestion should:
-    - Be ${Math.floor(duration * this.WORDS_PER_SECOND * 0.8)} words or less
+    - Be ${promptLengthLimit(duration)}
     - Bridge the dialog naturally
     - Focus on visual elements not conveyed by audio
     - Use present tense, active voice

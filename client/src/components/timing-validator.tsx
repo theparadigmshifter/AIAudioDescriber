@@ -1,9 +1,11 @@
 import { AlertTriangle, Clock, CheckCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { checkFit } from "@shared/timing";
 
 interface TimingValidatorProps {
   description: string;
+  /** Length of the gap in seconds (the safety buffer is applied by checkFit). */
   availableTime: number;
   onAutoTruncate?: () => void;
   className?: string;
@@ -15,16 +17,16 @@ export function TimingValidator({
   onAutoTruncate, 
   className = "" 
 }: TimingValidatorProps) {
-  // Calculate timing constraints
-  const wordsPerSecond = 3.5; // Industry standard
+  // All limits come from the shared timing rule (shared/timing.ts)
+  const fit = checkFit(description, availableTime);
   const wordCount = description.trim().split(/\s+/).filter(word => word.length > 0).length;
-  const estimatedDuration = wordCount / wordsPerSecond;
-  const maxAllowedTime = availableTime * 1.2; // 20% buffer
-  const characterLimit = 200;
+  const estimatedDuration = fit.estimatedSeconds;
+  const maxAllowedTime = fit.availableSeconds;
+  const characterLimit = fit.maxChars;
   
-  const isTooLong = estimatedDuration > maxAllowedTime;
-  const isTooManyChars = description.length > characterLimit;
-  const hasIssues = isTooLong || isTooManyChars;
+  const isTooLong = !fit.fits;
+  const isTooManyChars = isTooLong;
+  const hasIssues = isTooLong;
 
   if (!hasIssues && wordCount > 0) {
     return (
@@ -58,7 +60,7 @@ export function TimingValidator({
         {/* Character count warning */}
         {isTooManyChars && (
           <Badge variant="destructive" className="text-xs">
-            {description.length}/{characterLimit} chars
+            {fit.charCount}/{characterLimit} chars
           </Badge>
         )}
         
@@ -70,14 +72,14 @@ export function TimingValidator({
             onClick={onAutoTruncate}
             className="h-6 text-xs px-2"
           >
-            Auto-truncate
+            Trim to fit
           </Button>
         )}
       </div>
       
       {/* Timing details */}
       <div className="text-xs text-gray-500">
-        Available gap: {availableTime.toFixed(1)}s | Words: {wordCount} | Est. duration: {estimatedDuration.toFixed(1)}s
+        Available: {maxAllowedTime.toFixed(1)}s | Characters: {fit.charCount}/{characterLimit} | Est. duration: {estimatedDuration.toFixed(1)}s
       </div>
     </div>
   );

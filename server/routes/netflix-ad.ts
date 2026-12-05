@@ -1,4 +1,6 @@
 // Netflix Audio Description Standards API Routes
+import { AD_TIMING } from "@shared/constants";
+import { estimateSpeakingSeconds, isUsableGap } from "@shared/timing";
 import { Router, Request, Response } from "express";
 import { EnhancedADGenerator, type EnhancedADRequest } from "../services/enhanced-ad-generator";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS } from "../services/netflix-ad-standards";
@@ -20,10 +22,10 @@ router.post('/netflix-ad/generate', async (req: Request, res: Response) => {
     }
 
     // Validate gap segment
-    if (!gapSegment.duration || gapSegment.duration < 0.5) {
+    if (!isUsableGap(gapSegment.duration)) {
       return res.status(400).json({
         success: false,
-        error: 'Gap duration must be at least 0.5 seconds for meaningful audio description'
+        error: `Gap duration must be at least ${AD_TIMING.MIN_GAP_SECONDS} seconds for meaningful audio description`
       });
     }
 
@@ -181,8 +183,8 @@ router.get('/netflix-ad/standards', (req: Request, res: Response) => {
           "Inclusive, non-biased terminology"
         ],
         timing: [
-          "2.5 words per second maximum speaking rate",
-          "0.2 second buffer for natural speech flow",
+          `${AD_TIMING.CHARS_PER_SECOND} characters per second speaking rate`,
+          `${AD_TIMING.BUFFER_SECONDS} second buffer for natural speech flow`,
           "Priority: dialogue > sound effects > music > silence",
           "Describe over repetitive content only when essential"
         ]
@@ -204,11 +206,11 @@ router.post('/netflix-ad/quick', async (req: Request, res: Response) => {
   try {
     const { gapDuration, previousText, nextText, visualContext } = req.body;
 
-    if (!gapDuration || gapDuration < 0.5) {
+    if (!isUsableGap(gapDuration)) {
       return res.json({
         success: true,
         description: "", // Too short for meaningful description
-        reason: "Gap too short for audio description (minimum 0.5s required)"
+        reason: `Gap too short for audio description (minimum ${AD_TIMING.MIN_GAP_SECONDS}s required)`
       });
     }
 
@@ -223,7 +225,7 @@ router.post('/netflix-ad/quick', async (req: Request, res: Response) => {
       success: true,
       description,
       wordCount: description.trim().split(/\s+/).length,
-      estimatedDuration: description.trim().split(/\s+/).length / 2.5
+      estimatedDuration: estimateSpeakingSeconds(description)
     });
 
   } catch (error) {

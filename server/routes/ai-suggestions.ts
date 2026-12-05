@@ -1,3 +1,4 @@
+import { estimateSpeakingSeconds, promptLengthLimit } from "@shared/timing";
 import { Router } from "express";
 import { aiSuggestionEngine, type SuggestionContext } from "../services/ai-suggestion-engine.js";
 import { storage } from "../storage.js";
@@ -163,7 +164,7 @@ router.post("/suggestions/improve", async (req, res) => {
     Provide improvements focusing on:
     1. Clarity and conciseness
     2. Visual specificity 
-    3. Proper timing (max ${Math.floor(availableTime * 2.8)} words)
+    3. Proper timing: the description must be ${promptLengthLimit(availableTime)}
     4. Active voice and present tense
     5. Avoiding redundancy with dialog
     
@@ -192,7 +193,7 @@ router.post("/suggestions/improve", async (req, res) => {
       reasoning: "No improvements generated",
       confidence: 50,
       wordCount: currentDescription.split(' ').length,
-      estimatedDuration: Math.ceil(currentDescription.split(' ').length / 2.8)
+      estimatedDuration: estimateSpeakingSeconds(currentDescription)
     };
 
     res.json({
