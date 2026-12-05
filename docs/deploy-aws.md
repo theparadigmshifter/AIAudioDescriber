@@ -104,6 +104,7 @@ and sign in with `AIAD_OWNER_USERNAME` / `AIAD_OWNER_PASSWORD`.
 | `bash deploy/aws/status.sh` | Address, copies running, health check |
 | `bash deploy/aws/logs.sh 1h` | The app's log lines from the last hour |
 | `bash deploy/aws/why.sh` | Why the app won't start (stop reason, events, last logs) |
+| `bash deploy/aws/media-retention.sh` | Videos and thumbnails are deleted 90 days after upload (`show` lists the rule; another number changes it) |
 | `bash deploy/aws/stop.sh` | Pause between test sessions (saves ~$35/month) |
 | `bash deploy/aws/start.sh` | Start again (2–4 min) |
 
@@ -138,6 +139,10 @@ every project in the app.
   wiped on every deploy and refills itself from S3 when something is asked
   for. (Thumbnails made before this change exist only on your old computer
   and won't come back.)
+- **Media is kept 90 days.** S3 deletes each video and its thumbnails 90
+  days after it was uploaded (counted from the upload, not from the last
+  edit). The project, its transcript and its description script stay in the
+  database; only the video and pictures go. Export what you need before then.
 - **The address changes only if the service is deleted.** A custom domain can
   be added later.
 - **Pausing**: `stop.sh` sets the copies to 0. The load balancer still costs

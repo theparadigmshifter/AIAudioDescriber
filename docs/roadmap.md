@@ -415,7 +415,12 @@ programme alongside the quality gain on the golden set.
     devices). Testers get new passwords from the owner instead. Follow-up:
     projects private to each tester (today everyone signed in sees every
     project; owner's call).
-17. Lifecycle rule on the bucket.
+17. ✅ Lifecycle rule on the bucket (Step E, Dec 5, 2026; owner chose 90 days).
+    `deploy/aws/media-retention.sh`: `uploads/` and `thumbnails/` deleted 90
+    days after upload; old versions after 1 day; unfinished uploads after 7.
+    Counted from upload, not last edit; projects, transcripts and scripts
+    stay in the database. Follow-up idea: show "video expired" in the app
+    instead of a broken player, and a warning a week before.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.
 19. **new** Saved deliverables in the cloud: every export and project zip is
