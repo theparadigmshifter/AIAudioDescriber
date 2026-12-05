@@ -12,6 +12,10 @@ description (AD) technology turned up, and slots it into that order.
 | Safety gap before dialogue resumes | **0.2 seconds** | Dec 4, 2026 |
 | Minimum usable gap | 0.5 seconds (from the brief) | — |
 | Times in the database | Integer milliseconds | Brief |
+| Description slots in the editor | Every gap of 0.5 s or more, opening and closing included | Dec 4, 2026 |
+| Phase order | Phase 1.5 (model sees the picture) before Phases 2 and 3 | Dec 4, 2026 |
+| SRT exports | Two files: descriptions only (`.ad.srt`) and dialogue with descriptions (`.full.srt`, AD cues marked `[AD]`) | Dec 5, 2026 |
+| Project storage | A "download project" package first; saved exports in the existing S3 bucket after the Phase 2 security work | Dec 5, 2026 (proposed) |
 
 15 cps is a starting value. Phase 3 measures real spoken length from the voice
 step; that measurement, not this constant, becomes the final word on fit.
@@ -121,21 +125,34 @@ visible.
 
 Phases 0–4 come from the brief. New items are marked **new**.
 
-### Phase 1 — Make the timing honest (in progress next)
+### Phase 1 — Make the timing honest (in progress, branch `claude/phase-1-timing`)
 
-As planned, with the decided values:
-1. Get the test runner working (Jest/ts-jest versions are mismatched; there
-   are currently no test files).
-2. One timing module in `shared/` — 15 cps, 0.2 s buffer, 0.5 s minimum gap —
-   with tests, and every one of the ~15 hard-coded rates (server **and**
-   client: 2.5, 2.8 and 3.5 words/sec; 15, 18 and 25 chars/sec) pointed at it.
-3. Times to integer milliseconds. The app currently runs on in-memory storage,
-   so there are no database rows to convert.
-4. Delete `applyNetflixPostProcessing`.
+1. ✅ Test runner working (`npm test`). The test tools were compatible after
+   all; what was missing was the configuration.
+2. ✅ One timing module, `shared/timing.ts` — 15 cps, 0.2 s buffer, 0.5 s
+   minimum gap — with tests. About 20 places using six different rates now
+   use it. Generated text is no longer silently truncated.
+3. ✅ The script is saved for real, times in integer milliseconds. (The
+   editor had never saved descriptions; see the Phase 1 pull request.) Two
+   SRT exports added.
+4. ✅ `applyNetflixPostProcessing` deleted, with a test that model text
+   reaches the writer unchanged.
 5. Fix the past-tense check; auto-fixes stay suggestions only; profanity rule
    to info, error only for children's content.
 
-### Phase 1.5 — Let the model see the picture (new, ~3–4 days)
+Found along the way, left for later:
+- 125 type errors already in the code (144 at the start of Phase 1). Fixed
+  where Phase 1 touched a file; a clean-up pass on the rest is worth doing.
+- The v2 editor's "generate AD" workflow mode returns canned sentences and
+  is broken. Replaced in Phase 1.5.
+- Auto-drafting during transcription never ran (looked up the gap times
+  under the wrong name). Replaced in Phase 1.5.
+
+### Phase 1.5 — Let the model see the picture (new, ~3–4 days, approved)
+
+Audio-only generation was originally a deliberate cost saving. Sending
+frames costs more per description, so this phase measures cost per
+programme alongside the quality gain on the golden set.
 
 6. **new** Send real frames for each gap to the description call: several
    frames across the gap plus one either side, not one thumbnail. Keep the
@@ -150,44 +167,55 @@ As planned, with the decided values:
 10. **new** A small "golden set": 3–5 short clips you have described
     professionally. Every model or prompt change is scored against them
     before it ships. This is how quality stops being a matter of opinion.
+11. **new** "Download project" button: one zip per AD project with
+    everything useful — `.ad.srt`, `.full.srt`, the script as JSON, a
+    readable descriptive transcript, and (once Phase 3 exists) the rendered
+    description audio and mixed track. No cloud cost and no new
+    credentials; built from the saved script.
 
 ### Phase 2 — Close the security gap (unchanged)
 
-11. Audit S3 writes, remove public-read, presigned URLs only.
-12. Drop `aws-sdk` v2.
-13. Wire storage to Postgres (confirmed: in-memory is live today).
-14. Lifecycle rule on the bucket.
-15. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
+12. Audit S3 writes, remove public-read, presigned URLs only.
+13. Drop `aws-sdk` v2.
+14. Wire storage to Postgres (confirmed: in-memory is live today).
+15. Lifecycle rule on the bucket.
+16. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.
+17. **new** Saved deliverables in the cloud: every export and project zip is
+    also stored in the existing S3 bucket under the project's folder, private,
+    with a "Deliverables" list in the app and short-lived download links.
+    Uses the bucket already paid for (SRTs and scripts are kilobytes; cost is
+    effectively nothing next to the media). Comes after items 12–15 so no
+    client work goes into the bucket before public-read is removed.
 
 ### Phase 3 — Voice and mix (unchanged scope, sharper spec)
 
-16. `services/tts.ts`, provider-agnostic. ElevenLabs first: render with
+18. `services/tts.ts`, provider-agnostic. ElevenLabs first: render with
     timestamps, measure, re-render at adjusted speed (within ~0.7–1.2) once,
     then report overrun to the editor with the measured number.
-17. Overrun warnings in the editor.
-18. `services/mix.ts`: centre-channel-only duck, dip chosen per description
+19. Overrun warnings in the editor.
+20. `services/mix.ts`: centre-channel-only duck, dip chosen per description
     within −6 to −12 dB from the programme's local loudness; loudness check
     against −23 LUFS / −1 dBTP on the output.
-19. Export: described track as WAV matching the source channel layout
+21. Export: described track as WAV matching the source channel layout
     (48 kHz/24-bit), plus WAV-and-marker list for Pro Tools.
-20. **new** Export WebVTT description track (`kind="descriptions"`) — nearly
+22. **new** Export WebVTT description track (`kind="descriptions"`) — nearly
     free from the script data; satisfies WCAG technique H96 for web clients.
 
 **Stop here and run one real paid job end to end** (the brief's rule).
 
 ### Phase 4 — Make it usable on real jobs
 
-21. Batch processing.
-22. Per-client voice and terminology presets.
-23. Descriptive-transcript export.
-24. **new** Extended AD: when a needed description cannot fit any gap, mark it
+23. Batch processing.
+24. Per-client voice and terminology presets.
+25. Descriptive-transcript export.
+26. **new** Extended AD: when a needed description cannot fit any gap, mark it
     "extended" and produce a version that pauses the picture (exported as a
     timed pause list plus audio, or a re-rendered video). Essential for
     lectures and talking-head institutional content.
-25. **new** Spanish: UNE 153020 rules alongside the Netflix ones, and a
+27. **new** Spanish: UNE 153020 rules alongside the Netflix ones, and a
     measured Spanish speaking rate (the 15 cps constant is English).
-26. **new** "AI-assisted, human-reviewed" sign-off recorded per programme,
+28. **new** "AI-assisted, human-reviewed" sign-off recorded per programme,
     shown on exports. Users and procurement both ask for this.
 
 ### Ideas parked (worth knowing, not worth building yet)
