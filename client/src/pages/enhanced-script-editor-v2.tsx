@@ -1,3 +1,4 @@
+import { StemPlayer } from "@/components/stem-player";
 import { useState, useRef, useEffect } from "react";
 import { friendlyError } from "@shared/friendly-error";
 import { useParams, Link } from "wouter";
@@ -1326,6 +1327,7 @@ export default function EnhancedScriptEditorV2() {
             {scriptData?.media?.state === "expiring" && (
               <div className="mt-3"><MediaExpiryNotice media={scriptData.media} /></div>
             )}
+            <StemPlayer videoRef={videoRef} fileId={fileId} />
           </div>
           
           {/* Video Info Panel */}

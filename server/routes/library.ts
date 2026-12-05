@@ -8,6 +8,7 @@ import { insertFileSchema } from "@shared/schema";
 import { transcribeMedia } from "../services/transcription";
 import { importTimedScript } from "../services/script-import";
 
+import { forgetStems } from "../services/ad-track";
 /**
  * Transcribes in the background (a long programme takes minutes); the
  * library polls the project's status. The transcript is the engine's words,
@@ -202,6 +203,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
 
       // Delete the media: the working copy and the S3 copy
       await removeMedia(file);
+      forgetStems(file.id);
 
       // Delete its thumbnails: working copies and S3 copies
       if (file.thumbnailMap) await removeThumbnails(Object.values(file.thumbnailMap as Record<string, string>));
