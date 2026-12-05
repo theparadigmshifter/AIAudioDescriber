@@ -200,9 +200,36 @@ programme alongside the quality gain on the golden set.
 
 ### Phase 3 — Voice and mix (unchanged scope, sharper spec)
 
-20. `services/tts.ts`, provider-agnostic. ElevenLabs first: render with
-    timestamps, measure, re-render at adjusted speed (within ~0.7–1.2) once,
-    then report overrun to the editor with the measured number.
+20. `services/tts.ts`, provider-agnostic: every voice option takes the
+    same input (text, voice, gap length) and returns the same thing (a WAV
+    plus its measured length). The writer picks the voice engine per
+    project. Three engines, plus one for automated tests:
+    - **Free scratch voice: Kokoro** (open model, Apache 2.0 licence,
+      runs on our own server, no account, no per-use cost). The default
+      while testing, and good enough for a guide track or a client
+      preview. First use downloads the model once (a few hundred MB).
+      Piper is the lighter fallback if Kokoro is too slow on the host;
+      check its licence first (sources disagree, the current repo says GPL).
+    - **ElevenLabs** for delivery. Use the "with timestamps" call so the
+      app gets an exact spoken length back. Key added through the secure
+      credential form, never in code. Voice list read from your account.
+    - **Booth recording**: upload a WAV per line; it is treated exactly
+      like a rendered line (the brief's rule), so mix and export do not
+      care where it came from.
+    - **Silent test voice**: silence of the estimated length, so tests
+      never call a paid service.
+    Overrun handling: measure what came back; if it overruns, re-render
+    once a little faster (within ~0.9–1.15× so it stays natural), else
+    report "over by 0.4 s, cut about 6 characters" to the editor. Text is
+    never changed by the app.
+    Cost guards: renders are cached by text + voice + engine + speed, so
+    re-exporting or re-rendering an unchanged line never pays twice; before
+    a paid batch render the app shows the character count and an estimated
+    cost from a rate in config, and asks. (Check the live ElevenLabs API
+    price before setting that rate; published figures disagree.)
+    Optional extra: a "preview" button that reads a line with the browser's
+    built-in voice. Instant and free, but it cannot make a file, so it is a
+    listening aid only.
 21. Overrun warnings in the editor.
 22. `services/mix.ts`: centre-channel-only duck, dip chosen per description
     within −6 to −12 dB from the programme's local loudness; loudness check
