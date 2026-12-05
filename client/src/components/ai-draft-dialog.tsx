@@ -66,7 +66,7 @@ export function AiDraftDialog({ fileId, segment, onClose, onUsed }: {
     setDraft(null);
     setText("");
     setError(null);
-    if (segment) run();
+    // Nothing runs until the writer clicks "Create AD cue" (looking at frames costs time and money).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [segment?.id]);
 
@@ -93,7 +93,7 @@ export function AiDraftDialog({ fileId, segment, onClose, onUsed }: {
           <DialogTitle className="flex items-center gap-2"><Wand2 className="h-4 w-4" aria-hidden="true" /> AI draft</DialogTitle>
           <DialogDescription>
             {segment && <>Gap {clock(segment.startMs)} → {clock(segment.endMs)}. </>}
-            Drafted from the frames around this gap, the cast and the Netflix rules. Edit it if you like; it's saved only when you click "Use this".
+            "Create AD cue" looks at the frames around this gap and drafts a description using the cast and the Netflix rules. Edit it if you like; it's saved only when you click "Use this".
           </DialogDescription>
         </DialogHeader>
 
@@ -104,7 +104,7 @@ export function AiDraftDialog({ fileId, segment, onClose, onUsed }: {
           </div>
         )}
 
-        {loading && <p className="text-sm text-gray-600" role="status">Looking at the frames and drafting…</p>}
+        {loading && <p className="text-sm text-gray-600" role="status">Analyzing the frames and drafting…</p>}
         {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
         {draft && !loading && (
           <div className="space-y-2">
@@ -123,10 +123,16 @@ export function AiDraftDialog({ fileId, segment, onClose, onUsed }: {
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={run} disabled={loading}>
-            <RefreshCw className="h-4 w-4 mr-1" aria-hidden="true" /> Draft another
-          </Button>
-          <Button onClick={use} disabled={!draft || loading || saving || !text.trim()}>Use this</Button>
+          {draft || error ? (
+            <Button variant="outline" onClick={run} disabled={loading}>
+              <RefreshCw className="h-4 w-4 mr-1" aria-hidden="true" /> {error && !draft ? "Try again" : "Draft another"}
+            </Button>
+          ) : (
+            <Button onClick={run} disabled={loading} autoFocus>
+              <Wand2 className="h-4 w-4 mr-1" aria-hidden="true" /> {loading ? "Analyzing…" : "Create AD cue"}
+            </Button>
+          )}
+          {draft && <Button onClick={use} disabled={loading || saving || !text.trim()}>Use this</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
