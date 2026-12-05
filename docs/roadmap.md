@@ -142,9 +142,8 @@ Phases 0–4 come from the brief. New items are marked **new**.
    the professional rules. Auto-fixes are suggestions only, with no "...".
    Strong language is a note, and an error only for children's content.
 
-Open decision: the professional rules (`server/services/ad-validation.ts`)
-are not connected to anything in the app yet. Wire them into the editor's
-checks, or leave them out?
+The professional rules (`server/services/ad-validation.ts`) are not yet
+connected to the app; that is Phase 1.5 item 13.
 
 Found along the way, left for later:
 - 125 type errors already in the code (144 at the start of Phase 1). Fixed
@@ -178,50 +177,55 @@ programme alongside the quality gain on the golden set.
     readable descriptive transcript, and (once Phase 3 exists) the rendered
     description audio and mixed track. No cloud cost and no new
     credentials; built from the saved script.
+12. **new** "Children's content" switch per project. When it is on, strong
+    language in a description is an error instead of a note. (The rule is
+    already built in Phase 1; this adds the switch.)
+13. Connect the professional rule set (`server/services/ad-validation.ts`)
+    to the editor's checks, alongside the Netflix checker.
 
 ### Phase 2 — Close the security gap (unchanged)
 
-12. Audit S3 writes, remove public-read, presigned URLs only.
-13. Drop `aws-sdk` v2.
-14. Wire storage to Postgres (confirmed: in-memory is live today).
-15. Lifecycle rule on the bucket.
-16. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
+14. Audit S3 writes, remove public-read, presigned URLs only.
+15. Drop `aws-sdk` v2.
+16. Wire storage to Postgres (confirmed: in-memory is live today).
+17. Lifecycle rule on the bucket.
+18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.
-17. **new** Saved deliverables in the cloud: every export and project zip is
+19. **new** Saved deliverables in the cloud: every export and project zip is
     also stored in the existing S3 bucket under the project's folder, private,
     with a "Deliverables" list in the app and short-lived download links.
     Uses the bucket already paid for (SRTs and scripts are kilobytes; cost is
-    effectively nothing next to the media). Comes after items 12–15 so no
+    effectively nothing next to the media). Comes after items 14–17 so no
     client work goes into the bucket before public-read is removed.
 
 ### Phase 3 — Voice and mix (unchanged scope, sharper spec)
 
-18. `services/tts.ts`, provider-agnostic. ElevenLabs first: render with
+20. `services/tts.ts`, provider-agnostic. ElevenLabs first: render with
     timestamps, measure, re-render at adjusted speed (within ~0.7–1.2) once,
     then report overrun to the editor with the measured number.
-19. Overrun warnings in the editor.
-20. `services/mix.ts`: centre-channel-only duck, dip chosen per description
+21. Overrun warnings in the editor.
+22. `services/mix.ts`: centre-channel-only duck, dip chosen per description
     within −6 to −12 dB from the programme's local loudness; loudness check
     against −23 LUFS / −1 dBTP on the output.
-21. Export: described track as WAV matching the source channel layout
+23. Export: described track as WAV matching the source channel layout
     (48 kHz/24-bit), plus WAV-and-marker list for Pro Tools.
-22. **new** Export WebVTT description track (`kind="descriptions"`) — nearly
+24. **new** Export WebVTT description track (`kind="descriptions"`) — nearly
     free from the script data; satisfies WCAG technique H96 for web clients.
 
 **Stop here and run one real paid job end to end** (the brief's rule).
 
 ### Phase 4 — Make it usable on real jobs
 
-23. Batch processing.
-24. Per-client voice and terminology presets.
-25. Descriptive-transcript export.
-26. **new** Extended AD: when a needed description cannot fit any gap, mark it
+25. Batch processing.
+26. Per-client voice and terminology presets.
+27. Descriptive-transcript export.
+28. **new** Extended AD: when a needed description cannot fit any gap, mark it
     "extended" and produce a version that pauses the picture (exported as a
     timed pause list plus audio, or a re-rendered video). Essential for
     lectures and talking-head institutional content.
-27. **new** Spanish: UNE 153020 rules alongside the Netflix ones, and a
+29. **new** Spanish: UNE 153020 rules alongside the Netflix ones, and a
     measured Spanish speaking rate (the 15 cps constant is English).
-28. **new** "AI-assisted, human-reviewed" sign-off recorded per programme,
+30. **new** "AI-assisted, human-reviewed" sign-off recorded per programme,
     shown on exports. Users and procurement both ask for this.
 
 ### Ideas parked (worth knowing, not worth building yet)
