@@ -7,11 +7,13 @@
  * - Repeated failed sign-ins are slowed down (per address and per name).
  * - The owner's account is created at start-up from AIAD_OWNER_USERNAME and
  *   AIAD_OWNER_PASSWORD if it does not exist yet; testers are added with
- *   `npm run user:add` (once projects live in the database, roadmap item 16).
+ *   `npm run user:add`.
  */
 import type { Express, NextFunction, Request, Response } from "express";
 import session from "express-session";
 import createMemoryStore from "memorystore";
+import connectPgSimple from "connect-pg-simple";
+import { databaseUrl, getPool } from "../db";
 import { randomBytes } from "crypto";
 import type { IStorage } from "../storage";
 import { hashPassword, passwordProblem, verifyPassword } from "./passwords";
@@ -70,6 +72,17 @@ function sessionSecret(): string {
   return randomBytes(32).toString("hex");
 }
 
+/** Sessions live in Postgres when there is a database (they survive restarts), else in memory. */
+function sessionStore(): session.Store {
+  if (databaseUrl()) {
+    const PgStore = connectPgSimple(session);
+    // The table comes from the migrations (shared/schema.ts, userSessions).
+    return new PgStore({ pool: getPool(), tableName: "user_sessions", createTableIfMissing: false, pruneSessionInterval: 60 * 60 });
+  }
+  const MemoryStore = createMemoryStore(session);
+  return new MemoryStore({ checkPeriod: 60 * 60 * 1000 });
+}
+
 /** Creates the owner's account from the environment if it does not exist yet. */
 export async function ensureOwner(storage: IStorage): Promise<void> {
   const username = process.env.AIAD_OWNER_USERNAME?.trim();
@@ -85,7 +98,7 @@ export async function ensureOwner(storage: IStorage): Promise<void> {
 /** Session, the sign-in routes and the guard. Call before any route or static folder. */
 export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: LoginThrottle } = {}) {
   const production = process.env.NODE_ENV === "production";
-  const MemoryStore = createMemoryStore(session);
+  const store = sessionStore();
   if (production) app.set("trust proxy", 1); // behind AWS's load balancer, for Secure cookies
 
   app.use(session({
@@ -94,7 +107,7 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
     resave: false,
     saveUninitialized: false,
     rolling: true,
-    store: new MemoryStore({ checkPeriod: 60 * 60 * 1000 }), // moves to Postgres with roadmap item 16
+    store,
     cookie: { httpOnly: true, sameSite: "lax", secure: production, maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000 },
   }));
 

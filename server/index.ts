@@ -3,6 +3,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { ensureOwner, setupAuth } from "./auth";
 import { storage } from "./storage";
+import { databaseUrl, migrateDatabase } from "./db";
 
 const app = express();
 app.use(express.json());
@@ -27,6 +28,10 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  if (databaseUrl()) {
+    await migrateDatabase();
+    log("database ready (migrations applied)");
+  }
   await ensureOwner(storage);
   const server = await registerRoutes(app);
 

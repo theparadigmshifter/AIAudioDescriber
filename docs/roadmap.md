@@ -321,13 +321,22 @@ programme alongside the quality gain on the golden set.
     address or name lock sign-in for 15 minutes; an unknown name takes as
     long as a wrong password. The owner's account comes from
     `AIAD_OWNER_USERNAME` / `AIAD_OWNER_PASSWORD` (12+ characters) at
-    start-up. Testers get accounts with `npm run user:add` once item 16
-    lands (accounts in memory vanish on restart until then). Sessions use
-    memory until item 16 too (`SESSION_SECRET`, 32+ characters, required in
+    start-up. Testers get accounts with `npm run user:add -- <name>` (prints
+    a generated password once; `--reset` for a new one). Sessions are kept
+    in Postgres (`user_sessions`) when there is a database, so sign-ins
+    survive restarts (`SESSION_SECRET`, 32+ characters, required in
     production). Also fixed: the OCR thumbnail route accepted `..` in its
     path (could read any server file). 7 tests, plus a real browser run.
-16. Wire storage to Postgres (confirmed: in-memory is live today).
-    In progress. Database: Neon free tier, project `little-term-18612552`
+16. ✅ Wire storage to Postgres. Done: `DbStorage` (same behaviour as the
+    in-memory store), migrations in `migrations/` applied at every start-up,
+    sessions in Postgres, `npm run user:add`. A project's script lines are
+    deleted with it; building a script twice at once makes one copy (row
+    lock). Production refuses to start without `DATABASE_URL`; development
+    without it still uses memory. Tests: 8 against a real Postgres
+    (`TEST_DATABASE_URL`, skipped when unset) plus a restart check (still
+    signed in, project list intact). Changing the schema later: edit
+    `shared/schema.ts`, run `npx drizzle-kit generate`, commit the new file
+    in `migrations/`. Database: Neon free tier, project `little-term-18612552`
     ("my-first-project", branch `production`, AWS Ohio `us-east-2`, same
     region as the app). Code uses plain `pg`, so moving to Amazon RDS later
     is a `DATABASE_URL` change only. Production settings live in AWS Secrets
