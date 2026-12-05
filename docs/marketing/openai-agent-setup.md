@@ -52,6 +52,22 @@ PRIVACY AND SAFETY
 Never ask for or repeat passwords, API keys, personal details, client names or client media. If a request needs private information, ask the founder in general terms. Don't invent testimonials, customers, statistics or quotes.
 ```
 
+## Agent
+
+- ID: `agent_6b13eefc2ebc81918d8a52b82095a06a` (not a secret)
+- Test on Dec 5, 2026: answered with a web source and the date. OK.
+
+## API recipe (found by testing, Dec 2026; header `OpenAI-Beta: agents=v1`)
+
+- Start: `POST /v1/agents/sessions` with
+  `{"environment":{"type":"openai_hosted"},"agent_id":"agent_…","input":"…"}`
+  → `id` (`sess_…`), `status` (`in_progress` → `idle` when done).
+- Status: `GET /v1/agents/sessions/{id}`.
+- Result: `GET /v1/agents/sessions/{id}/items` (newest first; the reply is
+  the first `message` with role `assistant`). Usage: `GET …/{id}/turns`.
+- `GET …/{id}/events` is a live stream: use `curl --max-time`.
+- Follow-up input to the same session: not worked out yet; start a new session.
+
 ## How Claude talks to it
 
 Through the OpenAI API (already connected to Claude's session; billed to the
