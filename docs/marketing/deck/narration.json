@@ -1,0 +1,308 @@
+[
+ [
+  [
+   [],
+   "Welcome to NarrateCue. In the next few minutes, we'll show how your team can offer audio description, right alongside the captions you already make."
+  ],
+  [
+   [
+    "Timeline",
+    "Dialogue block",
+    "Description"
+   ],
+   "The idea is simple. Dialogue fills part of every scene. In the pauses between lines, a short spoken description tells blind and low-vision viewers what's happening on screen."
+  ]
+ ],
+ [
+  [
+   [],
+   "Here's what that looks like on a timeline."
+  ],
+  [
+   [
+    "Timeline background",
+    "Track label",
+    "Dialogue line",
+    "Description line"
+   ],
+   "The speaker says, now click here, and, you're done. In the gap between them, the description says: selects the blue Save button. Without it, a listener would never know which button."
+  ],
+  [
+   [
+    "Card 1"
+   ],
+   "Audio description serves blind and low-vision viewers, and anyone listening without watching."
+  ],
+  [
+   [
+    "Card 2"
+   ],
+   "It lives in natural pauses, so it never talks over dialogue or important sound."
+  ],
+  [
+   [
+    "Card 3"
+   ],
+   "And more and more, it's required. The web accessibility standard, W C A G two point one, level double A, calls for it on prerecorded video."
+  ]
+ ],
+ [
+  [
+   [],
+   "NarrateCue is built on the captions you already make."
+  ],
+  [
+   [
+    "Step 1",
+    "Arrow 1"
+   ],
+   "Start with your caption file, or a Premiere text transcript. No captions yet? NarrateCue can transcribe the video for you."
+  ],
+  [
+   [
+    "Step 2",
+    "Arrow 2"
+   ],
+   "Because captions mark exactly when people speak, NarrateCue knows where the gaps are, and drafts a description for each one, written to the Netflix style guide and timed to fit."
+  ],
+  [
+   [
+    "Step 3",
+    "Arrow 3"
+   ],
+   "Your writer stays in charge: editing, listening back, and approving every line."
+  ],
+  [
+   [
+    "Step 4"
+   ],
+   "What comes out is an approved script and timed text, ready for finishing."
+  ],
+  [
+   [
+    "Takeaway"
+   ],
+   "So there's no new intake process. The files your caption team already delivers become the starting point."
+  ]
+ ],
+ [
+  [
+   [],
+   "Why now? Because buyers are facing real deadlines."
+  ],
+  [
+   [
+    "Stat 1",
+    "Stat 2"
+   ],
+   "Under the A D A Title Two rule, state and local governments serving fifty thousand people or more must make their web video accessible by April twenty-sixth, twenty twenty-seven. Smaller entities follow a year later."
+  ],
+  [
+   [
+    "Stat 3",
+    "Stat 4"
+   ],
+   "On the broadcast side, covered network affiliates must air eighty-seven and a half hours of described programming every quarter. And on January first, twenty twenty-seven, the F C C rules reach ten more TV markets."
+  ]
+ ],
+ [
+  [
+   [],
+   "So, what can your writers use today?"
+  ],
+  [
+   [
+    "Feature 1"
+   ],
+   "Bring in the video and its timing, with automatic transcription and speaker labels, or by importing captions or a Premiere text transcript."
+  ],
+  [
+   [
+    "Feature 2"
+   ],
+   "Name the cast from pictures in the video, so descriptions say who, not just, a man."
+  ],
+  [
+   [
+    "Feature 3"
+   ],
+   "When a writer asks for it, the AI looks at the frames around a gap and drafts a cue."
+  ],
+  [
+   [
+    "Mock"
+   ],
+   "Every line shows how much time it has, and whether it fits."
+  ],
+  [
+   [
+    "Feature 4"
+   ],
+   "Writers listen in context, with a moment of the scene before and after. They can try a slower or faster take, another voice, or fix how a word is pronounced, without ever changing the written text."
+  ],
+  [
+   [
+    "Feature 5"
+   ],
+   "And nothing ships until a person approves it."
+  ]
+ ],
+ [
+  [
+   [],
+   "Here's an honest look at where things stand."
+  ],
+  [
+   [
+    "Ready today"
+   ],
+   "Ready today: the approved description script, timed text and caption exports, voice previews with takes and a pronunciation list, and listening in context."
+  ],
+  [
+   [
+    "Coming soon"
+   ],
+   "Coming soon: finished audio and video, mixed at broadcast loudness. Web V T T description tracks. Ratings that teach the voice each writer's taste. And Spanish for Latin America, with a US Spanish option."
+  ]
+ ],
+ [
+  [
+   [],
+   "Working together starts with a simple file handoff, and your team keeps final approval."
+  ],
+  [
+   [
+    "Step 1 "
+   ],
+   "First, intake. Your team picks a picture-locked video, and shares its caption file."
+  ],
+  [
+   [
+    "Step 2 "
+   ],
+   "Second, NarrateCue drafts lines for the gaps, using the timed dialogue and the named cast."
+  ],
+  [
+   [
+    "Step 3 "
+   ],
+   "Third, your writer reviews: correcting, checking timing by ear, and approving every line."
+  ],
+  [
+   [
+    "Step 4 "
+   ],
+   "Finally, an agreed finishing owner records the narration, mixes it, and checks it against the delivery specs."
+  ]
+ ],
+ [
+  [
+   [],
+   "There are two ways to offer it."
+  ],
+  [
+   [
+    "Option 1"
+   ],
+   "Under your own brand. You quote, bill and deliver, and NarrateCue is your internal authoring tool."
+  ],
+  [
+   [
+    "Option 2"
+   ],
+   "Or as a named partnership, powered by NarrateCue. You own client approval and delivery, and we support the software."
+  ],
+  [
+   [
+    "Price"
+   ],
+   "Either way, we'd like to test a software price of two to four dollars per source minute. That covers drafting, timing checks, voice previews and exports. Human review, recording and mixing stay with you, priced your way."
+  ]
+ ],
+ [
+  [
+   [],
+   "We suggest starting small, with a three-week pilot: three short English clips, twenty to thirty minutes in total."
+  ],
+  [
+   [
+    "Timeline line",
+    "Week 1"
+   ],
+   "In week one, we name a reviewer, clear the clips, agree on a quality checklist, and time your current process as a baseline."
+  ],
+  [
+   [
+    "Week 2"
+   ],
+   "In week two, we run the assisted workflow, and hand off the script and timed text."
+  ],
+  [
+   [
+    "Week 3"
+   ],
+   "In week three, we review the results, ideally with a blind or low-vision listener, and decide together."
+  ],
+  [
+   [
+    "Clip"
+   ],
+   "The clips cover a public-information explainer, a training video, and a dialogue-heavy scene, so we see how it handles different amounts of room to narrate."
+  ]
+ ],
+ [
+  [
+   [],
+   "How will we know it worked?"
+  ],
+  [
+   [
+    "Headline"
+   ],
+   "Our proposed target is twenty percent less hands-on time per source minute, from intake to approved script."
+  ],
+  [
+   [
+    "Gate 1"
+   ],
+   "With the same quality bar: every line approved by a person, and no unresolved major errors."
+  ],
+  [
+   [
+    "Gate 2"
+   ],
+   "A blind or low-vision reviewer should be able to follow the key visual events."
+  ],
+  [
+   [
+    "Gate 3"
+   ],
+   "And we compare the full cost, including finishing, against your current approach."
+  ]
+ ],
+ [
+  [
+   [],
+   "Every pilot has risks, and each one has a named owner."
+  ],
+  [
+   [
+    "Risk table"
+   ],
+   "Your writers own accuracy and crowded scenes. We share media rights and privacy: we start with rights-cleared clips, and agree on access, A I providers, retention and deletion first. Your team owns delivery and client expectations, and our exports keep work moving in your existing process if anything stalls."
+  ]
+ ],
+ [
+  [
+   [],
+   "So here's our ask: approve a small internal pilot."
+  ],
+  [
+   [
+    "Decision card",
+    "Field"
+   ],
+   "Name a pilot owner and an editorial reviewer, then set a kickoff date and a results review. We'll bring a short demo, the file checklist, and a draft scorecard. Thank you for listening. We'd love to help make audio description part of what you offer."
+  ]
+ ]
+]
