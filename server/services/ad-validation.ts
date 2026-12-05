@@ -1,4 +1,5 @@
-import { checkFit, countChars, isUsableGap } from "@shared/timing";
+import { checkFit, countChars, isUsableGap, trimToFit } from "@shared/timing";
+import { findPassiveWithAgent, findPastTense, findStrongLanguage } from "./language-checks";
 // Professional Audio Description Validation Service
 // Following Netflix/Amazon industry standards
 
@@ -28,6 +29,8 @@ interface DialogueGap {
 interface ValidationContext {
   allDescriptions: AudioDescription[];
   dialogueSegments: any[];
+  /** Who the programme is for. Strong language is an error only for children's content. */
+  audience?: 'general' | 'children';
   videoMetadata?: {
     duration: number;
     width: number;
@@ -39,7 +42,10 @@ interface ValidationResult {
   isValid: boolean;
   message?: string;
   suggestion?: string;
+  /** A proposed rewrite for the writer to accept or ignore. Never applied automatically. */
   autoFix?: string;
+  /** Overrides the rule's default severity for this result. */
+  severity?: 'error' | 'warning' | 'info';
 }
 
 // Industry standard validation rules
@@ -55,7 +61,7 @@ const validationRules: ValidationRule[] = [
           isValid: false,
           message: `Description too long for ${gap.duration.toFixed(1)}s gap (${fit.charCount} of ${fit.maxChars} characters)`,
           suggestion: `Reduce to max ${fit.maxChars} characters`,
-          autoFix: ad.text.substring(0, Math.max(0, fit.maxChars - 3)) + '...'
+          autoFix: trimToFit(ad.text, gap.duration)
         };
       }
       return { isValid: true };
@@ -130,73 +136,57 @@ const validationRules: ValidationRule[] = [
     }
   },
 
-  // Present Tense Requirement
+  // Present Tense Requirement (whole known verbs only, so "red" or "hundred" never trigger)
   {
     name: 'Present Tense Usage',
     severity: 'warning',
     check: (ad) => {
-      const pastTensePatterns = [
-        /\b\w+ed\b/, // Regular past tense
-        /\bwas\b/, /\bwere\b/, /\bhad\b/, /\bdid\b/
-      ];
-      
-      const foundPastTense = pastTensePatterns.some(pattern => 
-        pattern.test(ad.text.toLowerCase())
-      );
-      
-      if (foundPastTense) {
+      const hits = findPastTense(ad.text);
+      if (hits.length > 0) {
         return {
           isValid: false,
-          message: 'Uses past tense - should use present tense',
-          suggestion: 'Convert to present tense for immediacy (e.g., "walks" not "walked")'
+          message: `Uses past tense: ${hits.map(h => `"${h.word}"`).join(', ')}`,
+          suggestion: `Consider present tense: ${hits.map(h => `"${h.word}" \u2192 "${h.suggestion}"`).join(', ')}`
         };
       }
       return { isValid: true };
     }
   },
 
-  // Active Voice Preference
+  // Active Voice Preference (only passive with a named agent; states like "the door is closed" are fine)
   {
     name: 'Active Voice Usage',
     severity: 'info',
     check: (ad) => {
-      const passiveIndicators = [
-        /\bis\s+\w+ed\b/, /\bare\s+\w+ed\b/, /\bwas\s+\w+ed\b/, /\bwere\s+\w+ed\b/
-      ];
-      
-      const hasPassiveVoice = passiveIndicators.some(pattern => 
-        pattern.test(ad.text.toLowerCase())
-      );
-      
-      if (hasPassiveVoice) {
+      const phrase = findPassiveWithAgent(ad.text);
+      if (phrase) {
         return {
           isValid: false,
-          message: 'Contains passive voice',
-          suggestion: 'Consider using active voice for clarity (e.g., "John opens the door" not "The door is opened")'
+          message: `Contains passive voice ("${phrase}")`,
+          suggestion: 'Consider active voice for clarity (e.g., "Tom opens the door" not "The door is opened by Tom")'
         };
       }
       return { isValid: true };
     }
   },
 
-  // Content Appropriateness
+  // Strong language. Description may need to quote on-screen text or match the
+  // programme's register, so this is a note for general content and an error
+  // only for children's content.
   {
-    name: 'Professional Content Standards',
-    severity: 'error',
-    check: (ad) => {
-      const inappropriateContent = [
-        'damn', 'hell', 'shit', 'fuck', 'bitch', 'ass'
-      ];
-      
-      const foundInappropriate = inappropriateContent.find(word => 
-        ad.text.toLowerCase().includes(word)
-      );
-      
-      if (foundInappropriate) {
+    name: 'Strong Language',
+    severity: 'info',
+    check: (ad, _gap, context) => {
+      const found = findStrongLanguage(ad.text);
+      if (found.length > 0) {
+        const forChildren = context?.audience === 'children';
         return {
           isValid: false,
-          message: `Contains inappropriate language: "${foundInappropriate}"`,
-          suggestion: 'Use professional, broadcast-appropriate language'
+          severity: forChildren ? 'error' : 'info',
+          message: `Contains strong language: ${found.map(w => `"${w}"`).join(', ')}`,
+          suggestion: forChildren
+            ? 'Remove strong language from description for children\'s content'
+            : 'Check this matches the programme\'s register and is needed'
         };
       }
       return { isValid: true };
@@ -233,7 +223,7 @@ export class AudioDescriptionValidator {
       if (!result.isValid) {
         const message = `${rule.name}: ${result.message}`;
         
-        switch (rule.severity) {
+        switch (result.severity ?? rule.severity) {
           case 'error':
             errors.push(message);
             break;
@@ -307,6 +297,10 @@ export class AudioDescriptionValidator {
     };
   }
 
+  /**
+   * Proposed rewrites for the writer to review. This NEVER changes stored
+   * text: the caller shows `fixed` next to `original` and the writer decides.
+   */
   autoFixDescriptions(
     audioDescriptions: AudioDescription[],
     gaps: DialogueGap[],
@@ -319,35 +313,32 @@ export class AudioDescriptionValidator {
     return audioDescriptions.map((ad, index) => {
       const gap = gaps[index];
       const validation = this.validateSingle(ad, gap, context);
-      
+
       let fixedText = ad.text;
       const changes: string[] = [];
-      
-      // Apply automatic fixes
-      for (const fix of validation.autoFixes) {
-        if (fix.length > 0 && fix !== ad.text) {
-          fixedText = fix;
-          changes.push('Auto-truncated for timing compliance');
+
+      // Past tense to present, whole known verbs only, keeping a leading capital.
+      for (const hit of findPastTense(fixedText)) {
+        fixedText = fixedText.replace(new RegExp(`\\b${hit.word}\\b`, 'gi'), (m) =>
+          m[0] === m[0].toUpperCase() ? hit.suggestion[0].toUpperCase() + hit.suggestion.slice(1) : hit.suggestion
+        );
+        changes.push(`Suggest "${hit.suggestion}" for "${hit.word}"`);
+      }
+
+      // Too long: suggest a cut at a word boundary (no "...", which a voice would not speak).
+      if (validation.autoFixes.length > 0 && gap) {
+        const trimmed = trimToFit(fixedText, gap.duration);
+        if (trimmed !== fixedText) {
+          fixedText = trimmed;
+          changes.push('Suggest shortening to fit the gap');
         }
       }
-      
-      // Additional automatic improvements
-      
-      // Fix common past tense to present tense
-      fixedText = fixedText.replace(/\bwalked\b/g, 'walks');
-      fixedText = fixedText.replace(/\blooked\b/g, 'looks');
-      fixedText = fixedText.replace(/\bturned\b/g, 'turns');
-      
-      if (fixedText !== ad.text) {
-        changes.push('Converted to present tense');
-      }
-      
-      // Capitalize first letter
+
       if (fixedText.length > 0 && fixedText[0] !== fixedText[0].toUpperCase()) {
         fixedText = fixedText[0].toUpperCase() + fixedText.slice(1);
-        changes.push('Capitalized first letter');
+        changes.push('Suggest capitalising the first letter');
       }
-      
+
       return {
         original: ad.text,
         fixed: fixedText,
