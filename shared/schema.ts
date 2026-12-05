@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { Character } from "./characters";
@@ -73,7 +73,7 @@ export const users = pgTable("users", {
  */
 export const scriptSegments = pgTable("script_segments", {
   id: serial("id").primaryKey(),
-  fileId: integer("file_id").references(() => files.id).notNull(),
+  fileId: integer("file_id").references(() => files.id, { onDelete: "cascade" }).notNull(),
   type: text("type").notNull(), // 'dialog' | 'ad'
   startMs: integer("start_ms").notNull(),
   endMs: integer("end_ms").notNull(),
@@ -88,7 +88,10 @@ export const scriptSegments = pgTable("script_segments", {
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (t) => [
+  // A script is always loaded by project, in order.
+  index("script_segments_file_order_idx").on(t.fileId, t.order),
+]);
 
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
