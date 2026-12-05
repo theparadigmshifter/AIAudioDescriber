@@ -58,7 +58,7 @@ export function WhyNow() {
           {dates.map((d) => (
             <li key={d.iso} className="flex gap-3 rounded-xl bg-white/10 p-3 text-sm">
               <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-brand-yellow" aria-hidden="true" />
-              <span><b className="block text-white">{longDate(d.iso)}</b><span className="text-white/85">{d.text}{d.strong && <> <strong className="text-base font-bold text-white">{d.strong}</strong></>}</span><span className="mt-1.5 block text-brand-yellow"><b>{tx("What it means:")}</b> {d.impact}</span></span>
+              <span><b className="block text-white">{longDate(d.iso)}</b><span className="text-white/85">{d.text}{d.strong && <strong className="mt-1 block text-lg font-extrabold leading-snug text-brand-cyan">{d.strong}</strong>}</span><span className="mt-1.5 block text-brand-yellow"><b>{tx("What it means:")}</b> {d.impact}</span></span>
             </li>
           ))}
         </ol>
