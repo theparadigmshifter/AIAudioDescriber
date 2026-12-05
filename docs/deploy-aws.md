@@ -150,8 +150,12 @@ once. Testers don't see the Testers link.
 
 Change **your own** password at the bottom of the same page. After that, the
 `AIAD_OWNER_PASSWORD` in the secret no longer matters (it is used only to
-create your account the very first time); leave it there, the deploy expects it. Note: every tester can see and edit
-every project in the app.
+create your account the very first time); leave it there, the deploy expects it.
+
+**Projects are private.** Each tester sees and opens only the projects they
+uploaded. You see everyone's, each card marked "By <name>". Projects from
+before this change are yours. Removing a tester moves their projects to you,
+so no work is lost. Only you can change the shared Settings.
 
 ## Good to know
 

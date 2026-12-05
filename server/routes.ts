@@ -23,6 +23,8 @@ import { uploader, checkMediaFile, safeFileName, discardUpload } from "./securit
 import path from "path";
 import fs from "fs";
 import { mediaStatus } from "@shared/media-retention";
+import { viewerOf, visibleTo } from "./auth/project-access";
+import { ownerName, requireOwner } from "./auth";
 
 interface MulterRequest extends Request {
   file?: Express.Multer.File;
@@ -119,7 +121,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const validatedData = insertFileSchema.parse(fileData);
-      const savedFile = await storage.createFile(validatedData);
+      const savedFile = await storage.createFile({ ...validatedData, ownerId: req.session?.userId ?? null });
 
       res.json(savedFile);
     } catch (error) {
@@ -131,8 +133,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all files
   app.get("/api/files", async (req, res) => {
     try {
-      const files = await storage.getFiles();
-      res.json(files.map((f) => ({ ...f, media: mediaStatus(f) })));
+      const viewer = viewerOf(req);
+      if (!viewer) return res.status(401).json({ error: "Please sign in." });
+      const files = visibleTo(await storage.getFiles(), viewer);
+      // The owner sees everyone's projects, each labelled with whose it is.
+      const names = viewer.owner ? new Map((await storage.listUsers()).map((u) => [u.id, u.username])) : null;
+      res.json(files.map((f) => ({
+        ...f,
+        media: mediaStatus(f),
+        ...(names ? { ownerName: (f.ownerId != null && names.get(f.ownerId)) || ownerName() } : {}),
+      })));
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
@@ -224,7 +234,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/config", async (req, res) => {
+  app.post("/api/config", requireOwner, async (req, res) => {
     try {
       const validatedData = insertProcessingConfigSchema.parse(req.body);
       const config = await storage.createOrUpdateProcessingConfig(validatedData);
@@ -237,7 +247,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Storage usage endpoint
   app.get("/api/storage/usage", async (req, res) => {
     try {
-      const files = await storage.getFiles();
+      const viewer = viewerOf(req);
+      if (!viewer) return res.status(401).json({ error: "Please sign in." });
+      // Each person's own projects (the owner's includes those left by removed testers).
+      const files = (await storage.getFiles()).filter((f) =>
+        viewer.owner ? f.ownerId == null || f.ownerId === viewer.userId : f.ownerId === viewer.userId);
       const totalSize = files.reduce((sum, file) => sum + file.size, 0);
       const totalSizeGB = (totalSize / (1024 * 1024 * 1024)).toFixed(1);
       

@@ -412,15 +412,25 @@ programme alongside the quality gain on the golden set.
     owner's own account can't be changed there. 9 tests, plus a browser check.
     Also on that page, owner only: **change your password** (needs the
     current one; wrong guesses limited like sign-in; signs out your other
-    devices). Testers get new passwords from the owner instead. Follow-up:
-    projects private to each tester (today everyone signed in sees every
-    project; owner's call).
+    devices). Testers get new passwords from the owner instead. Follow-up
+    done in 16f: projects private to each tester.
 16e. ✅ **new** Automatic releases (Dec 5, 2026; owner chose "main, via
     Merge"). A push to `main` (a merged pull request) starts the CodeBuild
     build, which then switches the live service over (`deploy/aws/rollout.sh`).
     Claude works on its own branch; the owner's Merge click is the release.
     The build role may only update ECS services, pass the app's two roles,
     and read the app's log group.
+16f. ✅ **new** Private projects (Dec 5, 2026; owner's choices: old projects
+    are the owner's; the owner sees everyone's, labelled "By <name>"; a
+    removed tester's projects move to the owner; only the owner changes the
+    shared Settings). New column `files.owner_id` (migration
+    `0001_project_owners`, applied by the app at start; null = the owner's).
+    One gatekeeper (`server/auth/project-access.ts`) sits in front of every
+    `/api` route that names a project, in the path or as `fileId` in the
+    body or query, plus speaker thumbnails and `/uploads`; someone else's
+    project answers "not found". The test reads the route list from the app
+    itself, so a route added later is covered. Not built yet: sharing one
+    project between testers; a "give this project to…" button.
 17. ✅ Lifecycle rule on the bucket (Step E, Dec 5, 2026; owner chose 90 days).
     `deploy/aws/media-retention.sh`: `uploads/` and `thumbnails/` deleted 90
     days after upload; old versions after 1 day; unfinished uploads after 7.

@@ -8,5 +8,7 @@ export default {
   },
   moduleNameMapper: {
     "^@shared/(.*)$": "<rootDir>/shared/$1",
+    // ESM-style relative imports ("./x.js") point at the TypeScript file.
+    "^(\\.{1,2}/.*)\\.js$": "$1",
   },
 };

@@ -16,7 +16,9 @@ export interface IStorage {
   // File methods
   getFile(id: number): Promise<File | undefined>;
   getFiles(): Promise<File[]>;
-  createFile(file: InsertFile): Promise<File>;
+  createFile(file: InsertFile & { ownerId?: number | null }): Promise<File>;
+  /** Hands every project of one person to another (a removed tester's work goes to the owner). */
+  moveFiles(fromUserId: number, toUserId: number): Promise<number>;
   updateFile(id: number, updates: Partial<File>): Promise<File>;
   deleteFile(id: number): Promise<void>;
   
@@ -67,6 +69,7 @@ export class MemStorage implements IStorage {
     // A made-up sample project for development and tests (memory storage only).
     const sampleFile: File = {
       id: 1,
+      ownerId: null, // the owner's
       filename: "Sample clip - The Lighthouse Keeper.mp4",
       originalName: "Sample clip - The Lighthouse Keeper (1080p-h264).mp4",
       fileName: "1753466854346-Sample clip - The Lighthouse Keeper (1080p-h264).mp4",
@@ -147,18 +150,27 @@ export class MemStorage implements IStorage {
     return this.files.get(id);
   }
 
+  async moveFiles(fromUserId: number, toUserId: number): Promise<number> {
+    let n = 0;
+    for (const f of Array.from(this.files.values())) {
+      if (f.ownerId === fromUserId) { f.ownerId = toUserId; n++; }
+    }
+    return n;
+  }
+
   async getFiles(): Promise<File[]> {
     return Array.from(this.files.values()).sort((a, b) => 
       new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
   }
 
-  async createFile(insertFile: InsertFile): Promise<File> {
+  async createFile(insertFile: InsertFile & { ownerId?: number | null }): Promise<File> {
     const id = this.currentFileId++;
     const now = new Date();
     const file: File = { 
       ...insertFile, 
       id, 
+      ownerId: insertFile.ownerId ?? null,
       createdAt: now,
       updatedAt: now,
       status: insertFile.status ?? "uploaded",
@@ -186,9 +198,10 @@ export class MemStorage implements IStorage {
       throw new Error("File not found");
     }
     
+    const { ownerId: _o, ...rest } = updates; // the owner only changes through moveFiles
     const updatedFile: File = { 
       ...existingFile, 
-      ...updates, 
+      ...rest, 
       updatedAt: new Date() 
     };
     this.files.set(id, updatedFile);

@@ -71,7 +71,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       };
 
       const validatedData = insertFileSchema.parse(fileData);
-      const savedFile = await storage.createFile(validatedData);
+      const savedFile = await storage.createFile({ ...validatedData, ownerId: req.session?.userId ?? null });
 
       // Handle custom transcript if provided
       if (scriptFile && script?.ok) {
