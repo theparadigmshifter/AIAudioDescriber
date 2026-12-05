@@ -909,6 +909,7 @@ the founder profile drafts (job 8).
      - Plus a bonus tied to AD gross profit (e.g. 10%).
      - A new title and written role (e.g. "Audio Description Lead"), and a written agreement with notice and severance terms.
      - **Say how ownership is handled.** Either the company gets a license while you keep the software, or the raise and bonus are stated as payment for assigning it. Never leave this unspoken.
+   - **If ownership turns out to be shared or uncertain** (decided with the lawyer), the strongest version of the first ask is a **paid transfer**: you confirm the company's rights in exchange for the raise, title, bonus and severance, all signed together. Your leverage is then your know-how and the measured results, not the code.
    - **Second: a contract alongside the job.** If the raise is small, add a non-exclusive license (e.g. $0.60–1.00 per finished minute, $250–500 per month, or 12–20% of AD revenue) and/or a post-production contract (e.g. $15 per program). In the model this gives the company about 28–38% ROI on those payments.
    - **Last resort: sale of the software,** only with a lawyer, at a price that reflects the upside, ideally with a royalty.
    - Legal preparation: `docs/marketing/2026-12-05-015-*` (agent "lawyer" briefing, reviewed).
@@ -919,7 +920,7 @@ the founder profile drafts (job 8).
 #### Playbook B: the company passes
 **Goal:** launch independently within about 90 days, cleanly and without risk to your job.
 
-1. **Close the loop in writing.** A short, friendly email: "Thanks for looking at NarrateCue. I'll keep developing it on my own time." If the lawyer advises, ask them to confirm they claim no rights to it.
+1. **Get a written release before launching.** A short, friendly email: "Thanks for looking at NarrateCue. I'll keep developing it on my own time." Then a release the lawyer drafts, confirming the company claims no rights to it. **No release, no independent launch:** without it, a launch risks a dispute over ownership.
 2. **Hard separation:**
    - Don't contact the company's clients or use its client list. Delete the private analysis.
    - No company time, equipment, media or brand.
