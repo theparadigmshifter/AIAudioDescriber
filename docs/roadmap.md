@@ -438,7 +438,8 @@ programme alongside the quality gain on the golden set.
     the app's listener rule (AWS's documented steps for Express Mode). The
     name is kept in Parameter Store (`/aiaudiodescriber/custom-domain`,
     plain text) and every release re-checks it is attached. The app itself
-    needed no change (it never checks its own host name).
+    needed no change (it never checks its own host name). Live at
+    https://app.narratecue.com (domain bought at Cloudflare; DNS only).
 17. ✅ Lifecycle rule on the bucket (Step E, Dec 5, 2026; owner chose 90 days).
     `deploy/aws/media-retention.sh`: `uploads/` and `thumbnails/` deleted 90
     days after upload; old versions after 1 day; unfinished uploads after 7.

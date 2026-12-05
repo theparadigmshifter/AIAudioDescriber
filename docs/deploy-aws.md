@@ -176,7 +176,9 @@ bash deploy/aws/custom-domain.sh app.yourstudio.com
 ```
 
    It prints two records. Add both at your registrar under **DNS**, type
-   `CNAME`. On Cloudflare, set **Proxy status** to **DNS only** (grey cloud).
+   `CNAME`. On Cloudflare, click the orange cloud so it turns grey (**DNS only**)
+   *before* you save; otherwise it refuses the record ("not allowed for a
+   proxied record").
    Keep the first record forever: the certificate renews with it.
 4. **Wait 5–30 minutes**, then run the same line again. It attaches the
    domain and ends with `health check: ok. Your app is at https://…`.

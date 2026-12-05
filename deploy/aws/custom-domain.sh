@@ -65,8 +65,9 @@ $([[ -n "${VNAME:-}" ]] && echo "2" || echo "1")) Sends visitors to the app
    Target: $LB_DNS
 
 Tips: if the form asks for the name without your main domain, type only the
-part before it (e.g. "app"). On Cloudflare, set "Proxy status" to "DNS only"
-(grey cloud). Leave TTL on Auto.
+part before it (e.g. "app"). On Cloudflare, BEFORE you click Save, click the
+orange cloud ("Proxy status") so it turns grey ("DNS only"); otherwise
+Cloudflare says the target "is not allowed for a proxied record". TTL: Auto.
 EOF
 
 if [[ -z "$(issued_cert "$DOMAIN")" ]]; then
