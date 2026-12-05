@@ -6,6 +6,7 @@ import fs from "fs";
 import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
 import { transcribeMedia } from "../services/transcription";
+import { importTimedScript } from "../services/script-import";
 
 /**
  * Transcribes in the background (a long programme takes minutes); the
@@ -103,33 +104,15 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       const validatedData = insertFileSchema.parse(fileData);
       const savedFile = await storage.createFile({ ...validatedData, ownerId: req.session?.userId ?? null });
 
-      // Handle custom transcript if provided
+      // A script sent with the upload: placed by its own timecodes.
+      let scriptWarning: string | undefined;
       if (scriptFile && script?.ok) {
-        // Read and parse transcript file (checked above: plain UTF-8 text)
-        const scriptContent = script.text;
-        
-        // Simple transcript parsing (would need more sophisticated parsing for SRT)
-        const transcript = scriptContent.split('\n')
-          .filter(line => line.trim())
-          .map((line, index) => ({
-            start: index * 5, // Placeholder timing
-            end: (index + 1) * 5,
-            text: line.trim(),
-            speaker: null
-          }));
-
-        // Update file with transcript
-        await storage.updateFile(savedFile.id, {
-          transcript,
-          status: "transcribed",
-          processingProgress: 100
-        });
-
-        // Clean up uploaded script file
         discardUpload(scriptFile);
+        const imported = await importTimedScript(savedFile.id, script.text);
+        if (!imported.ok) scriptWarning = `The video was uploaded, but its script wasn't applied: ${imported.error} Use "Upload Script" on the project to try again.`;
       }
 
-      res.json(savedFile);
+      res.json({ ...((await storage.getFile(savedFile.id)) ?? savedFile), scriptWarning });
     } catch (error) {
       console.error("Library upload error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
@@ -189,32 +172,17 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         return res.status(404).json({ error: "File not found" });
       }
 
-      // Read the corrected script: plain UTF-8 text only
+      // Read the script: plain UTF-8 text only. Placed by its own timecodes.
       const script = checkScriptFile(scriptFile.path);
       discardUpload(scriptFile);
       if (!script.ok) return res.status(400).json({ error: script.error });
-      const scriptContent = script.text;
-      
-      // Simple text alignment - in real implementation, use more sophisticated matching
-      const newTranscript = file.transcript?.map((segment, index) => {
-        const lines = scriptContent.split('\n').filter(line => line.trim());
-        return {
-          ...segment,
-          text: lines[index] || segment.text // Replace text but keep timing and speaker
-        };
-      });
+      const startTimecode = typeof req.body?.startTimecode === "string" ? req.body.startTimecode : undefined;
+      const imported = await importTimedScript(id, script.text, { startTimecode });
+      if (!imported.ok) {
+        return res.status(imported.status).json({ error: imported.error, needsStartTimecode: imported.needsStartTimecode ?? false });
+      }
 
-      await storage.updateFile(id, {
-        transcript: newTranscript,
-        hasCustomTranscript: true,
-        metadata: {
-          ...file.metadata,
-          customScriptUploaded: true,
-          customScriptFilename: safeFileName(scriptFile.originalname, "script")
-        }
-      });
-
-      res.json({ message: "Script updated successfully" });
+      res.json({ message: "Script applied", ...imported });
     } catch (error) {
       discardUpload(req.file);
       console.error("Script upload error:", error);

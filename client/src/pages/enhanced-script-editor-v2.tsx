@@ -10,7 +10,8 @@ import { TimingValidator } from "@/components/timing-validator";
 import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
+import { AiDraftDialog } from "@/components/ai-draft-dialog";
+import { ToolbarScroller } from "@/components/toolbar-scroller";
 import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ApprovalsBar, useReadiness } from "@/components/cast-and-approvals";
@@ -19,6 +20,13 @@ import { PREVIEW_ROLL } from "@shared/constants";
 import { cleanRoll, previewPlan, type Roll } from "@shared/preview";
 
 const ROLL_KEY = "aiad.previewRoll";
+/** Clicking a line: play it always, only the first click on that line, or never (the Play button always plays). */
+const CLICK_PLAY_KEY = "aiad.clickToPlay";
+type ClickPlay = "always" | "first" | "never";
+const loadClickPlay = (): ClickPlay => {
+  const v = localStorage.getItem(CLICK_PLAY_KEY);
+  return v === "always" || v === "never" || v === "first" ? v : "first";
+};
 function loadRoll(): Roll {
   try {
     const saved = JSON.parse(localStorage.getItem(ROLL_KEY) || "{}");
@@ -124,6 +132,12 @@ export default function EnhancedScriptEditorV2() {
 
   // ---- Preview one line in place: a little before, the voice-over, a little after ----
   const [roll, setRoll] = useState<Roll>(loadRoll);
+  const [clickPlay, setClickPlay] = useState<ClickPlay>(loadClickPlay);
+  const lastClickedId = useRef<number | string | null>(null);
+  const changeClickPlay = (v: ClickPlay) => {
+    setClickPlay(v);
+    localStorage.setItem(CLICK_PLAY_KEY, v);
+  };
   const updateRoll = (key: keyof Roll, seconds: string) => {
     setRoll(prev => {
       const next = { ...prev, [key]: cleanRoll(Number(seconds) * 1000, prev[key]) };
@@ -216,6 +230,9 @@ export default function EnhancedScriptEditorV2() {
     if ((e.target as HTMLElement).closest('button, a, input, textarea, select, [role="combobox"], [role="listbox"], [contenteditable="true"]')) return;
     if (window.getSelection()?.toString()) return; // selecting text, not clicking
     if (segment.isEditing) return;
+    const again = lastClickedId.current === segment.id;
+    lastClickedId.current = segment.id;
+    if (clickPlay === 'never' || (clickPlay === 'first' && again)) return;
     previewSegment(segment);
   };
 
@@ -326,16 +343,6 @@ export default function EnhancedScriptEditorV2() {
   const openNetflixCompliance = (segment: ScriptSegment) => {
     setSelectedSegmentForCompliance(segment);
     setShowNetflixCompliance(true);
-  };
-
-  const handleAISuggestionSelect = (description: string) => {
-    if (selectedSegmentForAI) {
-      setSegmentTexts(prev => ({ 
-        ...prev, 
-        [selectedSegmentForAI.id]: description 
-      }));
-      handleSave(selectedSegmentForAI.id);
-    }
   };
 
   // Children's content switch (per project)
@@ -660,7 +667,7 @@ export default function EnhancedScriptEditorV2() {
       <div className="sticky top-0 z-50 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200 dark:border-gray-700 shadow-sm">
         <div className="max-w-full px-6">
           <div className="flex items-center justify-between h-14">
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-4 min-w-0 shrink">
               <Link href="/">
                 <Button variant="ghost" size="sm" className="hover:bg-gray-100 dark:hover:bg-gray-800">
                   <ArrowLeft className="h-4 w-4 mr-2" />
@@ -668,12 +675,12 @@ export default function EnhancedScriptEditorV2() {
                 </Button>
               </Link>
               <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
-              <h1 className="text-lg font-semibold text-gray-900 dark:text-white truncate max-w-md">
+              <h1 className="text-lg font-semibold text-gray-900 dark:text-white truncate max-w-md min-w-0" title={scriptData.fileName}>
                 {scriptData.fileName}
               </h1>
             </div>
             
-            <div className="flex items-center space-x-3">
+            <ToolbarScroller className="flex-1 ml-4">
               <Button
                 variant="outline"
                 size="sm"
@@ -768,7 +775,7 @@ export default function EnhancedScriptEditorV2() {
                 <Save className="h-4 w-4 mr-1.5" />
                 Save All
               </Button>
-            </div>
+            </ToolbarScroller>
           </div>
         </div>
       </div>
@@ -1140,7 +1147,20 @@ export default function EnhancedScriptEditorV2() {
 
               <div className="text-sm">
                 <div className="font-medium text-gray-900 dark:text-white mb-1">Line preview</div>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">Click a line (or Play) to hear it in place.</p>
+                <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">Play a line in place, with a little before and after.</p>
+                <label className="flex items-center gap-1 text-xs text-gray-700 dark:text-gray-300 mb-2">
+                  Clicking a line plays it:
+                  <select
+                    value={clickPlay}
+                    onChange={(e) => changeClickPlay(e.target.value as ClickPlay)}
+                    className="rounded border border-gray-300 px-1 py-0.5"
+                    aria-label="When clicking a line plays it"
+                  >
+                    <option value="first">First click only</option>
+                    <option value="always">Every click</option>
+                    <option value="never">Never (use Play)</option>
+                  </select>
+                </label>
                 <div className="flex items-center gap-3 text-xs text-gray-700 dark:text-gray-300">
                   <label className="flex items-center gap-1">
                     <input
@@ -1187,22 +1207,17 @@ export default function EnhancedScriptEditorV2() {
         </div>
       </div>
 
-      {/* AI Suggestions Panel */}
-      {showAISuggestions && selectedSegmentForAI && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden">
-            <AISuggestionPanel
-              segment={selectedSegmentForAI}
-              context={{
-                previousSegment: undefined,
-                nextSegment: undefined
-              }}
-              onSuggestionSelect={handleAISuggestionSelect}
-              onClose={() => setShowAISuggestions(false)}
-            />
-          </div>
-        </div>
-      )}
+      {/* AI on one description: a fresh draft, saved only on "Use this" */}
+      <AiDraftDialog
+        fileId={fileId!}
+        segment={showAISuggestions && selectedSegmentForAI ? {
+          id: selectedSegmentForAI.id,
+          startMs: Math.round(selectedSegmentForAI.startTime * 1000),
+          endMs: Math.round(selectedSegmentForAI.endTime * 1000),
+          description: selectedSegmentForAI.description ?? '',
+        } : null}
+        onClose={() => setShowAISuggestions(false)}
+      />
 
       {/* Netflix Compliance Panel */}
       {showNetflixCompliance && selectedSegmentForCompliance && (
