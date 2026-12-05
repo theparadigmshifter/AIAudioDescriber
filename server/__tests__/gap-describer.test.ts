@@ -157,3 +157,11 @@ describe("when a draft fails, the writer is told which step", () => {
     expect(explainStageFailure("ai", new Error("weird"))).toMatch(/answered with an error/);
   });
 });
+
+describe("saving a description slot", () => {
+  test("words sent as text are saved as the description", async () => {
+    const { file, slots } = await newFile();
+    const updated = await saveSegmentEdit(file.id, slots[0].id, { text: "A man bows his head, hands clasped." });
+    expect(updated?.description).toBe("A man bows his head, hands clasped.");
+  });
+});

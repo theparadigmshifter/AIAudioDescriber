@@ -313,7 +313,9 @@ export default function EnhancedScriptEditorV2() {
     if (!newText?.trim()) return;
 
     try {
-      const payload: any = { text: newText.trim() };
+      // Description slots keep their words in `description`; dialogue lines in `text`.
+      const isAd = scriptData?.segments.find(s => s.id === segmentId)?.type === 'ad';
+      const payload: any = isAd ? { description: newText.trim() } : { text: newText.trim() };
       if (voice) payload.voice = voice;
 
       await apiRequest('PUT', `/api/script/${fileId}/segments/${segmentId}`, payload);
