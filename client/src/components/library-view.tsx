@@ -33,6 +33,9 @@ export function LibraryView() {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingScript, setUploadingScript] = useState<number | null>(null);
+  /** A script whose times need the video's start timecode (asked for, then sent again). */
+  const [askTimecode, setAskTimecode] = useState<{ fileId: number; scriptFile: File; message: string } | null>(null);
+  const [timecode, setTimecode] = useState("");
 
   const { data: files = [], isLoading } = useQuery<LibraryFile[]>({
     queryKey: ['/api/files'],
@@ -72,37 +75,47 @@ export function LibraryView() {
   });
 
   const uploadScriptMutation = useMutation({
-    mutationFn: async ({ fileId, scriptFile }: { fileId: number; scriptFile: File }) => {
+    mutationFn: async ({ fileId, scriptFile, startTimecode }: { fileId: number; scriptFile: File; startTimecode?: string }) => {
       const formData = new FormData();
+      if (startTimecode) formData.append('startTimecode', startTimecode);
       formData.append('scriptFile', scriptFile);
-      
+
       const response = await fetch(`/api/files/${fileId}/upload-script`, {
         method: 'POST',
         body: formData,
       });
-      
+      const out = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Upload failed');
+        throw Object.assign(new Error(out.error || 'Upload failed'), { needsStartTimecode: !!out.needsStartTimecode, fileId, scriptFile });
       }
-      
-      return response.json();
+      return out as { lines: number; speakers: string[]; offsetMs: number; offsetFrom: string; carriedDescriptions: number };
     },
-    onSuccess: () => {
+    onSuccess: (out) => {
+      const start = out.offsetMs
+        ? ` Times measured from the video's first frame (${out.offsetFrom === 'video' ? 'its own start timecode' : 'the timecode you typed'}).`
+        : '';
       toast({
-        title: "Script uploaded",
-        description: "Custom script has been applied to the file",
+        title: "Script applied",
+        description:
+          `${out.lines} lines from ${out.speakers.length} speaker(s): ${out.speakers.join(', ')}.${start}` +
+          (out.carriedDescriptions ? ` ${out.carriedDescriptions} written description(s) kept.` : '') +
+          ' Check the cast and approve it again.',
       });
       queryClient.invalidateQueries({ queryKey: ['/api/files'] });
       setUploadingScript(null);
+      setAskTimecode(null);
     },
-    onError: (error: Error) => {
+    onError: (error: Error & { needsStartTimecode?: boolean; fileId?: number; scriptFile?: File }) => {
+      setUploadingScript(null);
+      if (error.needsStartTimecode && error.fileId && error.scriptFile) {
+        setAskTimecode({ fileId: error.fileId, scriptFile: error.scriptFile, message: error.message });
+        return;
+      }
       toast({
-        title: "Script upload failed",
+        title: "Script not applied",
         description: error.message,
         variant: "destructive",
       });
-      setUploadingScript(null);
     },
   });
 
@@ -325,6 +338,36 @@ export function LibraryView() {
           <p className="text-gray-500">Upload your first media file to get started</p>
         </div>
       )}
+
+      {/* The script's timecodes need the video's start timecode */}
+      <AlertDialog open={!!askTimecode} onOpenChange={(o) => { if (!o) setAskTimecode(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Where does the video start?</AlertDialogTitle>
+            <AlertDialogDescription>{askTimecode?.message}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input
+            value={timecode}
+            onChange={(e) => setTimecode(e.target.value)}
+            placeholder="00;28;09;00"
+            aria-label="Timecode of the video's first frame"
+            autoFocus
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!timecode.trim()}
+              onClick={() => {
+                if (!askTimecode) return;
+                setUploadingScript(askTimecode.fileId);
+                uploadScriptMutation.mutate({ fileId: askTimecode.fileId, scriptFile: askTimecode.scriptFile, startTimecode: timecode.trim() });
+              }}
+            >
+              Apply script
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Hidden file input for script upload */}
       <Input

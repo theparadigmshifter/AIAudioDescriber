@@ -1,0 +1,180 @@
+/**
+ * Applying a timed script (Premiere transcript export or SRT) to a project.
+ *
+ * The script becomes the project's transcript: the writer's words and
+ * speaker names, exactly as written, at the script's times. Its timecodes
+ * are put on the video's clock using the video's own start timecode.
+ * Descriptions already written are carried to the new gap at the same time;
+ * if one has nowhere to go, nothing is changed and the writer is told.
+ */
+import { spawn } from "child_process";
+import { buildScriptFromTranscript, type TranscriptLine } from "@shared/script";
+import { parseTimedScript, parseTimecode, placeCues, timecodeToMs, formatTimecode, type FrameRate, type Timecode } from "@shared/script-import";
+import { seedCharacters, type Character } from "@shared/characters";
+import type { InsertScriptSegment, ScriptSegment } from "@shared/schema";
+import { storage } from "../storage";
+import { localMediaPath } from "./media-store";
+
+/** What the video itself says: frame rate, start timecode (if recorded), length. */
+export interface MediaClock {
+  fps: number | null;
+  startTimecode: string | null;
+  durationMs: number | null;
+}
+
+export function probeMediaClock(mediaPath: string): Promise<MediaClock> {
+  return new Promise((resolve) => {
+    const p = spawn(process.env.FFPROBE_PATH || "ffprobe", [
+      "-v", "error", "-show_entries", "format=duration:format_tags=timecode:stream=codec_type,r_frame_rate:stream_tags=timecode", "-of", "json", mediaPath,
+    ]);
+    let out = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.on("error", () => resolve({ fps: null, startTimecode: null, durationMs: null }));
+    p.on("close", () => {
+      try {
+        const j = JSON.parse(out) as { format?: { duration?: string; tags?: { timecode?: string } }; streams?: Array<{ codec_type?: string; r_frame_rate?: string; tags?: { timecode?: string } }> };
+        const video = j.streams?.find((s) => s.codec_type === "video");
+        const [n, d] = (video?.r_frame_rate ?? "").split("/").map(Number);
+        const tc = j.format?.tags?.timecode ?? j.streams?.map((s) => s.tags?.timecode).find(Boolean) ?? null;
+        const dur = Number(j.format?.duration);
+        resolve({ fps: n && d ? n / d : null, startTimecode: tc ?? null, durationMs: Number.isFinite(dur) ? Math.round(dur * 1000) : null });
+      } catch {
+        resolve({ fps: null, startTimecode: null, durationMs: null });
+      }
+    });
+  });
+}
+
+export type ImportResult =
+  | { ok: true; lines: number; speakers: string[]; offsetMs: number; offsetFrom: "video" | "typed" | "none"; carriedDescriptions: number }
+  | { ok: false; status: number; error: string; needsStartTimecode?: boolean };
+
+export interface ImportOptions {
+  /** Typed by the writer when the video has no start timecode, e.g. "00;28;09;00". */
+  startTimecode?: string;
+  /** Replaceable in tests. */
+  clock?: (fileId: number) => Promise<MediaClock>;
+}
+
+async function defaultClock(fileId: number): Promise<MediaClock> {
+  const file = await storage.getFile(fileId);
+  const local = file ? await localMediaPath(file) : null;
+  return local ? probeMediaClock(local) : { fps: null, startTimecode: null, durationMs: null };
+}
+
+const overlap = (a: { startMs: number; endMs: number }, b: { startMs: number; endMs: number }) =>
+  Math.max(0, Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs));
+
+export async function importTimedScript(fileId: number, content: string, opts: ImportOptions = {}): Promise<ImportResult> {
+  const file = await storage.getFile(fileId);
+  if (!file) return { ok: false, status: 404, error: "File not found" };
+
+  const cues = parseTimedScript(content);
+  if (!cues.length) {
+    return {
+      ok: false, status: 400,
+      error: "This file has no timecodes, so its lines can't be placed on the video. Export the transcript from Premiere Pro with \"Export to text file\" (it includes timecodes and speakers), or use an SRT caption file.",
+    };
+  }
+
+  const clock = await (opts.clock ?? defaultClock)(fileId);
+  const meta = (file.metadata && typeof file.metadata === "object" ? file.metadata : {}) as Record<string, unknown>;
+  const durationMs = clock.durationMs ?? (typeof meta.duration === "number" ? Math.round(meta.duration * 1000) : null);
+  const rate: FrameRate = { fps: clock.fps ?? (cues[0].start.dropFrame ? 30000 / 1001 : 30) };
+
+  // Where the video's first frame sits on the script's clock.
+  let startTc: Timecode | null = null;
+  let offsetFrom: "video" | "typed" | "none" = "none";
+  if (opts.startTimecode?.trim()) {
+    startTc = parseTimecode(opts.startTimecode.trim());
+    if (!startTc) return { ok: false, status: 400, error: `"${opts.startTimecode}" isn't a timecode. Use hh:mm:ss:ff, e.g. 00:28:09:00.` };
+    offsetFrom = "typed";
+  } else if (clock.startTimecode && parseTimecode(clock.startTimecode)) {
+    startTc = parseTimecode(clock.startTimecode);
+    offsetFrom = "video";
+  }
+  // The video's timecode is written in the same style as the script's (drop-frame or not).
+  if (startTc && !startTc.ms) startTc = { ...startTc, dropFrame: cues[0].start.dropFrame };
+  const offsetMs = startTc ? timecodeToMs(startTc, rate) : 0;
+  const placed = placeCues(cues, rate, offsetMs);
+
+  const firstAt = formatTimecode(cues[0].start);
+  const fits = (l: { startMs: number; endMs: number }) => l.startMs >= -500 && (durationMs === null || l.endMs <= durationMs + 1000);
+  if (!placed.every(fits)) {
+    return {
+      ok: false, status: 422, needsStartTimecode: offsetFrom !== "typed",
+      error: offsetFrom === "typed"
+        ? `With the video starting at ${opts.startTimecode}, some lines fall outside the video. Check the start timecode (the timecode of the video's first frame).`
+        : `The script's times start at ${firstAt}, past the end of this ${Math.round((durationMs ?? 0) / 1000)}-second video, and the video file doesn't record its own start timecode. Type the timecode of the video's first frame (often burned into the picture, e.g. 00;28;09;00).`,
+    };
+  }
+
+  const transcript: TranscriptLine[] = placed.map((l) => ({
+    start: Math.max(0, l.startMs) / 1000,
+    end: Math.max(l.startMs, l.endMs) / 1000,
+    text: l.text,
+    ...(l.speaker ? { speaker: l.speaker } : {}),
+    confidence: null, // written by a person: nothing to check
+  }));
+
+  // The new script, with written descriptions carried to the gap at the same time.
+  const rows: InsertScriptSegment[] = buildScriptFromTranscript(fileId, transcript, {
+    totalSeconds: durationMs !== null ? durationMs / 1000 : undefined,
+  });
+  const old = await storage.getScriptSegments(fileId);
+  const written = old.filter((r) => r.type === "ad" && r.description.trim());
+  const taken = new Set<number>();
+  const homeless: ScriptSegment[] = [];
+  for (const w of written) {
+    let best = -1, bestOverlap = 0;
+    rows.forEach((r, i) => {
+      if (r.type !== "ad" || taken.has(i)) return;
+      const o = overlap(r, w);
+      if (o > bestOverlap) { best = i; bestOverlap = o; }
+    });
+    if (best < 0) { homeless.push(w); continue; }
+    taken.add(best);
+    rows[best] = { ...rows[best], description: w.description, voice: w.voice ?? null, emotion: w.emotion };
+  }
+  if (homeless.length) {
+    const at = homeless.map((h) => `${Math.floor(h.startMs / 60000)}:${String(Math.floor((h.startMs % 60000) / 1000)).padStart(2, "0")}`).join(", ");
+    return {
+      ok: false, status: 409,
+      error: `Nothing was changed: ${homeless.length} written description(s) (at ${at}) would have no gap in the new script. Move or clear them first, then import again.`,
+    };
+  }
+
+  // The cast follows the script's speaker names; looks and pictures carry over by name.
+  const before = Array.isArray(file.characters) ? (file.characters as Character[]) : [];
+  const seeded = seedCharacters(rows.map((r, i) => ({ ...r, id: i } as unknown as ScriptSegment)));
+  const characters = seeded.map((c) => {
+    const same = before.find((b) => b.name.toLowerCase() === c.name.toLowerCase());
+    return same ? { ...c, note: same.note, nameFromMs: same.nameFromMs ?? null } : c;
+  });
+
+  await storage.deleteScriptSegments(fileId);
+  await storage.updateFile(fileId, {
+    transcript,
+    status: "transcribed",
+    processingProgress: 100,
+    hasCustomTranscript: true,
+    characters,
+    castApprovedAt: null,
+    metadata: {
+      ...meta,
+      transcribedWith: "imported-script",
+      scriptImport: { at: new Date().toISOString(), lines: transcript.length, offsetMs, offsetFrom, firstTimecode: firstAt, fps: rate.fps },
+      castChangedAt: new Date().toISOString(),
+    },
+  });
+  await storage.createScriptIfEmpty(fileId, rows);
+
+  return {
+    ok: true,
+    lines: transcript.length,
+    speakers: characters.map((c) => c.name),
+    offsetMs,
+    offsetFrom,
+    carriedDescriptions: written.length,
+  };
+}
