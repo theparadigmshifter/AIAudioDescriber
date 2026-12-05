@@ -2,8 +2,20 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { toEditorSegment } from "@shared/script";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
+import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
 
 const router = Router();
+
+async function playbackUrl(file: { s3Key: string | null; fileName: string | null }): Promise<string> {
+  if (file.s3Key) {
+    try {
+      return await getFileUrl(file.s3Key, PLAYBACK_LINK_SECONDS);
+    } catch (e) {
+      console.warn("Could not make a playback link; using the local copy:", e instanceof Error ? e.message : e);
+    }
+  }
+  return `/uploads/${file.fileName}`;
+}
 
 // Get script segments for a file
 router.get("/script/:fileId", async (req, res) => {
@@ -22,7 +34,9 @@ router.get("/script/:fileId", async (req, res) => {
     res.json({
       fileId: file.id,
       fileName: file.filename,
-      s3Url: file.s3Url || `/uploads/${file.fileName}`, // video URL for playback
+      // Video link for playback: a fresh private (presigned) link each time,
+      // or the server's local copy when the file never reached the bucket.
+      s3Url: await playbackUrl(file),
       segments,
       totalDuration: metadata.duration || 0,
       gaps: adSlots.map(g => ({ start: g.startTime, end: g.endTime, duration: g.duration })),

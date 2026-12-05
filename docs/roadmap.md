@@ -299,8 +299,20 @@ programme alongside the quality gain on the golden set.
 
 ### Phase 2 — Close the security gap (unchanged)
 
-14. Audit S3 writes, remove public-read, presigned URLs only.
-15. Drop `aws-sdk` v2.
+14. ✅ Audit S3 writes, remove public-read, presigned URLs only. (Dec 5,
+    2026) The old `/api/upload` route uploaded with `public-read` and stored
+    a permanent public address; removed (nothing called it). Uploads store
+    only the file's key; the editor gets a fresh private link each time it
+    loads (6 hours, so seeking keeps working through a session; stored
+    one-hour links used to break playback after an hour). Request log no
+    longer writes response bodies. Guard tests fail if a public ACL or SDK
+    v2 comes back. Checked on the real bucket: private read works, public
+    read refused (403). The app's AWS key cannot read bucket settings
+    (good: least privilege), so **owner to confirm in the AWS console**
+    that Block Public Access is on for the bucket.
+15. ✅ Drop `aws-sdk` v2 (removed with the route above; 26 packages fewer).
+    The S3 client now falls back to the SDK's default credentials (an IAM
+    role when hosted on AWS) when no keys are set.
 16. Wire storage to Postgres (confirmed: in-memory is live today).
 17. Lifecycle rule on the bucket.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
