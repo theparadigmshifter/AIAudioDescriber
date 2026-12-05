@@ -12,6 +12,40 @@ AI audio description platform. See docs/migration-brief.md for full context.
   the reference for all description output.
 - S3 objects are private. Presigned URLs only. Never public-read.
 
+## Secrets and data
+- Never print, paste or commit values from `.env` files (connection strings,
+  passwords, API keys). `.env`, `.env.*` and `.neon` stay git-ignored.
+- Tests never touch the real S3 bucket; test users are named "studio-owner".
+- The AWS user `aiaudiodescriber-app` is deliberately limited: don't widen it.
+- Brand: CaptionLabs colours only; never the CaptionLabs name or logo in the
+  app or decks.
+
+## App texts and languages
+- Every on-screen text goes through `tx("English text")` (from `@/i18n`), and
+  needs a Spanish entry in `client/src/i18n/locales/es.json`. The test
+  `app-language.test.ts` fails otherwise; `node scripts/i18n-extract.cjs
+  --write` wraps new texts. Spanish: Latin American, "tú", glossary in
+  `docs/roadmap.md` (App in other languages). Owner reviews via
+  `docs/i18n/es-review.html`.
+
+## Code workflow
+- Work on the session branch; open PRs into `main`; the owner merges.
+- After a merge, merge `origin/main` into the branch: no rebase, no force-push.
+- Tests: `TEST_DATABASE_URL=postgres://aiad@localhost:55432/aiad_test npx jest`.
+  Type errors: keep at or below the current baseline (104), never add new ones.
+
+## Balancing credits: hand off what you can
+- Anything that can be handed to an agent to balance Claude usage is welcome:
+  OpenAI agent jobs (research, drafts, reviews, marketing) or a direct
+  low-cost OpenAI call (e.g. translations). Claude reviews the result.
+  The OpenAI agent never gets testers' data, client media, keys or emails,
+  and is never connected to AWS, Neon, GitHub, payment or email tools.
+- Anything the owner can do by hand is welcome too, especially post-production
+  (mixing, rendering voice-over takes in ElevenLabs, assembling video, uploads
+  to Drive). Give clear step-by-step instructions and paste-ready text.
+- ElevenLabs and OpenAI calls spend the owner's credits: no unnecessary ones.
+- Slack posts appear under the owner's name: start them with "🤖 Claude:".
+
 ## Voice-overs
 - Spoken scripts follow docs/marketing/vo-style.md (e.g. say-it spelling
   "Narrate Cue", acronyms as "A.D.A.").
