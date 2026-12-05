@@ -3,6 +3,7 @@ import { BRAND } from "@shared/brand";
 import { MediaDropzone } from "@/components/media-dropzone-clean";
 import { SettingsPreviewPanel } from "@/components/settings-preview-panel";
 import { LibraryView } from "@/components/library-view";
+import { IntroTour } from "@/components/intro-tour";
 import { Settings, Radio } from "lucide-react";
 import { useState } from "react";
 
@@ -51,14 +52,45 @@ export default function Home() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        <StatusCards />
         <SettingsPreviewPanel 
           isVisible={showSettings} 
           onSettingsChange={(settings) => {
             console.log('Settings updated:', settings);
           }}
         />
-        <MediaDropzone />
+
+        {/* Centerpiece: welcome and upload on the left, the self-playing tour on the right */}
+        <section className="grid gap-6 lg:grid-cols-5" aria-labelledby="welcome-heading">
+          <div className="lg:col-span-3 flex flex-col justify-between gap-6 rounded-2xl bg-white p-6 sm:p-8 shadow-sm ring-1 ring-gray-200">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-wider text-brand-blue-strong">Welcome to {BRAND.NAME}</p>
+              <h2 id="welcome-heading" className="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight text-brand-night">
+                Describe what matters, <span className="text-brand-orange-strong">between the lines.</span>
+              </h2>
+              <p className="mt-3 max-w-xl text-gray-700">
+                Add your first video to start an audio description. AI drafts the lines; you review, listen and approve every one.
+              </p>
+              <ol className="mt-6 grid gap-3 sm:grid-cols-3">
+                {[
+                  ["1", "Upload your video."],
+                  ["2", "AI drafts descriptions for gaps in the dialogue."],
+                  ["3", "Review each line. Hear it read aloud. Export your script."],
+                ].map(([n, t]) => (
+                  <li key={n} className="flex gap-3 rounded-xl bg-brand-tint p-3 text-sm text-gray-800">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-orange-strong text-xs font-bold text-white" aria-hidden="true">{n}</span>
+                    <span><span className="sr-only">Step {n}: </span>{t}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <MediaDropzone embedded />
+          </div>
+          <div className="lg:col-span-2 min-h-[22rem]">
+            <IntroTour />
+          </div>
+        </section>
+
+        <StatusCards />
         <LibraryView />
       </main>
     </div>
