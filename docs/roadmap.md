@@ -15,6 +15,7 @@ description (AD) technology turned up, and slots it into that order.
 | App language | **Spanish only for now, with "tú"**; automatic translation kept until a later polish | Dec 5, 2026 |
 | First pilot | **The owner is the tester and the mixer**; no cost for the owner's own time | Dec 5, 2026 |
 | Lines with no take in the voice-over download | **Voiced for the download** (not left silent) | Dec 5, 2026 |
+| First manual mix | **Done by the owner in Premiere (Dec 5, 2026):** the voice-over zip laid out at 00:00, mixed, ready to render. The hand-off works. | Dec 5, 2026 |
 | Minimum usable gap | 0.5 seconds (from the brief) | — |
 | Times in the database | Integer milliseconds | Brief |
 | Description slots in the editor | Every gap of 0.5 s or more, opening and closing included | Dec 4, 2026 |
