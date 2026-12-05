@@ -25,6 +25,7 @@ import path from "path";
 import fs from "fs";
 import { mediaStatus } from "@shared/media-retention";
 import { viewerOf, visibleTo } from "./auth/project-access";
+import { fillMissingDurations } from "./services/duration";
 import { ownerName, requireOwner } from "./auth";
 
 interface MulterRequest extends Request {
@@ -142,6 +143,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const viewer = viewerOf(req);
       if (!viewer) return res.status(401).json({ error: "Please sign in." });
       const files = visibleTo(await storage.getFiles(), viewer);
+      fillMissingDurations(storage, files); // "Duration: Unknown" fills in on the next refresh
       // The owner sees everyone's projects, each labelled with whose it is.
       const names = viewer.owner ? new Map((await storage.listUsers()).map((u) => [u.id, u.username])) : null;
       res.json(files.map((f) => ({

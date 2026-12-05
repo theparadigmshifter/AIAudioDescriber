@@ -12,6 +12,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
 import { MediaExpiryNotice } from "@/components/media-expiry-notice";
 import { LibraryCast } from "@/components/cast-and-approvals";
+import { LibraryPreview } from "@/components/library-preview";
 import type { MediaStatus } from "@shared/media-retention";
 
 interface LibraryFile {
@@ -195,42 +196,49 @@ export function LibraryView() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-medium text-brand-orange-strong">Media Library</h2>
-        <p className="text-sm text-gray-500">{files.length} files in library</p>
+        <div>
+          <h2 className="text-2xl font-semibold text-brand-night">Your video library</h2>
+          <p className="text-sm text-gray-600">Find your videos and work on their audio descriptions.</p>
+        </div>
+        <p className="text-sm text-gray-600">{files.length} {files.length === 1 ? 'video' : 'videos'}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {files.map((file) => (
-          <Card key={file.id} className="overflow-hidden">
-            <CardHeader className="pb-3">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center space-x-2">
+          <Card key={file.id} className="group overflow-hidden rounded-2xl border-gray-200 shadow-sm transition-shadow hover:shadow-md">
+            <LibraryPreview fileId={file.id} title={file.filename} isAudio={!file.mimeType.startsWith('video')} />
+
+            <CardHeader className="pb-2 pt-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   {file.mimeType.startsWith('video') ? (
-                    <FileVideo className="w-5 h-5 text-blue-500" />
+                    <FileVideo className="w-4 h-4 shrink-0 text-brand-blue-strong" aria-hidden="true" />
                   ) : (
-                    <FileAudio className="w-5 h-5 text-green-500" />
+                    <FileAudio className="w-4 h-4 shrink-0 text-green-600" aria-hidden="true" />
                   )}
-                  <CardTitle className="text-sm font-medium truncate max-w-[180px]" title={file.filename}>
+                  <CardTitle className="truncate text-base font-semibold text-brand-night" title={file.filename}>
                     {file.filename}
                   </CardTitle>
                 </div>
                 {getStatusBadge(file.status)}
               </div>
+              {/* One quiet line of facts */}
+              <p className="text-xs text-gray-600">
+                {[
+                  file.metadata?.duration ? formatDuration(file.metadata.duration) : null,
+                  formatFileSize(file.size),
+                  (() => {
+                    const n = new Set((file.transcript ?? []).map((l) => l.speaker).filter(Boolean)).size;
+                    return n > 0 ? `${n} speaker${n !== 1 ? 's' : ''}` : null;
+                  })(),
+                  file.hasCustomTranscript ? 'Your script' : 'Auto transcript',
+                  file.ownerName ? `By ${file.ownerName}` : null,
+                ].filter(Boolean).join(' · ')}
+              </p>
             </CardHeader>
-            
-            <CardContent className="space-y-4">
-              {file.ownerName && (
-                <p className="text-xs text-gray-600" data-testid={`owner-${file.id}`}>
-                  <span className="font-medium">By</span> {file.ownerName}
-                </p>
-              )}
-              <MediaExpiryNotice media={file.media} />
 
-              {/* File Info */}
-              <div className="grid grid-cols-2 gap-2 text-xs text-gray-500">
-                <div>Size: {formatFileSize(file.size)}</div>
-                <div>Duration: {file.metadata?.duration ? formatDuration(file.metadata.duration) : 'Unknown'}</div>
-              </div>
+            <CardContent className="space-y-3">
+              <MediaExpiryNotice media={file.media} />
 
               {file.status === 'transcribing' && (
                 <div className="flex items-center gap-2 text-xs text-gray-600" role="status">
@@ -253,85 +261,60 @@ export function LibraryView() {
                 </div>
               )}
 
-              {/* Transcript Status */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-1">
-                  <span className="text-xs text-gray-500">Transcript:</span>
-                  <Badge variant={file.hasCustomTranscript ? "default" : "outline"} className="text-xs">
-                    {file.hasCustomTranscript ? "Custom Uploaded" : "Auto Generated"}
-                  </Badge>
-                </div>
-              </div>
-
-              {/* Speakers: the distinct voices Amazon Transcribe heard (named in the editor's Cast window). */}
-              {(() => {
-                const n = new Set((file.transcript ?? []).map((l) => l.speaker).filter(Boolean)).size;
-                return n > 0 ? (
-                  <div className="flex items-center space-x-2">
-                    <Users className="w-4 h-4 text-gray-400" aria-hidden="true" />
-                    <span className="text-sm text-gray-600">{n} speaker{n !== 1 ? 's' : ''}</span>
-                  </div>
-                ) : null;
-              })()}
-
-              {/* Action Buttons */}
-              <div className="space-y-2">
-                <div className="flex space-x-2">
-                  <Link href={`/enhanced-script-editor/${file.id}`}>
-                    <Button size="sm" className="flex-1">
-                      <Edit className="w-4 h-4 mr-1" />
-                      Edit Script
-                    </Button>
-                  </Link>
-                  
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button size="sm" variant="destructive">
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Delete File</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Are you sure you want to delete "{file.filename}"? This action cannot be undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={() => deleteFileMutation.mutate(file.id)}
-                          className="bg-red-600 hover:bg-red-700"
-                        >
-                          Delete
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
-                    <Button size="sm" variant="outline" className="w-full" onClick={() => setCastFor(file.id)}>
-                      <Users className="w-4 h-4 mr-1" />
-                      Cast
-                    </Button>
-                  )}
-
-                  <Button 
-                    size="sm" 
-                    variant="outline"
-                    onClick={() => handleUploadScript(file.id)}
-                    disabled={uploadScriptMutation.isPending && uploadingScript === file.id}
-                  >
-                    {uploadScriptMutation.isPending && uploadingScript === file.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin mr-1" />
-                    ) : (
-                      <Upload className="w-4 h-4 mr-1" />
-                    )}
-                    Upload Script
+              {/* Actions */}
+              <Link href={`/enhanced-script-editor/${file.id}`}>
+                <Button size="sm" className="w-full" aria-label={`Open editor for ${file.filename}`}>
+                  <Edit className="w-4 h-4 mr-1" aria-hidden="true" />
+                  Open editor
+                </Button>
+              </Link>
+              <div className="flex gap-2">
+                {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
+                  <Button size="sm" variant="outline" className="flex-1" onClick={() => setCastFor(file.id)} title="Name the people shown in the video." aria-label={`Cast for ${file.filename}`}>
+                    <Users className="w-4 h-4 mr-1" aria-hidden="true" />
+                    Cast
                   </Button>
-                </div>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => handleUploadScript(file.id)}
+                  disabled={uploadScriptMutation.isPending && uploadingScript === file.id}
+                  title="Add a transcript or captions with timing."
+                  aria-label={`Upload a timed script for ${file.filename}`}
+                >
+                  {uploadScriptMutation.isPending && uploadingScript === file.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-1" aria-hidden="true" />
+                  ) : (
+                    <Upload className="w-4 h-4 mr-1" aria-hidden="true" />
+                  )}
+                  Script
+                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button size="sm" variant="ghost" className="text-gray-500 hover:bg-red-50 hover:text-red-700" aria-label={`Delete ${file.filename}`} title="Delete">
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete File</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Are you sure you want to delete "{file.filename}"? This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={() => deleteFileMutation.mutate(file.id)}
+                        className="bg-red-600 hover:bg-red-700"
+                      >
+                        Delete
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
             </CardContent>
           </Card>
@@ -341,8 +324,8 @@ export function LibraryView() {
       {files.length === 0 && (
         <div className="text-center py-12">
           <FileVideo className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 mb-2">No files in library</h3>
-          <p className="text-gray-500">Upload your first media file to get started</p>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No videos yet</h3>
+          <p className="text-gray-600">Add your first video to start an audio description.</p>
         </div>
       )}
 

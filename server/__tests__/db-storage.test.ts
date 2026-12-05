@@ -20,7 +20,7 @@ maybe("DbStorage (Postgres)", () => {
     await migrateDatabase(url);
   });
   beforeEach(async () => {
-    await getDb(url).execute(sql`TRUNCATE files, script_segments, users, processing_configs, user_sessions RESTART IDENTITY CASCADE`);
+    await getDb(url).execute(sql`TRUNCATE files, script_segments, users, processing_configs, user_sessions, pronunciations, voice_takes RESTART IDENTITY CASCADE`);
   });
   afterAll(async () => {
     await closeDatabase();
@@ -148,5 +148,24 @@ maybe("DbStorage (Postgres)", () => {
     const c2 = await storage.createOrUpdateProcessingConfig({ audioQuality: "low" } as never);
     expect(c2.id).toBe(c1.id);
     expect((await storage.getProcessingConfig())?.audioQuality).toBe("low");
+  });
+
+  it("keeps each user's pronunciations and a line's takes", async () => {
+    const ana = await storage.createUser({ username: "ana", password: "h" });
+    const ben = await storage.createUser({ username: "ben", password: "h" });
+    const p = await storage.addPronunciation(ana.id, "bows his head", "bowz his head");
+    expect((await storage.listPronunciations(ana.id)).map((r) => r.sayAs)).toEqual(["bowz his head"]);
+    expect(await storage.listPronunciations(ben.id)).toEqual([]);
+    expect(await storage.deletePronunciation(p.id, ben.id)).toBe(false); // not ben's
+    expect(await storage.deletePronunciation(p.id, ana.id)).toBe(true);
+
+    const f = await storage.createFile(file());
+    const seg = await storage.createScriptSegment(line(f.id, 0));
+    const t = { fileId: f.id, segmentId: seg.id, userId: ana.id, text: "He bows.", spokenText: "He bowz.", engine: "silent",
+      voice: "af_heart", baseSpeedMilli: 1000, speedMilli: 1000, durationMs: 900, availableMs: 450, fits: false };
+    await storage.createTake(t);
+    const second = await storage.createTake({ ...t, baseSpeedMilli: 950 });
+    expect((await storage.listTakes(seg.id)).map((x) => x.id)).toEqual([second.id, second.id - 1]);
+    expect((await storage.getTake(second.id))?.baseSpeedMilli).toBe(950);
   });
 });

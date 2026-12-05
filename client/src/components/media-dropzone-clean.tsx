@@ -24,7 +24,8 @@ interface MediaPreview {
   preview?: string;
 }
 
-export function MediaDropzone() {
+/** `embedded`: no card of its own (it sits inside the home page's welcome panel). */
+export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {}) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
@@ -203,38 +204,30 @@ export function MediaDropzone() {
   };
 
   return (
-    <Card className="shadow-sm border border-gray-200">
-      <CardContent className="p-6">
-        <div className="space-y-6">
-          {/* Media Dropzone */}
+    <Card className={embedded ? "border-0 shadow-none bg-transparent" : "shadow-sm border border-gray-200"}>
+      <CardContent className={embedded ? "p-0" : "p-4"}>
+        <div className="space-y-4">
+          {/* Media Dropzone: a compact strip (the home page's tour sits beside it) */}
           {!mediaPreview && (
             <div
               {...getRootProps()}
-              className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer ${
+              className={`flex items-center gap-4 border-2 border-dashed rounded-xl px-5 py-4 transition-colors cursor-pointer ${
                 isDragActive
                   ? 'border-brand-blue bg-blue-50'
-                  : 'border-gray-300 bg-white hover:border-brand-blue'
+                  : 'border-gray-300 bg-white hover:border-brand-blue hover:bg-blue-50/40'
               } ${uploadMutation.isPending ? 'pointer-events-none opacity-50' : ''}`}
             >
-              <input {...getInputProps()} />
-              <div className="w-20 h-20 rounded-full bg-[#f0f1f1] mx-auto mb-4 flex items-center justify-center" aria-hidden="true">
-                <Upload className="w-9 h-9 text-brand-cyan" />
+              <input {...getInputProps()} aria-label="Upload video" />
+              <div className="w-12 h-12 shrink-0 rounded-full bg-brand-tint flex items-center justify-center" aria-hidden="true">
+                <Upload className="w-6 h-6 text-brand-blue-strong" />
               </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                {isDragActive ? 'Drop your media file here' : 'Upload your media file'}
-              </h3>
-              <p className="text-gray-500 mb-4">
-                Drag and drop your video or audio file, or click to browse
-              </p>
-              <div className="flex flex-wrap justify-center gap-2 text-sm text-gray-400">
-                <Badge variant="outline">MP4</Badge>
-                <Badge variant="outline">MOV</Badge>
-                <Badge variant="outline">AVI</Badge>
-                <Badge variant="outline">MP3</Badge>
-                <Badge variant="outline">WAV</Badge>
-                <Badge variant="outline">OGG</Badge>
+              <div className="min-w-0 flex-1 text-left">
+                <h3 className="font-medium text-gray-900">
+                  {isDragActive ? 'Drop your video here' : 'Upload video'}
+                </h3>
+                <p className="text-sm text-gray-600">Drag a file here, or click to choose one.</p>
+                <p className="text-xs text-gray-500 mt-0.5">MP4, MOV, AVI, MP3, WAV or OGG · up to 500 MB and 15 minutes</p>
               </div>
-              <p className="text-xs text-gray-400 mt-2">Max size: 500MB • Max duration: 15 minutes</p>
             </div>
           )}
 

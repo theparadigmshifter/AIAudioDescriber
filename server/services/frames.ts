@@ -73,7 +73,25 @@ export async function framesForGap(
   }
   const plan = planFrames(gapStartMs, gapEndMs, { videoEndMs, cutsMs });
   const frames: GapFrame[] = [];
-  for (const p of plan) frames.push({ ...p, jpeg: await grabFrame(source, p.ms) });
+  let lastError: unknown = null;
+  for (const p of plan) {
+    // A moment past the end of the video (common for the last gap, or when the
+    // video's length is unknown) has no picture: step back a little, then skip it.
+    const tries = [p.ms, p.ms - 500, p.ms - 1500].filter((ms, i) => i === 0 || ms >= Math.max(0, gapStartMs - 2000));
+    let jpeg: Buffer | null = null;
+    for (const ms of tries) {
+      try {
+        jpeg = await grabFrame(source, ms);
+        break;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    if (jpeg) frames.push({ ...p, jpeg });
+    else console.warn(`[frames] skipped the ${p.role} frame at ${sec(p.ms)}s (no picture there)`);
+  }
+  // Only fail when not a single picture could be taken.
+  if (frames.length === 0) throw lastError ?? new Error("No frames could be read");
   console.log(`[frames] gap ${sec(gapStartMs)}–${sec(gapEndMs)}s: ${plan.map((p) => `${p.role}@${sec(p.ms)}`).join(", ")}`);
   return frames;
 }

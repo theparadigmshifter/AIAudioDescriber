@@ -1,0 +1,69 @@
+import { useEffect, useRef, useState } from "react";
+import { FileAudio, Loader2, VideoOff } from "lucide-react";
+
+/**
+ * A Library card's video, with the browser's own play controls. The private
+ * (presigned) link is asked for only once the card scrolls into view, and the
+ * video loads just enough to show a frame until someone presses play.
+ */
+export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; title: string; isAudio: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [url, setUrl] = useState<string | null | undefined>(undefined); // undefined: not asked yet; null: no video
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") return setVisible(true);
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setVisible(true);
+        io.disconnect();
+      }
+    }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    let gone = false;
+    fetch(`/api/script/${fileId}/media`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((out: { url: string | null }) => !gone && setUrl(out.url))
+      .catch(() => !gone && setFailed(true));
+    return () => { gone = true; };
+  }, [visible, fileId]);
+
+  return (
+    <div ref={box} className="relative aspect-video w-full overflow-hidden bg-brand-night">
+      {failed || url === null ? (
+        <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70">
+          <VideoOff className="h-8 w-8" aria-hidden="true" />
+          <span className="text-xs">{url === null ? "The video is no longer stored" : "Preview isn't available"}</span>
+        </div>
+      ) : url === undefined ? (
+        <div className="flex h-full items-center justify-center text-white/60" role="status">
+          <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+          <span className="sr-only">Loading preview</span>
+        </div>
+      ) : isAudio ? (
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-4">
+          <FileAudio className="h-10 w-10 text-brand-cyan" aria-hidden="true" />
+          <audio src={url} controls preload="none" className="w-full" aria-label={`Play ${title}`} onError={() => setFailed(true)} />
+        </div>
+      ) : (
+        <video
+          src={`${url}#t=1`}
+          controls
+          preload="metadata"
+          playsInline
+          className="h-full w-full object-contain"
+          aria-label={`Preview of ${title}`}
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}

@@ -29,6 +29,7 @@ export default {
           header: "#eeeeee",
           tint: "#f2f8f9",
           ink: "#333333",
+          night: "#0e2a33", // deep blue-black for the home page tour
         },
         // Every "blue" in the app becomes the brand blue; 600 and darker pass AA as text.
         blue: {

@@ -12,6 +12,8 @@ import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Downloa
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
+import { TakesDialog, PronunciationsDialog } from "@/components/takes-and-pronunciations";
+import { NewTakeMenu } from "@/components/new-take-menu";
 import { ToolbarScroller } from "@/components/toolbar-scroller";
 import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -429,14 +431,18 @@ export default function EnhancedScriptEditorV2() {
 
   // Listen to a description line. Uses the unsaved edit if there is one.
   const [listeningId, setListeningId] = useState<string | number | null>(null);
-  const listenToSegment = async (segment: ScriptSegment) => {
+  // The last take's settings per line, so "New take" can change one thing at a time.
+  const [lastTake, setLastTake] = useState<Record<string, { baseSpeed: number; voice: string }>>({});
+  const [takesFor, setTakesFor] = useState<number | string | null>(null);
+  const [pronunciationsOpen, setPronunciationsOpen] = useState(false);
+  const listenToSegment = async (segment: ScriptSegment, take: { baseSpeed?: number; voice?: string } = {}) => {
     setListeningId(segment.id);
     try {
       const edited = (segmentTexts as Record<string, string | undefined>)[String(segment.id)];
       const response = await fetch(`/api/script/${fileId}/segments/${segment.id}/listen`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(edited !== undefined ? { text: edited } : {}),
+        body: JSON.stringify({ ...(edited !== undefined ? { text: edited } : {}), ...take }),
       });
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
@@ -448,14 +454,17 @@ export default function EnhancedScriptEditorV2() {
       audio.onended = () => URL.revokeObjectURL(audioUrl);
       await audio.play();
 
+      setLastTake(prev => ({ ...prev, [String(segment.id)]: { baseSpeed: Number(h('X-Base-Speed') || 1), voice: h('X-Voice') } }));
+      queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}/segments/${segment.id}/takes`] });
       const secs = (ms: string) => (Number(ms) / 1000).toFixed(1);
       const total = Number(h('X-Speed') || 1) * Number(h('X-Stretch') || 1);
       const faster = total > 1.005 ? ` (played ${Math.round((total - 1) * 100)}% faster, same pitch)` : '';
       const key = String(segment.id);
       if (h('X-Fits') === 'true') setOverruns(prev => { const n = { ...prev }; delete n[key]; return n; });
       else setOverruns(prev => ({ ...prev, [key]: Number(h('X-Chars-To-Cut')) }));
+      const takeNote = h('X-Pronunciations-Used') === 'true' ? ' Your pronunciations were used.' : '';
       toast(h('X-Fits') === 'true'
-        ? { title: 'Fits the gap', description: `${secs(h('X-Duration-Ms'))} s of ${secs(h('X-Available-Ms'))} s available${faster}.` }
+        ? { title: 'Fits the gap' + (takeNote ? ' (pronunciations used)' : ''), description: `${secs(h('X-Duration-Ms'))} s of ${secs(h('X-Available-Ms'))} s available${faster}.` }
         : {
             title: 'Too long for the gap',
             description: `Over by ${secs(h('X-Over-By-Ms'))} s${faster}. Cut about ${h('X-Chars-To-Cut')} characters, or click "Shorter" for a suggestion.`,
@@ -956,6 +965,15 @@ export default function EnhancedScriptEditorV2() {
                                 <Volume2 className="h-3 w-3 mr-1" />
                                 {listeningId === segment.id ? 'Rendering…' : 'Listen'}
                               </Button>
+                              <NewTakeMenu
+                                disabled={listeningId !== null || !((segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '').trim()}
+                                last={lastTake[String(segment.id)]}
+                                voices={voiceData?.voices ?? []}
+                                onTake={(t) => listenToSegment(segment, t)}
+                                onRewrite={() => openAISuggestions(segment)}
+                                onPronunciation={() => setPronunciationsOpen(true)}
+                                onTakes={() => setTakesFor(segment.id)}
+                              />
                               {overruns[String(segment.id)] !== undefined && (
                                 <Button
                                   variant="ghost"
@@ -1271,6 +1289,10 @@ export default function EnhancedScriptEditorV2() {
           </div>
         </div>
       </div>
+
+      <TakesDialog fileId={fileId!} segmentId={takesFor} onClose={() => setTakesFor(null)}
+        voiceLabel={(id) => voiceData?.voices.find(v => v.id === id)?.label ?? id} />
+      <PronunciationsDialog open={pronunciationsOpen} onClose={() => setPronunciationsOpen(false)} />
 
       {/* AI on one description: a fresh draft, saved only on "Use this" */}
       <AiDraftDialog

@@ -52,6 +52,19 @@ router.get("/script/:fileId", async (req, res) => {
   }
 });
 
+// Just the video link, for the Library card's preview (no script work).
+router.get("/script/:fileId/media", async (req, res) => {
+  try {
+    const file = await storage.getFile(parseInt(req.params.fileId));
+    if (!file) return res.status(404).json({ error: "File not found" });
+    const media = mediaStatus(file);
+    res.json({ url: media.state === "expired" ? null : await playbackUrl(file), media });
+  } catch (error) {
+    console.error("Error making a preview link:", error);
+    res.status(500).json({ error: "Failed to make a preview link" });
+  }
+});
+
 // Save edits to several segments at once (main editor's Save)
 router.put("/script/:fileId", async (req, res) => {
   try {

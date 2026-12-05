@@ -58,6 +58,8 @@ async function renderCached(engine: VoiceEngine, text: string, voice: string, sp
 export interface LineAudio extends RenderedAudio {
   engine: string;
   voice: string;
+  /** The speed the take was asked to start at (1 = normal). */
+  baseSpeed: number;
   speed: number;
   /** Extra time-stretch applied after rendering (1 = none). Total speed-up = speed × stretch. */
   stretch: number;
@@ -72,16 +74,18 @@ export interface LineAudio extends RenderedAudio {
 
 export async function renderLine(
   text: string,
-  opts: { gapMs?: number; voice?: string | null; engine?: VoiceEngine } = {},
+  opts: { gapMs?: number; voice?: string | null; engine?: VoiceEngine; baseSpeed?: number } = {},
 ): Promise<LineAudio> {
   const engine = opts.engine ?? getEngine();
   const voice = opts.voice && engine.voices().some((v) => v.id === opts.voice) ? opts.voice : engine.defaultVoice;
   const availableMs = opts.gapMs === undefined ? null : Math.max(0, Math.round(opts.gapMs - AD_TIMING.BUFFER_SECONDS * 1000));
 
-  let speed = 1;
+  // The writer may ask a take to start slower or faster (a "new take").
+  const base = Math.min(VOICE.MAX_SPEEDUP, Math.max(VOICE.MIN_SPEED, Math.round((opts.baseSpeed ?? 1) * 100) / 100));
+  let speed = base;
   let out = await renderCached(engine, text, voice, speed);
-  if (availableMs !== null && out.durationMs > availableMs && availableMs > 0) {
-    speed = Math.min(VOICE.MAX_SPEEDUP, Math.ceil((out.durationMs / availableMs) * 100) / 100);
+  if (availableMs !== null && out.durationMs > availableMs && availableMs > 0 && speed < VOICE.MAX_SPEEDUP) {
+    speed = Math.min(VOICE.MAX_SPEEDUP, Math.ceil(((speed * out.durationMs) / availableMs) * 100) / 100);
     out = await renderCached(engine, text, voice, speed);
   }
 
@@ -104,6 +108,7 @@ export async function renderLine(
     ...out,
     engine: engine.id,
     voice,
+    baseSpeed: base,
     speed,
     stretch,
     availableMs,

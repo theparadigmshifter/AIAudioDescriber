@@ -12,6 +12,10 @@ export const VOICE = {
   },
   /** Step 1: a line that overruns is re-rendered by the voice itself, at most this much faster (1.15 = 15%). */
   MAX_SPEEDUP: 1.15,
+  /** "New take: slower" never goes below this (0.85 = 15% slower than normal). */
+  MIN_SPEED: 0.85,
+  /** How much one "slower" or "faster" new take changes the speed (0.05 = 5%). */
+  TAKE_SPEED_STEP: 0.05,
   /**
    * Step 2: if it still overruns, the audio is time-stretched (same pitch).
    * This caps the TOTAL speed-up from both steps (1.25 = 25% faster than

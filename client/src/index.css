@@ -139,3 +139,22 @@
     border-color: hsl(var(--error));
   }
 }
+
+/* Home page tour (intro-tour.tsx) */
+@keyframes tour-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes tour-pop { 0% { opacity: 0; transform: scale(.85); } 70% { transform: scale(1.04); } 100% { opacity: 1; transform: none; } }
+@keyframes tour-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes tour-progress { from { width: 0; } to { width: 100%; } }
+@keyframes tour-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(228, 83, 37, .55); } 50% { box-shadow: 0 0 0 6px rgba(228, 83, 37, 0); } }
+.tour-fade { animation: tour-fade .45s ease-out both; }
+.tour-pop { animation: tour-pop .55s ease-out both; }
+.tour-grow { transform-origin: left; animation: tour-grow .9s .5s ease-out both; }
+.tour-progress { animation-name: tour-progress; animation-timing-function: linear; animation-fill-mode: both; }
+.tour-pulse { animation: tour-pulse 1.6s 1s ease-in-out infinite; }
+.tour-delay-0 { animation-delay: .1s; }
+.tour-delay-1 { animation-delay: .35s; }
+.tour-delay-2 { animation-delay: .6s; }
+@media (prefers-reduced-motion: reduce) {
+  .tour-fade, .tour-pop, .tour-grow, .tour-pulse { animation: none; }
+  .tour-progress { animation: none; width: 100%; }
+}
