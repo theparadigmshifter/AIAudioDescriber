@@ -4,7 +4,10 @@ import { getEngine, renderLine } from "../services/tts";
 import { storage } from "../storage";
 import { applyPronunciations } from "@shared/pronunciation";
 import type { Request } from "express";
-import { buildVoPackage, type VoLine } from "../services/vo-package";
+import { buildVoPackage, placeLines, type VoLine } from "../services/vo-package";
+import { saveAdTrack, adTrackInfo, adTrackFile, programPeaks } from "../services/ad-track";
+import { localMediaPath } from "../services/media-store";
+import type { ScriptSegment } from "@shared/schema";
 
 const userOf = (req: Request): number | null => req.session?.userId ?? null;
 /** Text the voice reads for this user: the description with their pronunciations applied. */
@@ -84,18 +87,9 @@ voiceRouter.get("/script/:fileId/segments/:segmentId/takes", async (req, res) =>
   })) });
 });
 
-// "Voice-over for mixing": a zip with the description voice-over placed on one
-// full-length track, each line as its own WAV, and a cue sheet. Each line uses
-// its locked take, else its newest take of the words as written now; a line with
-// neither is voiced for this download (?missing=skip leaves it out). Nothing is
-// stored, and voicing with the scratch voice costs nothing.
-voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
-  try {
-    const fileId = parseInt(req.params.fileId);
-    const file = await storage.getFile(fileId);
-    const rows = await getOrCreateScript(fileId);
-    if (!file || rows === null) return res.status(404).json({ error: "File not found" });
-    const voiceMissing = req.query.missing !== "skip";
+/** Each description line's audio for the voice-over: its locked take, else its
+ *  newest take of the words as written now, else (if asked) voiced now. */
+async function collectVoLines(req: Request, rows: ScriptSegment[], voiceMissing: boolean): Promise<VoLine[]> {
     const lines: VoLine[] = [];
     for (const row of rows.filter((r) => r.type === "ad").sort((a, b) => a.startMs - b.startMs)) {
       const gapMs = row.endMs - row.startMs;
@@ -112,14 +106,78 @@ voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
         lines.push({ row, source: "no audio", wav: null, voice: null, durationMs: null, fits: null });
       }
     }
-    const videoMs = Math.round(Number((file.metadata as { duration?: unknown } | null)?.duration) * 1000);
-    const programEndMs = Math.max(Number.isFinite(videoMs) ? videoMs : 0, ...rows.map((r) => r.endMs));
-    const { name, zip } = buildVoPackage(file, lines, programEndMs);
+  return lines;
+}
+
+const programEnd = (file: { metadata: unknown }, rows: ScriptSegment[]) => {
+  const videoMs = Math.round(Number((file.metadata as { duration?: unknown } | null)?.duration) * 1000);
+  return Math.max(Number.isFinite(videoMs) ? videoMs : 0, ...rows.map((r) => r.endMs));
+};
+
+// "Voice-over for mixing": a zip with the description voice-over placed on one
+// full-length track, each line as its own WAV, and a cue sheet. Each line uses
+// its locked take, else its newest take of the words as written now; a line with
+// neither is voiced for this download (?missing=skip leaves it out). Nothing is
+// stored, and voicing with the scratch voice costs nothing.
+voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const file = await storage.getFile(fileId);
+    const rows = await getOrCreateScript(fileId);
+    if (!file || rows === null) return res.status(404).json({ error: "File not found" });
+    const lines = await collectVoLines(req, rows, req.query.missing !== "skip");
+    const { name, zip } = buildVoPackage(file, lines, programEnd(file, rows));
     res.set({ "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
     res.send(zip);
   } catch (error) {
     console.error("[voice] Voice-over package failed:", error);
     res.status(500).json({ error: "Could not build the voice-over download" });
+  }
+});
+
+// Stem player: the description voice-over as one track. Built only when the
+// writer clicks Refresh (POST), then kept; GET info says whether one exists.
+voiceRouter.get("/script/:fileId/ad-track/info", async (req, res) => {
+  res.json(adTrackInfo(parseInt(req.params.fileId)) ?? { built: false });
+});
+
+voiceRouter.post("/script/:fileId/ad-track", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const file = await storage.getFile(fileId);
+    const rows = await getOrCreateScript(fileId);
+    if (!file || rows === null) return res.status(404).json({ error: "File not found" });
+    const lines = (await collectVoLines(req, rows, true)).filter((l) => l.wav);
+    const end = programEnd(file, rows);
+    const track = placeLines(lines.map((l) => ({ startMs: l.row.startMs, wav: l.wav! })), end);
+    if (!track) return res.status(400).json({ error: "No description line has words yet." });
+    const cues = lines.map((l) => ({ startMs: l.row.startMs, endMs: l.row.startMs + (l.durationMs ?? 0) }));
+    res.json(saveAdTrack(fileId, track.wav, cues));
+  } catch (error) {
+    console.error("[voice] AD track failed:", error);
+    res.status(500).json({ error: "Could not build the voice-over track" });
+  }
+});
+
+voiceRouter.get("/script/:fileId/ad-track.wav", (req, res) => {
+  const p = adTrackFile(parseInt(req.params.fileId));
+  if (!p) return res.status(404).json({ error: "Click Refresh to build the voice-over track" });
+  res.set("Cache-Control", "no-store");
+  res.sendFile(p); // supports byte ranges, so the player can seek
+});
+
+// Stem player: waveform of the programme's own audio (worked out once per video).
+voiceRouter.get("/files/:fileId/program-peaks", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const file = await storage.getFile(fileId);
+    if (!file) return res.status(404).json({ error: "File not found" });
+    const media = await localMediaPath(file);
+    if (!media) return res.status(404).json({ error: "The video is no longer stored" });
+    res.json(await programPeaks(fileId, media));
+  } catch (error) {
+    console.error("[voice] Programme waveform failed:", error);
+    res.status(500).json({ error: "Could not read the programme audio" });
   }
 });
 
