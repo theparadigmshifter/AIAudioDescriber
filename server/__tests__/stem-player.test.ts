@@ -29,6 +29,8 @@ describe("stem player", () => {
     expect(laneGains({ program: lane(), ad: lane() })).toEqual({ program: 0.8, ad: 0.8 });
     expect(laneGains({ program: lane({ muted: true }), ad: lane() })).toEqual({ program: 0, ad: 0.8 });
     expect(laneGains({ program: lane(), ad: lane({ solo: true }) })).toEqual({ program: 0, ad: 0.8 });
+    // "Original only": the AD lane is silent, and its solo no longer silences the original.
+    expect(laneGains({ program: lane(), ad: lane({ solo: true }) }, false)).toEqual({ program: 0.8, ad: 0 });
     const cues = [{ startMs: 1000, endMs: 2000 }];
     expect(duckAt(0, cues)).toBe(1);
     expect(duckAt(1500, cues)).toBe(DUCK_GAIN);
@@ -65,5 +67,20 @@ describe("stem player", () => {
     const pcm = readPcm16Mono(wav.body as Buffer);
     expect(pcm.samples.length / pcm.sampleRate).toBeGreaterThanOrEqual(8);
     forgetStems(f.id);
+  });
+});
+
+describe("editor video subtitles", () => {
+  const lines = [
+    { id: 1, startTime: 0, endTime: 5, text: "Hello there.", description: "", type: "dialog" },
+    { id: 2, startTime: 5, endTime: 8, text: "", description: "Mara lights the lamp.", type: "ad" },
+  ];
+  test("off, dialogue only, or dialogue with descriptions", async () => {
+    const { captionAt } = await import("../../client/src/lib/editor-video");
+    expect(captionAt(lines, 1, "off")).toBeNull();
+    expect(captionAt(lines, 1, "dialogue")).toEqual({ kind: "dialogue", text: "Hello there." });
+    expect(captionAt(lines, 6, "dialogue")).toBeNull();
+    expect(captionAt(lines, 6, "all")).toEqual({ kind: "ad", text: "[Mara lights the lamp.]" });
+    expect(captionAt(lines, 6, "all", { "2": "Mara lights it." })).toEqual({ kind: "ad", text: "[Mara lights it.]" });
   });
 });

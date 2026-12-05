@@ -17,6 +17,8 @@ description (AD) technology turned up, and slots it into that order.
 | Lines with no take in the voice-over download | **Voiced for the download** (not left silent) | Dec 5, 2026 |
 | First manual mix | **Done by the owner in Premiere (Dec 5, 2026):** the voice-over zip laid out at 00:00, mixed, ready to render. The hand-off works. | Dec 5, 2026 |
 | Mix time and stem player | The first mix took **about 8 minutes**; with Pro Tools and Premiere templates the owner expects about half that. **Built:** a stem player under the editor video: "Original audio" and "AD voice-over" lanes with mute, solo, volume and a clickable waveform, plus "Duck original under AD" (about −8 dB). The AD lane is rebuilt **only when Refresh is clicked** (owner's choice). Note for mobile: iPhones ignore volume set by a page, so the sliders won't work there. | Dec 5, 2026 |
+| Editor video, Dec 5 | **Built:** a master switch under the video ("Original only" / "With AD"), back and forward buttons (3 s by default; 5 or 10 s in Settings), and on-video subtitles (Off / Dialogue / Dialogue + AD). The app language is now saved on the account and follows the person to any browser. | Dec 5, 2026 |
+| Later: AD loudness | Make every AD line equally loud in the downloads and the stem track (owner: not now, keep on the roadmap). | Dec 5, 2026 |
 | Minimum usable gap | 0.5 seconds (from the brief) | — |
 | Times in the database | Integer milliseconds | Brief |
 | Description slots in the editor | Every gap of 0.5 s or more, opening and closing included | Dec 4, 2026 |

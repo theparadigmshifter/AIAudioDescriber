@@ -35,7 +35,7 @@ describe("Testers page (owner only)", () => {
   test("the owner adds a tester, who signs in with the password shown once", async () => {
     const { app, storage } = await makeApp();
     const owner = await signIn(app, "studio-owner", OWNER_PASSWORD);
-    expect((await owner.get("/api/auth/me")).body).toEqual({ username: "studio-owner", isOwner: true });
+    expect((await owner.get("/api/auth/me")).body).toEqual({ username: "studio-owner", isOwner: true, language: null });
 
     const added = await owner.post("/api/testers").send({ username: " ana.tester " });
     expect(added.status).toBe(201);
@@ -53,7 +53,7 @@ describe("Testers page (owner only)", () => {
     expect(JSON.stringify(list)).not.toMatch(/password|scrypt/);
 
     const ana = await signIn(app, "ana.tester", added.body.password);
-    expect((await ana.get("/api/auth/me")).body).toEqual({ username: "ana.tester", isOwner: false });
+    expect((await ana.get("/api/auth/me")).body).toEqual({ username: "ana.tester", isOwner: false, language: null });
   });
 
   test("testers and signed-out visitors cannot use it", async () => {

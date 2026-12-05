@@ -45,6 +45,10 @@ export class DbStorage implements IStorage {
     const r = await this.db().update(users).set({ password: passwordHash }).where(eq(users.id, id)).returning({ id: users.id });
     return r.length > 0;
   }
+  async setUserLanguage(id: number, language: string): Promise<boolean> {
+    const r = await this.db().update(users).set({ language }).where(eq(users.id, id)).returning({ id: users.id });
+    return r.length > 0;
+  }
   async deleteUser(id: number): Promise<boolean> {
     const r = await this.db().delete(users).where(eq(users.id, id)).returning({ id: users.id });
     return r.length > 0;

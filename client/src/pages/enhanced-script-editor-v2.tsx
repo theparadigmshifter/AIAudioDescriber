@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown, RotateCcw, RotateCw, Captions } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
@@ -21,7 +21,8 @@ import { pronunciationsIn } from "@shared/pronunciation";
 import { ToolbarScroller } from "@/components/toolbar-scroller";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 import type { ImperativePanelHandle } from "react-resizable-panels";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { captionAt, SKIP_STEPS, type SubtitleMode } from "@/lib/editor-video";
 import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -94,6 +95,14 @@ export default function EnhancedScriptEditorV2() {
   const [editingSegments, setEditingSegments] = useState<Set<number>>(new Set());
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
+  const [skipSeconds, setSkipSeconds] = useState<number>(() => Number(localStorage.getItem("narratecue-skip")) || 3);
+  const [subtitles, setSubtitles] = useState<SubtitleMode>(() => (localStorage.getItem("narratecue-subtitles") as SubtitleMode) || "off");
+  useEffect(() => { localStorage.setItem("narratecue-skip", String(skipSeconds)); }, [skipSeconds]);
+  useEffect(() => { localStorage.setItem("narratecue-subtitles", subtitles); }, [subtitles]);
+  const skip = (seconds: number) => {
+    const v = videoRef.current;
+    if (v) v.currentTime = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + seconds));
+  };
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [currentSegmentIndex, setCurrentSegmentIndex] = useState(0);
@@ -864,6 +873,15 @@ export default function EnhancedScriptEditorV2() {
                       <div className="text-xs text-gray-500">{tx("The script follows the line playing now.")}</div>
                     </div>
                   </DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs font-normal text-gray-500">{tx("Skip back and forward by")}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={String(skipSeconds)} onValueChange={(v) => setSkipSeconds(Number(v))}>
+                    {SKIP_STEPS.map((s) => (
+                      <DropdownMenuRadioItem key={s} value={String(s)} onSelect={(e) => e.preventDefault()}>
+                        {tx("{{s}} seconds", { s })}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
 
@@ -1278,6 +1296,17 @@ export default function EnhancedScriptEditorV2() {
                   </div>
                 )}
                 
+                {videoSrc && (() => {
+                  const cue = captionAt(scriptData?.segments ?? [], currentTime, subtitles, segmentTexts as Record<string, string | undefined>);
+                  return cue ? (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4" aria-live="off">
+                      <span className={`max-w-[90%] rounded bg-black/75 px-2 py-1 text-center text-sm leading-snug ${cue.kind === "ad" ? "italic text-yellow-300" : "text-white"}`}>
+                        {cue.text}
+                      </span>
+                    </div>
+                  ) : null;
+                })()}
+
                 {/* Compact Video Controls */}
                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 to-transparent p-3">
                   <div className="space-y-2">
@@ -1293,8 +1322,18 @@ export default function EnhancedScriptEditorV2() {
                     </div>
                     
                     {/* Controls */}
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <div className="flex items-center space-x-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => skip(-skipSeconds)}
+                          className="text-white hover:bg-white/20 h-7 w-7 p-0"
+                          title={tx("Back {{s}} s", { s: skipSeconds })}
+                          aria-label={tx("Back {{s}} s", { s: skipSeconds })}
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                        </Button>
                         <Button
                           variant="ghost"
                           size="sm"
@@ -1303,12 +1342,36 @@ export default function EnhancedScriptEditorV2() {
                         >
                           {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => skip(skipSeconds)}
+                          className="text-white hover:bg-white/20 h-7 w-7 p-0"
+                          title={tx("Forward {{s}} s", { s: skipSeconds })}
+                          aria-label={tx("Forward {{s}} s", { s: skipSeconds })}
+                        >
+                          <RotateCw className="h-3 w-3" />
+                        </Button>
                         
-                        <span className="text-white text-xs font-mono">
+                        <span className="text-white text-xs font-mono whitespace-nowrap">
                           {formatTime(currentTime)} / {formatTime(duration)}
                         </span>
                       </div>
                       
+                      <div className="flex items-center gap-1.5">
+                      <label className="flex items-center gap-1 text-white" title={tx("Subtitles")}>
+                        <Captions className="h-3.5 w-3.5" aria-hidden="true" />
+                        <select
+                          value={subtitles}
+                          onChange={(e) => setSubtitles(e.target.value as SubtitleMode)}
+                          className="bg-white/20 text-white text-xs rounded px-1.5 py-0.5 border-none outline-none"
+                          aria-label={tx("Subtitles")}
+                        >
+                          <option value="off" className="text-black">{tx("Off")}</option>
+                          <option value="dialogue" className="text-black">{tx("Dialogue")}</option>
+                          <option value="all" className="text-black">{tx("Dialogue + AD")}</option>
+                        </select>
+                      </label>
                       <select
                         value={playbackRate}
                         onChange={handlePlaybackRateChange}
@@ -1319,6 +1382,7 @@ export default function EnhancedScriptEditorV2() {
                         <option value={1.25} className="text-black">1.25x</option>
                         <option value={1.5} className="text-black">1.5x</option>
                       </select>
+                      </div>
                     </div>
                   </div>
                 </div>

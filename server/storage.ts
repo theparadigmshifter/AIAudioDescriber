@@ -11,6 +11,7 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   listUsers(): Promise<Pick<User, "id" | "username">[]>;
   setUserPassword(id: number, passwordHash: string): Promise<boolean>;
+  setUserLanguage(id: number, language: string): Promise<boolean>;
   deleteUser(id: number): Promise<boolean>;
   
   // File methods
@@ -146,13 +147,20 @@ export class MemStorage implements IStorage {
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.currentUserId++;
-    const user: User = { ...insertUser, id };
+    const user: User = { language: null, ...insertUser, id };
     this.users.set(id, user);
     return user;
   }
 
   async listUsers(): Promise<Pick<User, "id" | "username">[]> {
     return Array.from(this.users.values()).map(({ id, username }) => ({ id, username })).sort((a, b) => a.id - b.id);
+  }
+
+  async setUserLanguage(id: number, language: string): Promise<boolean> {
+    const u = this.users.get(id);
+    if (!u) return false;
+    this.users.set(id, { ...u, language });
+    return true;
   }
 
   async setUserPassword(id: number, passwordHash: string): Promise<boolean> {
