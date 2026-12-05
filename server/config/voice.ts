@@ -19,6 +19,14 @@ export const VOICE = {
    * a shorter version instead.
    */
   MAX_TOTAL_SPEEDUP: 1.25,
+  /**
+   * Silence trim on every rendered line, before any speed-up or stretch
+   * (like Pro Tools' Strip Silence, edges only). Kokoro pads each line with
+   * about 0.3 s of silence at each end; without this it counts against the gap.
+   * Threshold is a peak level in dBFS; the pads keep a little air so the
+   * first consonant and the last word's decay are not clipped.
+   */
+  TRIM: { thresholdDb: -50, padInMs: 30, padOutMs: 80 },
   /** "atempo" (default, in every ffmpeg) or "rubberband" (compare by ear). */
   get stretchEngine(): StretchEngine {
     return process.env.VOICE_STRETCH_ENGINE === "rubberband" ? "rubberband" : "atempo";

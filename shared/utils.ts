@@ -2,7 +2,7 @@ import { FILE_CONSTRAINTS, EMOTION_COLORS } from './constants';
 
 // File validation utilities
 export function validateFile(file: File): { valid: boolean; error?: string } {
-  const supportedTypes = [
+  const supportedTypes: readonly string[] = [
     ...FILE_CONSTRAINTS.SUPPORTED_AUDIO,
     ...FILE_CONSTRAINTS.SUPPORTED_VIDEO
   ];

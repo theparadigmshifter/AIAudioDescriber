@@ -1,55 +1,57 @@
-import express, { type Request, Response, NextFunction } from "express";
+import express from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { ensureOwner, setupAuth } from "./auth";
+import { registerTesterRoutes } from "./auth/testers";
+import { serveThumbnail } from "./services/media-store";
+import { storage } from "./storage";
+import { databaseUrl, migrateDatabase } from "./db";
+import { securityHeaders } from "./security/headers";
+import { errorHandler, hideServerErrors } from "./security/errors";
 
 const app = express();
+// Browser security headers first, so every reply carries them.
+securityHeaders(app);
+// Server failures reach users as a plain message and a reference, never internals.
+app.use(hideServerErrors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// Serve static thumbnails and uploads
-app.use('/thumbnails', express.static('thumbnails'));
+// Health check for AWS's load balancer (no sign-in, no data, no database call).
+app.get("/ping", (_req, res) => res.type("text/plain").send("ok"));
+
+// Sign-in first: every /api route and the media folders below need a session.
+setupAuth(app, storage);
+registerTesterRoutes(app, storage);
+
+// Serve static thumbnails and uploads (signed-in only, see setupAuth)
+// Thumbnails come back from S3 when an update has wiped the server's disk.
+app.get('/thumbnails/:name', serveThumbnail);
 app.use('/uploads', express.static('uploads'));
 
+// Log each API call: method, path, status and time only. Response bodies
+// are never logged (they can hold transcripts and private playback links).
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
-  let capturedJsonResponse: Record<string, any> | undefined = undefined;
-
-  const originalResJson = res.json;
-  res.json = function (bodyJson, ...args) {
-    capturedJsonResponse = bodyJson;
-    return originalResJson.apply(res, [bodyJson, ...args]);
-  };
-
   res.on("finish", () => {
-    const duration = Date.now() - start;
-    if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-      }
-
-      if (logLine.length > 80) {
-        logLine = logLine.slice(0, 79) + "…";
-      }
-
-      log(logLine);
-    }
+    if (path.startsWith("/api")) log(`${req.method} ${path} ${res.statusCode} in ${Date.now() - start}ms`);
   });
-
   next();
 });
 
 (async () => {
+  if (databaseUrl()) {
+    await migrateDatabase();
+    log("database ready (migrations applied)");
+  }
+  await ensureOwner(storage);
   const server = await registerRoutes(app);
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
-
-    res.status(status).json({ message });
-    throw err;
-  });
+  // Unknown API addresses get a plain "not found", not the web page.
+  app.use("/api", (_req, res) => res.status(404).json({ error: "Not found." }));
+  // Thrown errors: a short, safe reply; the details go to the server log.
+  app.use(errorHandler());
 
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route

@@ -1,6 +1,6 @@
 import { AI_MODELS } from "../config/ai-models";
 import { Router } from "express";
-import multer from "multer";
+import { uploader, checkMediaFile, discardUpload } from "../security/uploads";
 import fs from "fs";
 import path from "path";
 import { lineConfidence } from "@shared/review";
@@ -137,7 +137,7 @@ function getSpeakerConfidence(segments: any[]): { speakerCount: number; confiden
 }
 
 const router = Router();
-const upload = multer({ dest: "uploads/" });
+const upload = uploader();
 
 interface TranscriptionSegment {
   start: number;
@@ -215,6 +215,12 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
   if (!file) {
     return res.status(400).json({ error: "Missing file" });
   }
+  // What the file really is, from its first bytes (the browser's type can be faked).
+  const check = file.size > 0 ? checkMediaFile(file.path) : { ok: false as const, error: "That file is empty." };
+  if (!check.ok) {
+    discardUpload(file);
+    return res.status(400).json({ error: check.error });
+  }
   
   console.log(`Processing file: ${file.originalname} (${file.size} bytes) for transcription`);
 
@@ -228,7 +234,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
     }
     
     // Check if it's a video file for thumbnail extraction
-    const isVideo = file.mimetype?.startsWith('video/') || false;
+    const isVideo = check.kind.video;
     let audioPath = file.path;
     let videoMetadata = null;
 

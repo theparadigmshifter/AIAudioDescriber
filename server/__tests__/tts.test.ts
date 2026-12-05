@@ -6,6 +6,7 @@ import { SilentEngine } from "../services/tts/engines";
 import type { RenderOptions, VoiceEngine } from "../services/tts/types";
 import { pcm16Wav, wavDurationMs } from "../services/tts/wav";
 import { stretchWav } from "../services/tts/stretch";
+import { readPcm16Mono, trimSilence } from "../services/tts/trim";
 
 beforeEach(() => {
   process.env.TTS_CACHE_DIR = mkdtempSync(join(tmpdir(), "tts-"));
@@ -103,4 +104,57 @@ test("silent engine and engine lookup", async () => {
   expect(() => getEngine("nope")).toThrow("Unknown voice engine");
   const r = await renderLine("Fifteen chars!!", { engine: getEngine("silent") });
   expect(r.durationMs).toBe(1000);
+});
+
+describe("silence trim", () => {
+  const SR = 24_000;
+  /** `leadMs` of silence, `toneMs` of a 440 Hz tone, `tailMs` of silence. */
+  const padded = (leadMs: number, toneMs: number, tailMs: number) => {
+    const s = new Float32Array(((leadMs + toneMs + tailMs) * SR) / 1000);
+    const a = (leadMs * SR) / 1000, b = a + (toneMs * SR) / 1000;
+    for (let i = a; i < b; i++) s[i] = 0.5 * Math.sin((2 * Math.PI * 440 * i) / SR);
+    return pcm16Wav(s, SR);
+  };
+
+  test("leading and trailing silence is removed, pads kept", () => {
+    const r = trimSilence(padded(300, 1000, 300), { thresholdDb: -50, padInMs: 30, padOutMs: 80 });
+    expect(wavDurationMs(r.wav)).toBe(30 + 1000 + 80);
+    expect(r.trimmedInMs).toBe(270);
+    expect(r.trimmedOutMs).toBe(220);
+  });
+
+  test("a pause inside the line is kept", () => {
+    const a = readPcm16Mono(padded(0, 500, 400)).samples;
+    const b = readPcm16Mono(padded(0, 500, 0)).samples;
+    const joined = new Float32Array(a.length + b.length);
+    [...a, ...b].forEach((v, i) => (joined[i] = v / 32768));
+    const r = trimSilence(pcm16Wav(joined, SR), { thresholdDb: -50, padInMs: 0, padOutMs: 0 });
+    expect(wavDurationMs(r.wav)).toBeGreaterThanOrEqual(1399);
+  });
+
+  test("audio is copied bit for bit, and all-silent audio is left alone", () => {
+    const src = padded(100, 200, 100);
+    const r = trimSilence(src, { thresholdDb: -50, padInMs: 0, padOutMs: 0 });
+    const kept = readPcm16Mono(r.wav).samples;
+    const orig = readPcm16Mono(src).samples;
+    const off = (100 * SR) / 1000 + 1; // sin(0) = 0 at the tone's first sample
+    expect(Array.from(kept.slice(0, 50))).toEqual(Array.from(orig.slice(off, off + 50)));
+    const silent = pcm16Wav(new Float32Array(SR), SR);
+    expect(trimSilence(silent, { thresholdDb: -50, padInMs: 0, padOutMs: 0 }).wav).toBe(silent);
+  });
+
+  test("engine padding no longer counts against the gap", async () => {
+    class PaddedEngine extends FixedEngine {
+      async render(_t: string, opts: RenderOptions) {
+        this.calls.push(opts);
+        return { wav: padded(300, Math.round(1700 / opts.speed), 300), durationMs: 0 };
+      }
+    }
+    const e = new PaddedEngine();
+    // 1.7 s of speech + 0.6 s of padding in a 2.1 s gap (1.9 s usable): fits once trimmed.
+    const r = await renderLine("He gapes.", { gapMs: 2100, engine: e });
+    expect(r).toMatchObject({ fits: true, speed: 1, stretch: 1 });
+    expect(r.durationMs).toBe(30 + 1700 + 80);
+    expect(e.calls).toHaveLength(1);
+  });
 });

@@ -15,7 +15,7 @@ export interface DescribeRequest {
 export interface DescribeResult {
   /** Exactly what the model wrote, trimmed of surrounding whitespace only. */
   text: string;
-  provider: "openai" | "anthropic";
+  provider: "openai" | "anthropic" | "google";
   model: string;
   inputTokens: number;
   outputTokens: number;

@@ -1,0 +1,15 @@
+# Never in the image: secrets, local data, build leftovers, test material.
+.env
+.env.*
+.neon
+.git
+node_modules
+dist
+uploads
+thumbnails
+golden
+attached_assets
+docs
+**/__tests__
+*.log
+*.tar.gz

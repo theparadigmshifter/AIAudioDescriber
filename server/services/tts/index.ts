@@ -7,6 +7,8 @@
  *        (total speed-up at most VOICE.MAX_TOTAL_SPEEDUP).
  *   If it still overruns, the result says by how much and roughly how many
  *   characters to cut; the writer can ask for a shorter version to approve.
+ * - Silence at the start and end of each render is trimmed first
+ *   (VOICE.TRIM), so the engine's padding never counts as speech.
  * - Rendered lines are cached on disk by engine + voice + speed + text, so
  *   an unchanged line is never rendered (or, on a paid engine, paid) twice.
  */
@@ -18,6 +20,7 @@ import { AD_TIMING } from "@shared/constants";
 import { VOICE } from "../../config/voice";
 import { KokoroEngine, SilentEngine } from "./engines";
 import { stretchWav } from "./stretch";
+import { trimSilence } from "./trim";
 import type { RenderedAudio, VoiceEngine } from "./types";
 import { wavDurationMs } from "./wav";
 
@@ -40,15 +43,16 @@ function cacheDir(): string {
 }
 
 async function renderCached(engine: VoiceEngine, text: string, voice: string, speed: number): Promise<RenderedAudio & { cached: boolean }> {
-  const key = createHash("sha256").update(JSON.stringify([engine.id, voice, speed.toFixed(2), text])).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify([engine.id, voice, speed.toFixed(2), text, VOICE.TRIM])).digest("hex");
   const path = join(cacheDir(), `${key}.wav`);
   if (existsSync(path)) {
     const wav = readFileSync(path);
     return { wav, durationMs: wavDurationMs(wav), cached: true };
   }
-  const out = await engine.render(text, { voice, speed });
-  writeFileSync(path, out.wav);
-  return { ...out, cached: false };
+  const raw = await engine.render(text, { voice, speed });
+  const { wav } = trimSilence(raw.wav, VOICE.TRIM);
+  writeFileSync(path, wav);
+  return { wav, durationMs: wavDurationMs(wav), cached: false };
 }
 
 export interface LineAudio extends RenderedAudio {

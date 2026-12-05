@@ -1,0 +1,108 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { LogOut, Users } from "lucide-react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getQueryFn, queryClient, ME_KEY } from "@/lib/queryClient";
+
+type Me = { username: string; isOwner?: boolean } | null;
+
+/** Drops every cached answer except "who is signed in", so one user never sees another's data. */
+function forgetOtherData() {
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] });
+}
+
+function SignIn() {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const signIn = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ username, password }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Could not sign in.");
+      return body as { username: string; isOwner?: boolean };
+    },
+    onSuccess: (me) => {
+      setPassword("");
+      forgetOtherData();
+      queryClient.setQueryData(ME_KEY, me);
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    signIn.mutate();
+  };
+
+  return (
+    <main className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle className="text-xl">AI Audio Describer</CardTitle>
+          <p className="text-sm text-gray-600">Sign in to continue.</p>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={submit} className="space-y-4" aria-describedby={error ? "signin-error" : undefined}>
+            <div className="space-y-1.5">
+              <Label htmlFor="username">Name</Label>
+              <Input id="username" autoComplete="username" autoFocus required value={username} onChange={(e) => setUsername(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Password</Label>
+              <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+            {error && <p id="signin-error" role="alert" className="text-sm text-red-600">{error}</p>}
+            <Button type="submit" className="w-full" disabled={signIn.isPending}>
+              {signIn.isPending ? "Signing in…" : "Sign in"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
+
+function SignOutButton({ username, isOwner }: { username: string; isOwner?: boolean }) {
+  const signOut = async () => {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
+    forgetOtherData();
+    queryClient.setQueryData(ME_KEY, null);
+  };
+  return (
+    <div className="fixed bottom-3 right-3 z-50 flex items-center gap-2 rounded-md border bg-white/90 px-2 py-1 text-xs text-gray-600 shadow-sm">
+      <span>{username}</span>
+      {isOwner && (
+        <Link href="/testers" className="inline-flex h-7 items-center rounded-md px-2 hover:bg-gray-100">
+          <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Testers
+        </Link>
+      )}
+      <Button variant="ghost" size="sm" className="h-7 px-2" onClick={signOut}>
+        <LogOut className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Sign out
+      </Button>
+    </div>
+  );
+}
+
+/** Shows the sign-in page until there is a session; signs out everywhere on any 401. */
+export function AuthGate({ children }: { children: ReactNode }) {
+  const { data: me, isLoading } = useQuery<Me>({ queryKey: ME_KEY, queryFn: getQueryFn({ on401: "returnNull" }) });
+  if (isLoading) return <div className="min-h-screen" aria-busy="true" />;
+  if (!me) return <SignIn />;
+  return (
+    <>
+      {children}
+      <SignOutButton username={me.username} isOwner={me.isOwner} />
+    </>
+  );
+}

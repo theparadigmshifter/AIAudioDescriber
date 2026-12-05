@@ -1,0 +1,265 @@
+{
+  "clip": "elephants-dream",
+  "models": [
+    "gemini-3.8-flash (whole film, low res)",
+    "gemini-3.8-flash (±20 s window, high res)",
+    "gemini-3.8-flash (whole film, agentic, low res)"
+  ],
+  "judge": null,
+  "spentUsd": 0.39623624999999996,
+  "results": [
+    {
+      "cue": 2,
+      "startMs": 5010,
+      "endMs": 12000,
+      "reference": "Introductory titles are showing on the background of a water pool with fishes swimming and mechanical objects lying on a stone floor.",
+      "drafts": {
+        "gemini-3.8-flash (whole film, low res)": {
+          "model": "gemini-3.8-flash",
+          "text": "Over a wall of patchwork tiles, the title appears: Elephants Dream.",
+          "score": {
+            "chars": 67,
+            "maxChars": 101,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.04918125
+        },
+        "gemini-3.8-flash (±20 s window, high res)": {
+          "model": "gemini-3.8-flash",
+          "text": "The text slides down to reveal the title: Elephants Dream.",
+          "score": {
+            "chars": 58,
+            "maxChars": 101,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.011232
+        },
+        "gemini-3.8-flash (whole film, agentic, low res)": {
+          "model": "gemini-3.8-flash",
+          "text": "Against a patchwork wall, text reads: The Orange Open Movie Project presents, Elephants Dream.",
+          "score": {
+            "chars": 94,
+            "maxChars": 101,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.01193175
+        }
+      }
+    },
+    {
+      "cue": 4,
+      "startMs": 26100,
+      "endMs": 28206,
+      "reference": "Two people stand on a small bridge.",
+      "drafts": {
+        "gemini-3.8-flash (whole film, low res)": {
+          "model": "gemini-3.8-flash",
+          "text": "Cables whip past.",
+          "score": {
+            "chars": 17,
+            "maxChars": 28,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.04794075
+        },
+        "gemini-3.8-flash (±20 s window, high res)": {
+          "model": "gemini-3.8-flash",
+          "text": "Cables shoot across.",
+          "score": {
+            "chars": 20,
+            "maxChars": 28,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.0131085
+        },
+        "gemini-3.8-flash (whole film, agentic, low res)": {
+          "model": "gemini-3.8-flash",
+          "text": "An older man, Proog, stops.",
+          "score": {
+            "chars": 27,
+            "maxChars": 28,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.09040575
+        }
+      }
+    },
+    {
+      "cue": 5,
+      "startMs": 30010,
+      "endMs": 40000,
+      "reference": "The old man, Proog, shoves the younger and less experienced Emo on the ground to save him from being mowed down by a barrage of jack plugs that whir back and forth between the two massive switch-board-like walls.",
+      "drafts": {
+        "gemini-3.8-flash (whole film, low res)": {
+          "model": "gemini-3.8-flash (whole film, low res)",
+          "text": "",
+          "score": {
+            "chars": 0,
+            "maxChars": 146,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": null,
+          "error": "Gemini description failed: HTTP 503 {\"error\":{\"message\":\"gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.\",\"code\":\"service_unavailable\"}}"
+        },
+        "gemini-3.8-flash (±20 s window, high res)": {
+          "model": "gemini-3.8-flash",
+          "text": "Cables snap into glowing wall sockets. On a walkway, the younger man, Emo, crawls as the older man, Proog, stands.",
+          "score": {
+            "chars": 114,
+            "maxChars": 146,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0.2
+          },
+          "costUsd": 0.01681425
+        },
+        "gemini-3.8-flash (whole film, agentic, low res)": {
+          "model": "gemini-3.8-flash (whole film, agentic, low res)",
+          "text": "",
+          "score": {
+            "chars": 0,
+            "maxChars": 146,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": null,
+          "error": "Gemini description failed: HTTP 503 {\"error\":{\"message\":\"gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.\",\"code\":\"service_unavailable\"}}"
+        }
+      }
+    },
+    {
+      "cue": 6,
+      "startMs": 40000,
+      "endMs": 47000,
+      "reference": "The plugs are oblivious of the two, endlessly channeling streams of bizarre sounds and data.",
+      "drafts": {
+        "gemini-3.8-flash (whole film, low res)": {
+          "model": "gemini-3.8-flash",
+          "text": "The younger man, Emo, sits up on the platform as the older man, Proog, steps closer.",
+          "score": {
+            "chars": 84,
+            "maxChars": 102,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.0500385
+        },
+        "gemini-3.8-flash (±20 s window, high res)": {
+          "model": "gemini-3.8-flash",
+          "text": "The younger man, Emo, sits up on the platform as the older man, Proog, approaches.",
+          "score": {
+            "chars": 82,
+            "maxChars": 102,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.0143775
+        },
+        "gemini-3.8-flash (whole film, agentic, low res)": {
+          "model": "gemini-3.8-flash",
+          "text": "The younger man, Emo, sits up as the older man, Proog, turns to face him.",
+          "score": {
+            "chars": 73,
+            "maxChars": 102,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.0249195
+        }
+      }
+    },
+    {
+      "cue": 7,
+      "startMs": 48494,
+      "endMs": 51994,
+      "reference": "Emo sits on the bridge and checks his limbs.",
+      "drafts": {
+        "gemini-3.8-flash (whole film, low res)": {
+          "model": "gemini-3.8-flash",
+          "text": "The younger man, Emo, smiles.",
+          "score": {
+            "chars": 29,
+            "maxChars": 49,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0.2
+          },
+          "costUsd": 0.04974825
+        },
+        "gemini-3.8-flash (±20 s window, high res)": {
+          "model": "gemini-3.8-flash",
+          "text": "The younger man, Emo, stretches his neck.",
+          "score": {
+            "chars": 41,
+            "maxChars": 49,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0.2
+          },
+          "costUsd": 0.01653825
+        },
+        "gemini-3.8-flash (whole film, agentic, low res)": {
+          "model": "gemini-3.8-flash (whole film, agentic, low res)",
+          "text": "",
+          "score": {
+            "chars": 0,
+            "maxChars": 49,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": null,
+          "error": "Gemini description failed: HTTP 503 {\"error\":{\"message\":\"gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.\",\"code\":\"service_unavailable\"}}"
+        }
+      }
+    }
+  ]
+}

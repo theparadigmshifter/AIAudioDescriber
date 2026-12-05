@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, json, varchar, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { Character } from "./characters";
@@ -63,6 +63,14 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
 });
 
+// Sign-in sessions, so they survive a restart. The layout is the one
+// connect-pg-simple expects; the app never reads this table itself.
+export const userSessions = pgTable("user_sessions", {
+  sid: varchar("sid").primaryKey(),
+  sess: json("sess").notNull(),
+  expire: timestamp("expire", { precision: 6 }).notNull(),
+}, (t) => [index("user_sessions_expire_idx").on(t.expire)]);
+
 /**
  * One row per line of the script: a dialogue line or an audio-description
  * slot in a gap. This table is the saved script: it is created from the
@@ -73,7 +81,7 @@ export const users = pgTable("users", {
  */
 export const scriptSegments = pgTable("script_segments", {
   id: serial("id").primaryKey(),
-  fileId: integer("file_id").references(() => files.id).notNull(),
+  fileId: integer("file_id").references(() => files.id, { onDelete: "cascade" }).notNull(),
   type: text("type").notNull(), // 'dialog' | 'ad'
   startMs: integer("start_ms").notNull(),
   endMs: integer("end_ms").notNull(),
@@ -88,7 +96,10 @@ export const scriptSegments = pgTable("script_segments", {
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (t) => [
+  // A script is always loaded by project, in order.
+  index("script_segments_file_order_idx").on(t.fileId, t.order),
+]);
 
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,

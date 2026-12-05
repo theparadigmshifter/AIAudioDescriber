@@ -5,3 +5,10 @@ server/public
 vite.config.ts.*
 *.tar.gz
 golden/.cache/
+golden/renders/
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+.neon

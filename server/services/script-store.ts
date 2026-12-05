@@ -35,10 +35,7 @@ export async function getOrCreateScript(fileId: number): Promise<ScriptSegment[]
     totalSeconds: typeof metadata.duration === "number" ? metadata.duration : undefined,
     thumbnailFor: thumbnailLookup(file.thumbnailMap),
   });
-  for (const row of rows) {
-    await storage.createScriptSegment(row);
-  }
-  return storage.getScriptSegments(fileId);
+  return storage.createScriptIfEmpty(fileId, rows);
 }
 
 /** Fields the editor may change on a saved segment. Times are never edited here. */

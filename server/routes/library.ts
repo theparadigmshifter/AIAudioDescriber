@@ -1,8 +1,8 @@
 import express, { type Request, Response } from "express";
-import multer from "multer";
+import { localMediaPath, removeMedia, storeUpload, removeThumbnails } from "../services/media-store";
+import { uploader, checkMediaFile, checkScriptFile, safeFileName, discardUpload } from "../security/uploads";
 import path from "path";
 import fs from "fs";
-import { nanoid } from "nanoid";
 import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
 import { SpeakerDetectionService } from "../services/speaker-detection";
@@ -12,7 +12,7 @@ interface MulterRequest extends Request {
   files?: Express.Multer.File[] | { [fieldname: string]: Express.Multer.File[] };
 }
 
-const upload = multer({ dest: 'uploads/' });
+const upload = uploader();
 
 export function registerLibraryRoutes(app: express.Application, storage: IStorage) {
   const speakerDetectionService = new SpeakerDetectionService();
@@ -31,23 +31,23 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         return res.status(400).json({ error: "No file provided" });
       }
 
-      // Validate file type
-      const supportedTypes = ['video/mp4', 'video/mov', 'video/avi', 'audio/mp3', 'audio/wav', 'audio/ogg'];
-      if (!supportedTypes.includes(file.mimetype)) {
-        fs.unlinkSync(file.path);
-        return res.status(400).json({ 
-          error: "Invalid file type. Only video (MP4, MOV, AVI) and audio (MP3, WAV, OGG) files are allowed." 
-        });
+      // What the file really is, from its first bytes (the browser's type and name can be faked).
+      const check = checkMediaFile(file.path);
+      const script = scriptFile ? checkScriptFile(scriptFile.path) : null;
+      if (!check.ok || (script && !script.ok)) {
+        discardUpload(file);
+        discardUpload(scriptFile);
+        const error = !check.ok ? check.error : script && !script.ok ? script.error : "Upload failed.";
+        return res.status(400).json({ error });
       }
 
-      // Create clean filename
-      const originalName = file.originalname;
-      const cleanFilename = path.parse(originalName).name + path.parse(originalName).ext;
-      const timestampedFilename = `${Date.now()}-${originalName}`;
+      // A name that is safe on disk (no folders, no odd characters)
+      const cleanFilename = safeFileName(file.originalname);
+      const originalName = cleanFilename;
+      const timestampedFilename = `${Date.now()}-${cleanFilename}`;
       
-      // Rename file to timestamped version
-      const newPath = path.join('uploads', timestampedFilename);
-      fs.renameSync(file.path, newPath);
+      // Keep it: the private S3 bucket holds the real copy, uploads/ a working copy
+      const stored = await storeUpload(file.path, timestampedFilename, check.kind);
 
       // Create file record
       const fileData = {
@@ -55,9 +55,9 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         originalName: originalName,
         fileName: timestampedFilename,
         size: file.size,
-        mimeType: file.mimetype,
-        s3Key: `uploads/${nanoid()}.${path.parse(originalName).ext.slice(1)}`,
-        s3Url: null, // Will be set if we upload to S3 later
+        mimeType: check.kind.mime,
+        s3Key: stored.s3Key,
+        s3Url: null, // links are made fresh on each request (presigned, private)
         status: "uploaded" as const,
         processingProgress: 0,
         transcript: null,
@@ -66,7 +66,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         hasCustomTranscript: !!scriptFile,
         metadata: { 
           hasScriptFile: !!scriptFile,
-          scriptFileName: scriptFile?.originalname 
+          scriptFileName: scriptFile ? safeFileName(scriptFile.originalname, "script") : undefined,
         },
       };
 
@@ -74,9 +74,9 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       const savedFile = await storage.createFile(validatedData);
 
       // Handle custom transcript if provided
-      if (scriptFile) {
-        // Read and parse transcript file
-        const scriptContent = fs.readFileSync(scriptFile.path, 'utf-8');
+      if (scriptFile && script?.ok) {
+        // Read and parse transcript file (checked above: plain UTF-8 text)
+        const scriptContent = script.text;
         
         // Simple transcript parsing (would need more sophisticated parsing for SRT)
         const transcript = scriptContent.split('\n')
@@ -96,7 +96,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         });
 
         // Clean up uploaded script file
-        fs.unlinkSync(scriptFile.path);
+        discardUpload(scriptFile);
       }
 
       res.json(savedFile);
@@ -181,7 +181,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       });
 
       // Get video file path
-      const videoPath = file.fileName ? path.join('uploads', file.fileName) : null;
+      const videoPath = await localMediaPath(file); // fetched back from S3 if the server was updated
       
       // Run speaker detection
       const detectionResult = await speakerDetectionService.detectSpeakers(
@@ -236,15 +236,22 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       if (!scriptFile) {
         return res.status(400).json({ error: "No script file provided" });
       }
+      if (!Number.isInteger(id)) {
+        discardUpload(scriptFile);
+        return res.status(400).json({ error: "Invalid project id" });
+      }
 
       const file = await storage.getFile(id);
       if (!file) {
-        fs.unlinkSync(scriptFile.path);
+        discardUpload(scriptFile);
         return res.status(404).json({ error: "File not found" });
       }
 
-      // Read and parse the corrected script
-      const scriptContent = fs.readFileSync(scriptFile.path, 'utf-8');
+      // Read the corrected script: plain UTF-8 text only
+      const script = checkScriptFile(scriptFile.path);
+      discardUpload(scriptFile);
+      if (!script.ok) return res.status(400).json({ error: script.error });
+      const scriptContent = script.text;
       
       // Simple text alignment - in real implementation, use more sophisticated matching
       const newTranscript = file.transcript?.map((segment, index) => {
@@ -261,15 +268,13 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         metadata: {
           ...file.metadata,
           customScriptUploaded: true,
-          customScriptFilename: scriptFile.originalname
+          customScriptFilename: safeFileName(scriptFile.originalname, "script")
         }
       });
 
-      // Clean up uploaded file
-      fs.unlinkSync(scriptFile.path);
-
       res.json({ message: "Script updated successfully" });
     } catch (error) {
+      discardUpload(req.file);
       console.error("Script upload error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
@@ -329,22 +334,11 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         return res.status(404).json({ error: "File not found" });
       }
 
-      // Clean up associated files if they exist
-      if (file.fileName) {
-        const filePath = path.join('uploads', file.fileName);
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
-        }
-      }
+      // Delete the media: the working copy and the S3 copy
+      await removeMedia(file);
 
-      // Clean up thumbnails
-      if (file.thumbnailMap) {
-        Object.values(file.thumbnailMap).forEach((thumbnailPath: string) => {
-          if (fs.existsSync(thumbnailPath)) {
-            fs.unlinkSync(thumbnailPath);
-          }
-        });
-      }
+      // Delete its thumbnails: working copies and S3 copies
+      if (file.thumbnailMap) await removeThumbnails(Object.values(file.thumbnailMap as Record<string, string>));
 
       // Delete from storage
       await storage.deleteFile(fileId);
@@ -363,50 +357,4 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
     }
   });
 
-  // Upload script file for a specific file
-  app.post("/api/files/:id/upload-script", upload.single('scriptFile'), async (req: MulterRequest, res: Response) => {
-    try {
-      const id = parseInt(req.params.id);
-      const scriptFile = req.file;
-      
-      if (!scriptFile) {
-        return res.status(400).json({ error: "No script file provided" });
-      }
-
-      const file = await storage.getFile(id);
-      if (!file) {
-        return res.status(404).json({ error: "File not found" });
-      }
-
-      // Read and parse the corrected script
-      const scriptContent = fs.readFileSync(scriptFile.path, 'utf-8');
-      
-      // Simple text alignment - in real implementation, use more sophisticated matching
-      const newTranscript = file.transcript?.map((segment, index) => {
-        const lines = scriptContent.split('\n').filter(line => line.trim());
-        return {
-          ...segment,
-          text: lines[index] || segment.text // Replace text but keep timing and speaker
-        };
-      });
-
-      await storage.updateFile(id, {
-        transcript: newTranscript,
-        hasCustomTranscript: true,
-        metadata: {
-          ...file.metadata,
-          customScriptUploaded: true,
-          customScriptFilename: scriptFile.originalname
-        }
-      });
-
-      // Clean up uploaded file
-      fs.unlinkSync(scriptFile.path);
-
-      res.json({ message: "Script updated successfully" });
-    } catch (error) {
-      console.error("Script upload error:", error);
-      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
-    }
-  });
 }

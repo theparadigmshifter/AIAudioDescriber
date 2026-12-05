@@ -36,6 +36,20 @@ export const AI_MODELS = {
   claudeFor(tier: ClaudeTier | string | null | undefined): string {
     return tier === "best" ? this.claudeBest : this.claude;
   },
+  /**
+   * Gemini model for the whole-video comparison (roadmap item 9). Golden set
+   * only; not wired into the app. Owner's choice (Dec 5, 2026): Gemini 3.8
+   * Flash, at its introductory price until Dec 31, 2026. Revisit then: from
+   * Jan 1 it costs the same as Gemini 4 Hydrogen. See the prices below.
+   */
+  get gemini(): string {
+    return process.env.AI_GEMINI_MODEL || "gemini-3.8-flash";
+  },
+  /** Seconds of film either side of a gap in the "window" variant. */
+  get geminiWindowSeconds(): number {
+    const n = Number(process.env.AI_GEMINI_WINDOW_SECONDS);
+    return Number.isFinite(n) && n > 0 ? n : 20;
+  },
   /** Claude effort: low | medium | high | xhigh | max. Lower is cheaper and faster. */
   get claudeEffort(): "low" | "medium" | "high" | "xhigh" | "max" {
     const e = process.env.AI_CLAUDE_EFFORT;
@@ -52,7 +66,21 @@ export const TOKEN_PRICES_USD_PER_MILLION: Record<string, { input: number; outpu
   "claude-opus-5-5": { input: 4, output: 20 },
   "claude-sonnet-5-5": { input: 2, output: 10 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5 },
+  // Google's paid-tier prices, checked on its pricing page Dec 5, 2026.
+  // Thinking is billed as output. Gemini 3.8 Flash is on an introductory
+  // price until Dec 31, 2026 ($1.50 / $7.50 from Jan 1, 2027): update then.
+  "gemini-4-hydrogen": { input: 1.5, output: 7.5 },
+  "gemini-3.8-flash": { input: 0.75, output: 3.75 },
+  "gemini-4-neon": { input: 3, output: 15 },
+  "gemini-4-carbon": { input: 4, output: 20 },
 };
+
+/**
+ * Tokens Gemini counts per second of video at 1 frame per second, from
+ * Google's video docs (Dec 5, 2026): low (Google's default) 66 per frame,
+ * high 258, plus 32 for sound and a little metadata.
+ */
+export const GEMINI_VIDEO_TOKENS_PER_SECOND = { low: 100, high: 300 } as const;
 
 /** Estimated cost of one call, or null if the model has no price on file. */
 export function estimateCostUsd(model: string, inputTokens: number, outputTokens: number): number | null {

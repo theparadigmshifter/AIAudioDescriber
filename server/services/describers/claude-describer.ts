@@ -3,7 +3,9 @@ import { AI_MODELS } from "../../config/ai-models";
 import type { DescribeRequest, DescribeResult, Describer } from "./types";
 
 /**
- * Descriptions from Claude (Haiku by default, Opus on "best"). Reads ANTHROPIC_API_KEY. Thinking is adaptive
+ * Descriptions from Claude (Haiku by default, Opus on "best"). Reads ANTHROPIC_API_KEY,
+ * or AIAD_ANTHROPIC_API_KEY where the host keeps ANTHROPIC_* names for itself
+ * (Claude Code cloud sessions do). Thinking is adaptive
  * (the model decides how much to think); `AI_CLAUDE_EFFORT` sets how hard.
  *
  * Server-side fallback is on: if a safety check declines a request (rare,
@@ -12,7 +14,7 @@ import type { DescribeRequest, DescribeResult, Describer } from "./types";
  * fallback, so it is sent without one.
  */
 export class ClaudeDescriber implements Describer {
-  private client = new Anthropic();
+  private client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || process.env.AIAD_ANTHROPIC_API_KEY });
 
   async describe(req: DescribeRequest): Promise<DescribeResult> {
     const model = req.model ?? AI_MODELS.claude;

@@ -5,6 +5,7 @@ import path from "path";
 import { AD_TIMING } from "@shared/constants";
 import { availableSeconds, estimateSpeakingSeconds, maxCharsForGap, promptLengthLimit } from "@shared/timing";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS, type DescriptionContext } from "./netflix-ad-standards";
+import { localThumbnailPath } from "./media-store";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -324,7 +325,9 @@ export class AISuggestionEngine {
     let visualContext = "";
     if (thumbnailPath) {
       try {
-        const thumbnailBuffer = await fs.readFile(path.join('thumbnails', thumbnailPath));
+        const local = await localThumbnailPath(thumbnailPath);
+        if (!local) throw new Error(`thumbnail ${thumbnailPath} not found`);
+        const thumbnailBuffer = await fs.readFile(local);
         const base64Image = thumbnailBuffer.toString('base64');
         
         const visionResponse = await openai.chat.completions.create({

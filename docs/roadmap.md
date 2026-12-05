@@ -197,6 +197,14 @@ programme alongside the quality gain on the golden set.
    the GPU add-ons). The ~90 MB model downloads from Hugging Face on first
    use, so the server needs to reach huggingface.co. kokoro-js pronounces
    with English rules only, so Spanish needs another engine later.
+   ✅ Dec 5, 2026 (owner's idea): **silence trim** on every rendered line,
+   before any speed-up or stretch, like Pro Tools' Strip Silence on the
+   clip edges only (pauses inside a line are kept). Settings in
+   `server/config/voice.ts` (`TRIM`: threshold −50 dBFS peak, 30 ms kept
+   before the first sound, 80 ms after the last). Kokoro pads every line
+   with ~0.3 s at each end; on the 5-cue Elephants Dream render this took
+   the lines from 5 overruns (speed-ups up to 25%) to all 15 fitting at
+   natural speed. Audio is copied bit for bit, never re-quantised.
 8. ✅ Character bank: a **Cast** window per project with name, a one-line
    look and "name from" (when the programme first gives the name; before
    that the AI describes the person instead, per the Netflix naming rules).
@@ -214,7 +222,26 @@ programme alongside the quality gain on the golden set.
 9. **new** Evaluate one alternative that takes whole video natively (e.g.
    Gemini) on two or three real clips, side by side with frames-to-GPT.
    Decide on evidence, not on a vendor page.
-   📋 Plan (agreed 2026-12-05, not started):
+   🟡 Built Dec 5, 2026, not yet run: `server/services/describers/gemini-video.ts`
+   (plain REST calls, no new library; Google's current Interactions API,
+   checked against its docs the same day; uploads once, asks per gap;
+   whole-film, ±20 s window and "agentic" variants; requests not stored by
+   Google; text kept exactly as written; failed or cut-short answers are
+   errors, never drafts).
+   🟡 First 5-cue run Dec 5, 2026 (`golden/results/2026-12-05-03-07-*`,
+   $0.40): the ±20 s window variant drafted 5/5 at $4.10 per programme
+   hour (about Opus's cost) and caught motion stills missed; whole-film
+   variants cost about 3× more per hour and lost 3 drafts to Google
+   "high demand" (HTTP 503) errors. Too few cues to decide.
+   ⏳ Pending (owner, Dec 5): (a) automatic retry in the golden script when
+   Gemini answers 503 "high demand" (wait and retry up to 3 times);
+   (b) a full 52-gap run with Haiku, Opus and Gemini-window only, about
+   $2 and 20–30 min, asked for before it starts. Model: Gemini 3.8 Flash (owner's choice; $0.75 / $3.75 per million
+   tokens until Dec 31, 2026, then $1.50 / $7.50: revisit then). `npm run golden -- --models gemini` prices it first:
+   about $5.50 whole film and $1.40 window for Elephants Dream. Not wired
+   into the app. Owner has added `GEMINI_API_KEY` and allowed Google's hosts;
+   next is the run.
+   📋 Plan (agreed 2026-12-05):
    - **Owner decisions first:** a Gemini API key (Google AI Studio free
      tier is fine for Elephants Dream, but free-tier input may be used by
      Google to improve its products, so client footage goes through a
@@ -234,9 +261,11 @@ programme alongside the quality gain on the golden set.
      clips; side-by-side report of Gemini vs Claude Haiku vs Claude Opus
      on fit, Netflix style, character naming and cost per minute.
    - **Decide:** wire Gemini into the app only if it wins.
-   - **Blocked on:** the first golden run (needs `ANTHROPIC_API_KEY` and
-     a corrected `AWS_ACCESS_KEY_ID` in a fresh session; S3 bucket is in
-     us-east-2).
+   - **Blocked on:** the first golden run. S3 checked healthy Dec 5 (write,
+     presigned read, anonymous read refused). The Claude key never reaches
+     cloud sessions under the name `ANTHROPIC_API_KEY` (the platform keeps
+     `ANTHROPIC_*` for itself); the app now also reads
+     `AIAD_ANTHROPIC_API_KEY`.
 10. **new** A small "golden set": 3–5 short clips you have described
     professionally. Public starting point found: a timed audio description
     of the open Blender film *Elephants Dream* (description CC BY 4.0, film
@@ -270,10 +299,136 @@ programme alongside the quality gain on the golden set.
 
 ### Phase 2 — Close the security gap (unchanged)
 
-14. Audit S3 writes, remove public-read, presigned URLs only.
-15. Drop `aws-sdk` v2.
-16. Wire storage to Postgres (confirmed: in-memory is live today).
-17. Lifecycle rule on the bucket.
+14. ✅ Audit S3 writes, remove public-read, presigned URLs only. (Dec 5,
+    2026) The old `/api/upload` route uploaded with `public-read` and stored
+    a permanent public address; removed (nothing called it). Uploads store
+    only the file's key; the editor gets a fresh private link each time it
+    loads (6 hours, so seeking keeps working through a session; stored
+    one-hour links used to break playback after an hour). Request log no
+    longer writes response bodies. Guard tests fail if a public ACL or SDK
+    v2 comes back. Checked on the real bucket: private read works, public
+    read refused (403). The app's AWS key cannot read bucket settings
+    (good: least privilege), so **owner to confirm in the AWS console**
+    that Block Public Access is on for the bucket.
+15. ✅ Drop `aws-sdk` v2 (removed with the route above; 26 packages fewer).
+    The S3 client now falls back to the SDK's default credentials (an IAM
+    role when hosted on AWS) when no keys are set.
+15b. ✅ **new** Sign-in (Dec 5, 2026; owner plus a few invited testers, no
+    public sign-up). Every /api route and the /uploads and /thumbnails
+    folders need a session; passwords stored only as scrypt hashes (Node's
+    built-in, no new library); session cookie httpOnly, SameSite=Lax,
+    Secure in production; new session id on sign-in; 5 failed attempts per
+    address or name lock sign-in for 15 minutes; an unknown name takes as
+    long as a wrong password. The owner's account comes from
+    `AIAD_OWNER_USERNAME` / `AIAD_OWNER_PASSWORD` (12+ characters) at
+    start-up. Testers get accounts with `npm run user:add -- <name>` (prints
+    a generated password once; `--reset` for a new one). Sessions are kept
+    in Postgres (`user_sessions`) when there is a database, so sign-ins
+    survive restarts (`SESSION_SECRET`, 32+ characters, required in
+    production). Also fixed: the OCR thumbnail route accepted `..` in its
+    path (could read any server file). 7 tests, plus a real browser run.
+16. ✅ Wire storage to Postgres. Done: `DbStorage` (same behaviour as the
+    in-memory store), migrations in `migrations/` applied at every start-up,
+    sessions in Postgres, `npm run user:add`. A project's script lines are
+    deleted with it; building a script twice at once makes one copy (row
+    lock). Production refuses to start without `DATABASE_URL`; development
+    without it still uses memory. Tests: 8 against a real Postgres
+    (`TEST_DATABASE_URL`, skipped when unset) plus a restart check (still
+    signed in, project list intact). Changing the schema later: edit
+    `shared/schema.ts`, run `npx drizzle-kit generate`, commit the new file
+    in `migrations/`. Database: Neon free tier, project `little-term-18612552`
+    ("my-first-project", branch `production`, AWS Ohio `us-east-2`, same
+    region as the app). Code uses plain `pg`, so moving to Amazon RDS later
+    is a `DATABASE_URL` change only. Production settings live in AWS Secrets
+    Manager, Ohio, secret `aiaudiodescriber/production` (keys
+    `DATABASE_URL` = pooled Neon string, plus the owner/session settings);
+    rotation off (rotate by resetting the password in Neon). The test IAM
+    user `aiaudiodescriber-app` cannot read it, by design; the hosting role
+    gets read access to that one secret only. Local copies: `.env.local`
+    and `.neon` (from `neon init`, git-ignored). Cloud sessions cannot reach
+    the Neon database (Postgres traffic does not pass the web proxy), so
+    tests here use a throwaway local Postgres.
+16b. ✅ **new** Hardening (Step F, Dec 5, 2026).
+    - Browser security headers (Helmet). In production, a content policy:
+      code, styles and pictures only from the app, media only from the app or
+      the private bucket, no framing by other sites, HTTPS-only for a year.
+      Checked in a real browser on the production build: page works, nothing
+      blocked.
+    - Server failures reach users as a plain message plus a short reference;
+      the real error goes to the server log under that reference (on in
+      production; `AIAD_SHOW_ERRORS=1` shows details while testing). Unknown
+      `/api` addresses answer 404 instead of the web page. Errors no longer
+      crash-rethrow.
+    - Uploads: media identified from its first bytes (MP4, MOV, AVI, MP3, WAV,
+      OGG, M4A), not the name or the browser's type; scripts must be plain
+      UTF-8 text, 5 MB at most; one upload handler with size/count limits on
+      all four upload routes. **Fixed a real hole:** saved file names were
+      built from the sender's file name, so a crafted name like
+      `../../server/x` could write outside the uploads folder; names are now
+      cleaned. The stored type is the detected one.
+    - The page's own file check used made-up types (`video/mov`,
+      `audio/mp3`) and so refused real MOV and MP3 files; now uses the types
+      browsers report. Removed a leftover Replit banner script that loaded on
+      every page from replit.com. Removed a duplicate, unreachable
+      upload-script route.
+    - Library updates within their version lines: 74 audit warnings (3
+      critical) down to 32 (none critical). Then (owner approved) `drizzle-orm`
+      0.39 to 0.45.4 and `drizzle-kit` 0.31 (fixes SQL injection through
+      table/column names): migrations unchanged, all tests and the restart
+      check pass; `drizzle-zod` stays on 0.7 because 0.8 needs zod 4. Still
+      pending (majors, ask first): `zod` and `openai`
+      majors (memory exhaustion on huge inputs), `tar` (install-time only),
+      and `sharp` via the voice model (image handling we do not feed untrusted
+      images to; no fix published yet).
+    - 39 tests (`server/__tests__/security.test.ts`).
+16c. ✅ **new** Hosting on AWS ECS Express Mode, Ohio. **Live Dec 5, 2026**
+    (service `aiaudiodescriber`, address printed by `deploy/aws/status.sh`).
+    First launch needed AWS's service-linked roles, which new accounts lack;
+    `setup.sh` now creates them. App Runner closed to new
+    customers in April 2026; Express Mode is its successor (no charge of its
+    own; it sets up the load balancer, HTTPS address, health checks and scaling).
+    One copy, 1 vCPU / 2 GB, ARM; ~$60/month always on, ~$25 if paused
+    between test sessions. Owner guide: `docs/deploy-aws.md`; CloudShell
+    scripts in `deploy/aws/`; image built by CodeBuild from GitHub
+    (`Dockerfile`, `buildspec.yml`) with the voice model baked in.
+    - **Fixed before launch:** uploads stayed on the server's disk only (S3
+      key recorded, nothing uploaded) and would vanish on every deploy. Now
+      `server/services/media-store.ts`: S3 is the real copy, the disk a working
+      copy fetched back when missing; in production a failed S3 copy fails the
+      upload. Deleting a project deletes its S3 object. Checked end to end on
+      the real bucket.
+    - The built server no longer loads Vite (a development tool) at start;
+      `/ping` health check; production install skips the 400 MB GPU download.
+    - Speaker thumbnails also kept in S3 (`thumbnails/<name>`), refilled on
+      demand by `/thumbnails/:name`, deleted with the project; checked on the
+      real bucket. Also fixed: AI suggestions looked for these pictures at
+      `thumbnails/thumbnails/…` and so never found them.
+    - Follow-ups: custom domain; OCR frames (`ocr/<id>/`) are still disk-only
+      (regenerated by re-running text detection).
+16d. ✅ **new** Testers page (Dec 5, 2026), owner only (the owner is
+    `AIAD_OWNER_USERNAME`; no database change). Add a tester (the app makes the
+    password and shows it once; only its hash is stored), give one a new
+    password, or remove one; both sign that person out everywhere. The
+    owner's own account can't be changed there. 9 tests, plus a browser check.
+    Also on that page, owner only: **change your password** (needs the
+    current one; wrong guesses limited like sign-in; signs out your other
+    devices). Testers get new passwords from the owner instead. Follow-up:
+    projects private to each tester (today everyone signed in sees every
+    project; owner's call).
+16e. ✅ **new** Automatic releases (Dec 5, 2026; owner chose "main, via
+    Merge"). A push to `main` (a merged pull request) starts the CodeBuild
+    build, which then switches the live service over (`deploy/aws/rollout.sh`).
+    Claude works on its own branch; the owner's Merge click is the release.
+    The build role may only update ECS services, pass the app's two roles,
+    and read the app's log group.
+17. ✅ Lifecycle rule on the bucket (Step E, Dec 5, 2026; owner chose 90 days).
+    `deploy/aws/media-retention.sh`: `uploads/` and `thumbnails/` deleted 90
+    days after upload; old versions after 1 day; unfinished uploads after 7.
+    Counted from upload, not last edit; projects, transcripts and scripts
+    stay in the database. The app shows it: a warning on the library card
+    and under the editor's player in the last 7 days, then "Video removed"
+    (no playback link is offered). One setting, `MEDIA_RETENTION` in
+    `shared/constants.ts`, matched by the script's default.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.
 19. **new** Saved deliverables in the cloud: every export and project zip is
@@ -316,9 +471,40 @@ programme alongside the quality gain on the golden set.
     built-in voice. Instant and free, but it cannot make a file, so it is a
     listening aid only.
 21. Overrun warnings in the editor.
-22. `services/mix.ts`: centre-channel-only duck, dip chosen per description
-    within −6 to −12 dB from the programme's local loudness; loudness check
-    against −23 LUFS / −1 dBTP on the output.
+22. `services/mix.ts`: **the owner's hand-mix chain, rebuilt in ffmpeg**
+    (spec from the owner, Dec 5, 2026; every stage exists in the ffmpeg we
+    ship: `stereotools`, `equalizer`/`highpass`, `acompressor`, `deesser`,
+    `sidechaincompress`, `loudnorm`, `alimiter`):
+    - **Sources:** mono or stereo only (proxies almost never carry 5.1+).
+      The whole programme is ducked, not one channel.
+    - **Programme:** a touch of mid/side processing to open space in the
+      middle for the voice.
+    - **AD voice bus:** sits dead centre. EQ for a warm, close, "storyteller"
+      sound; high-pass and plosive control; de-esser; compression so it
+      holds one steady level through the whole programme.
+    - **Ducking by side-chain compression** keyed from the voice bus, on the
+      programme and on music & effects when they come as separate tracks,
+      so the voice is always clean. Owner's settings: threshold −24 dB,
+      ratio under 3:1, attack 33 ms, release 999 ms. (ffmpeg takes the
+      threshold as a linear level: −24 dB = 0.063.) This replaces the
+      fixed −6 to −12 dB dip; depth now follows how loud the voice is.
+    - **Clip fades, only when needed** (owner, Dec 5): a 33 ms fade (about
+      one frame) on a voice clip's start or end only if that edge is harsh
+      (loud right at the cut); otherwise bypassed.
+    - **Master bus:** programme + voice into a final bus for a loudness
+      pass and limiter, so the bounce meets delivery levels (−23 LUFS
+      integrated / −1 dBTP by default; per-client targets later).
+    - **Gain staging** (found while testing): programme and voice are
+      brought to a working level (−18 LUFS) before the duck, so the −24 dB
+      threshold means the same on every programme. Without it a quiet film
+      got a quiet voice that barely ducked (0.5 dB in a test).
+    🟡 Engine built Dec 5, 2026: `server/services/mix.ts`, settings in
+    `server/config/mix.ts`, 7 tests (owner's duck settings, harsh-edge
+    fades, stems aligned at 48 kHz/24-bit, ducking depth, delivery
+    loudness, mono, more than 2 channels refused). `npm run golden:render`
+    uses it. On Elephants Dream: about 7 dB of duck under the voice, final
+    mix −22.7 LUFS. Next: tune EQ/de-esser by ear; wire into the app with
+    the Review page (UI step 2).
 23. Export: described track as WAV matching the source channel layout
     (48 kHz/24-bit), plus WAV-and-marker list for Pro Tools.
 24. **new** Export WebVTT description track (`kind="descriptions"`) — nearly
@@ -339,6 +525,35 @@ programme alongside the quality gain on the golden set.
     measured Spanish speaking rate (the 15 cps constant is English).
 30. **new** "AI-assisted, human-reviewed" sign-off recorded per programme,
     shown on exports. Users and procurement both ask for this.
+
+35. **new** (owner idea, Dec 5) **Content research brief.** On ingest, once
+    the original is transcribed, and only when the user gave no original
+    SRT or transcript: search the web for the title and write a short brief
+    (premise, characters and how to tell them apart, setting, tone, names'
+    spellings) that the describers read alongside the frames, much like
+    the Cast window does today. Every source is cited in the brief, and the
+    writer sees and can edit it before drafting (approvals rule, item 8b).
+    Things to know first: IMDb has no free public API and forbids scraping
+    (its official data is a paid AWS Data Exchange feed); TMDB's API is free
+    only for non-commercial use, commercial use needs a written agreement;
+    OMDb has a small free tier (1,000 calls a day) built on IMDb ids;
+    Wikipedia and Wikidata are free (CC BY-SA, cite them).
+    **Owner decision (Dec 5): Wikipedia and TMDB.** TMDB is free for
+    testing (non-commercial); before paying clients use it, a commercial
+    licence is needed (one secondary source says $149/month under $1M
+    revenue; get the real quote from TMDB). **Per-project "OK to research"
+    switch** (owner, Dec 5), off by default, so unreleased client work is
+    never searched or sent out.
+36. **new** (owner idea, Dec 5) **Consolidation pass** for beta tests that
+    draft with several models: one more model call reads every version of
+    a line (and the brief, cast and Netflix rules) and writes a final line
+    that keeps the best observations, still within the gap's character
+    limit. **It writes to the timing** (owner, Dec 5): each final line is
+    sized to its gap, as a word and character budget from the one
+    speaking-rate constant, so it fits before any speed-up. The source versions stay on record next to the final line and
+    the writer approves it; nothing is rewritten silently. Score it in the
+    golden set as one more "model" to see whether it beats the best single
+    model.
 
 ### Showcase — a demo that wows people who are not localization experts
 
@@ -372,6 +587,9 @@ but a first cut can use the free Kokoro voice from Phase 1.5.
   it works; it is a player feature, not a production-tool feature.
 - User-chosen description detail levels (brief / standard / rich).
 - Automatic CRITIC-style character-accuracy scoring on the golden set.
+- Ducking as editable automation (gain envelopes) in the Pro Tools
+  export (owner, Dec 5: later). Side-chain ducking in the mix engine
+  (item 22) may make it unnecessary.
 - AD for Atmos / 7.1.2 deliveries (VO on separate beds per Netflix archival
   spec) — only when a client asks.
 - Watch S.4322 and the AVMSD revision for quality rules that may become

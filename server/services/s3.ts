@@ -1,25 +1,29 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import AWS from "aws-sdk";
 import { v4 as uuidv4 } from "uuid";
 import fs from "fs";
 import path from "path";
+import { pipeline } from "stream/promises";
 
-// Legacy AWS SDK v2 setup (as requested)
-AWS.config.update({
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION
-});
-const s3v2 = new AWS.S3();
-
+/**
+ * Every object in the bucket is private: nothing is uploaded with a public
+ * ACL, and the browser only ever gets short-lived presigned links.
+ * Credentials come from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY when set;
+ * otherwise the SDK's default chain (e.g. an IAM role when hosted on AWS).
+ */
 const s3Client = new S3Client({
   region: process.env.AWS_REGION || "us-east-1",
-  credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
-  },
+  ...(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
+    ? { credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY } }
+    : {}),
 });
+
+/**
+ * How long a playback link works. A video player keeps using the same link
+ * while you seek, so it must outlast an editing session; a new link is made
+ * each time the editor loads.
+ */
+export const PLAYBACK_LINK_SECONDS = 6 * 60 * 60;
 
 const BUCKET_NAME = process.env.S3_BUCKET_NAME || "ai-audio-description-uploads";
 
@@ -29,67 +33,46 @@ export interface UploadResult {
   size: number;
 }
 
-// Legacy AWS SDK v2 upload function (as requested, inspired by attached example)
-export async function uploadFileToS3(localFilePath: string, originalFileName: string): Promise<string> {
-  const fileStream = fs.createReadStream(localFilePath);
-  const Key = `${Date.now()}-${path.basename(originalFileName)}`;
-
-  const uploadParams = {
-    Bucket: BUCKET_NAME,
-    Key,
-    Body: fileStream,
-    ACL: "public-read" as const, // Making files publicly accessible like in the example
-    ContentType: 'application/octet-stream',
-  };
-
-  const data = await s3v2.upload(uploadParams).promise();
-  fs.unlinkSync(localFilePath); // clean up local temp file
-  
-  // Return direct S3 URL format like in the attached example
-  return `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION || 'us-east-1'}.amazonaws.com/${Key}`;
+/** True when a bucket is configured, so media can be kept in S3. */
+export function s3Configured(): boolean {
+  return !!process.env.S3_BUCKET_NAME?.trim();
 }
 
+/**
+ * Uploads a file from disk, streamed (a 500 MB video is not read into memory).
+ * Private, like every object in the bucket. Pass `key` to choose where it goes.
+ */
 export async function uploadFile(
   filePath: string,
   originalName: string,
-  mimeType: string
+  mimeType: string,
+  key = `uploads/${uuidv4()}${path.extname(originalName)}`,
 ): Promise<UploadResult> {
   try {
-    const fileExtension = path.extname(originalName);
-    const key = `uploads/${uuidv4()}${fileExtension}`;
-    const fileBuffer = fs.readFileSync(filePath);
-
-    const command = new PutObjectCommand({
+    const size = fs.statSync(filePath).size;
+    await s3Client.send(new PutObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
-      Body: fileBuffer,
+      Body: fs.createReadStream(filePath),
+      ContentLength: size,
       ContentType: mimeType,
-      Metadata: {
-        originalName,
-        uploadedAt: new Date().toISOString(),
-      },
-    });
-
-    await s3Client.send(command);
-
-    // Generate a presigned URL for access
-    const url = await getSignedUrl(
-      s3Client,
-      new GetObjectCommand({
-        Bucket: BUCKET_NAME,
-        Key: key,
-      }),
-      { expiresIn: 3600 } // 1 hour
-    );
-
-    return {
-      key,
-      url,
-      size: fileBuffer.length,
-    };
+      // S3 metadata must be plain ASCII; names may hold any language.
+      Metadata: { originalName: encodeURIComponent(originalName), uploadedAt: new Date().toISOString() },
+    }));
+    const url = await getSignedUrl(s3Client, new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }), { expiresIn: 3600 });
+    return { key, url, size };
   } catch (error) {
     throw new Error(`Failed to upload file to S3: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
+}
+
+/** Downloads an object to a file on disk (streamed). */
+export async function downloadToFile(key: string, destination: string): Promise<void> {
+  const res = await s3Client.send(new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+  if (!res.Body) throw new Error(`S3 object ${key} has no body`);
+  const partial = `${destination}.part`;
+  await pipeline(res.Body as NodeJS.ReadableStream, fs.createWriteStream(partial));
+  fs.renameSync(partial, destination);
 }
 
 export async function deleteFile(key: string): Promise<void> {
@@ -105,7 +88,7 @@ export async function deleteFile(key: string): Promise<void> {
   }
 }
 
-export async function getFileUrl(key: string): Promise<string> {
+export async function getFileUrl(key: string, expiresIn = 3600): Promise<string> {
   try {
     const url = await getSignedUrl(
       s3Client,
@@ -113,7 +96,7 @@ export async function getFileUrl(key: string): Promise<string> {
         Bucket: BUCKET_NAME,
         Key: key,
       }),
-      { expiresIn: 3600 }
+      { expiresIn }
     );
 
     return url;

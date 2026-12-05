@@ -1,4 +1,7 @@
 import type { Character } from "@shared/characters";
+import { databaseUrl, getDb } from "./db";
+import { DbStorage } from "./db-storage";
+import { afterTranscriptChange } from "./storage-rules";
 import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment } from "@shared/schema";
 
 export interface IStorage {
@@ -6,6 +9,9 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  listUsers(): Promise<Pick<User, "id" | "username">[]>;
+  setUserPassword(id: number, passwordHash: string): Promise<boolean>;
+  deleteUser(id: number): Promise<boolean>;
   
   // File methods
   getFile(id: number): Promise<File | undefined>;
@@ -24,8 +30,15 @@ export interface IStorage {
   createScriptSegment(segment: InsertScriptSegment): Promise<ScriptSegment>;
   updateScriptSegment(id: number, updates: Partial<ScriptSegment>): Promise<ScriptSegment>;
   deleteScriptSegments(fileId: number): Promise<void>;
+  /**
+   * Saves a whole new script in one step, only if the file has none yet
+   * (all lines or none; two people opening it at once cannot make two).
+   * Returns the saved script either way.
+   */
+  createScriptIfEmpty(fileId: number, rows: InsertScriptSegment[]): Promise<ScriptSegment[]>;
 }
 
+/** Data kept in memory: development and tests only (lost on restart). */
 export class MemStorage implements IStorage {
   private users: Map<number, User>;
   private files: Map<number, File>;
@@ -51,23 +64,23 @@ export class MemStorage implements IStorage {
   }
 
   private async initializeSampleData() {
-    // Create a sample file following new structure
+    // A made-up sample project for development and tests (memory storage only).
     const sampleFile: File = {
       id: 1,
-      filename: "I Am the Danger - Breaking Bad.mp4",
-      originalName: "I Am the Danger - Breaking Bad (1080p-h264).mp4",
-      fileName: "1753466854346-I Am the Danger - Breaking Bad (1080p-h264).mp4",
+      filename: "Sample clip - The Lighthouse Keeper.mp4",
+      originalName: "Sample clip - The Lighthouse Keeper (1080p-h264).mp4",
+      fileName: "1753466854346-Sample clip - The Lighthouse Keeper (1080p-h264).mp4",
       size: 19125106,
       mimeType: "video/mp4",
-      s3Key: "sample-breaking-bad.mp4",
-      s3Url: "https://example.com/sample-breaking-bad.mp4",
+      s3Key: "sample-lighthouse-keeper.mp4",
+      s3Url: null,
       status: "transcribed",
       processingProgress: 100,
       transcript: [
-        { start: 0, end: 5, text: "You clearly don't know who you're talking to, so let me clue you in.", speaker: "SPEAKER_1" },
-        { start: 5, end: 10, text: "I am not in danger, Skyler. I am the danger!", speaker: "SPEAKER_1" },
-        { start: 15, end: 20, text: "A guy opens his door and gets shot, and you think that of me?", speaker: "SPEAKER_2" },
-        { start: 25, end: 30, text: "No. I am the one who knocks!", speaker: "SPEAKER_3" }
+        { start: 0, end: 5, text: "You don't know this coast, so let me tell you how it works.", speaker: "SPEAKER_1" },
+        { start: 5, end: 10, text: "The light goes on at dusk, Mara. Every night, no matter what.", speaker: "SPEAKER_1" },
+        { start: 15, end: 20, text: "A storm takes the power out and you think I just sat here?", speaker: "SPEAKER_2" },
+        { start: 25, end: 30, text: "No. You climbed all ninety steps.", speaker: "SPEAKER_3" }
       ],
       speakerSegments: [
         { start: 0, end: 5, speaker: "SPEAKER_1", confidence: 0.9 },
@@ -114,6 +127,21 @@ export class MemStorage implements IStorage {
     return user;
   }
 
+  async listUsers(): Promise<Pick<User, "id" | "username">[]> {
+    return Array.from(this.users.values()).map(({ id, username }) => ({ id, username })).sort((a, b) => a.id - b.id);
+  }
+
+  async setUserPassword(id: number, passwordHash: string): Promise<boolean> {
+    const u = this.users.get(id);
+    if (!u) return false;
+    this.users.set(id, { ...u, password: passwordHash });
+    return true;
+  }
+
+  async deleteUser(id: number): Promise<boolean> {
+    return this.users.delete(id);
+  }
+
   // File methods
   async getFile(id: number): Promise<File | undefined> {
     return this.files.get(id);
@@ -133,8 +161,15 @@ export class MemStorage implements IStorage {
       id, 
       createdAt: now,
       updatedAt: now,
+      status: insertFile.status ?? "uploaded",
+      fileName: insertFile.fileName ?? null,
+      s3Url: insertFile.s3Url ?? null,
+      processingProgress: insertFile.processingProgress ?? 0,
+      transcript: insertFile.transcript ?? null,
+      speakerSegments: insertFile.speakerSegments ?? null,
+      thumbnailMap: insertFile.thumbnailMap ?? null,
+      hasCustomTranscript: insertFile.hasCustomTranscript ?? false,
       metadata: insertFile.metadata || null,
-      description: insertFile.description || null,
       audience: insertFile.audience || "general",
       aiTier: insertFile.aiTier || "fast",
       characters: (insertFile.characters as Character[] | null | undefined) ?? null,
@@ -158,18 +193,7 @@ export class MemStorage implements IStorage {
     };
     this.files.set(id, updatedFile);
 
-    // A new transcript means the saved script is out of date. Rebuild it on
-    // next open, unless the writer has already written descriptions: never
-    // throw away their work.
-    if ("transcript" in updates) {
-      const rows = await this.getScriptSegments(id);
-      const hasWork = rows.some(r => r.description.trim() !== "");
-      if (rows.length > 0 && !hasWork) {
-        await this.deleteScriptSegments(id);
-      } else if (hasWork) {
-        console.warn(`[storage] Transcript for file ${id} changed but its script has written descriptions; keeping the saved script.`);
-      }
-    }
+    if ("transcript" in updates) await afterTranscriptChange(this, id);
     return updatedFile;
   }
 
@@ -257,6 +281,13 @@ export class MemStorage implements IStorage {
     return updated;
   }
 
+  async createScriptIfEmpty(fileId: number, rows: InsertScriptSegment[]): Promise<ScriptSegment[]> {
+    if ((await this.getScriptSegments(fileId)).length === 0) {
+      for (const row of rows) await this.createScriptSegment(row);
+    }
+    return this.getScriptSegments(fileId);
+  }
+
   async deleteScriptSegments(fileId: number): Promise<void> {
     const segmentsToDelete = Array.from(this.scriptSegments.entries())
       .filter(([_, segment]) => segment.fileId === fileId);
@@ -267,4 +298,14 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+/**
+ * The app's storage: the database when DATABASE_URL is set, otherwise memory.
+ * Production refuses to start without a database, so nothing is lost on restart.
+ */
+function chooseStorage(): IStorage {
+  if (databaseUrl()) return new DbStorage(() => getDb());
+  if (process.env.NODE_ENV === "production") throw new Error("DATABASE_URL must be set in production (projects would be lost on restart).");
+  return new MemStorage();
+}
+
+export const storage: IStorage = chooseStorage();

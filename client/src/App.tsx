@@ -8,6 +8,8 @@ import Home from "@/pages/home";
 import EnhancedScriptEditor from "@/pages/enhanced-script-editor";
 import EnhancedScriptEditorV2 from "@/pages/enhanced-script-editor-v2";
 import NotFound from "@/pages/not-found";
+import Testers from "@/pages/testers";
+import { AuthGate } from "@/components/auth-gate";
 
 function Router() {
   return (
@@ -15,6 +17,7 @@ function Router() {
       <Route path="/" component={Home} />
       {/* Test upload functionality moved to main interface */}
       <Route path="/enhanced-script-editor/:fileId" component={EnhancedScriptEditorV2} />
+      <Route path="/testers" component={Testers} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -25,7 +28,9 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Router />
+        <AuthGate>
+          <Router />
+        </AuthGate>
       </TooltipProvider>
     </QueryClientProvider>
   );
