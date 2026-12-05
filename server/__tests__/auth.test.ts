@@ -94,3 +94,68 @@ describe("owner account from the environment", () => {
     await expect(ensureOwner(new MemStorage())).rejects.toThrow(/12 characters/);
   });
 });
+
+describe("change my password (owner only)", () => {
+  const NEW = "a brand new password";
+  const saved = process.env.AIAD_OWNER_USERNAME;
+  beforeAll(() => { process.env.AIAD_OWNER_USERNAME = "owner"; });
+  afterAll(() => { process.env.AIAD_OWNER_USERNAME = saved; });
+  beforeEach(() => jest.spyOn(console, "log").mockImplementation(() => undefined));
+  afterEach(() => jest.restoreAllMocks());
+
+  test("testers can't use it", async () => {
+    const storage = new MemStorage();
+    await storage.createUser({ username: "owner", password: await hashPassword(PASSWORD) });
+    await storage.createUser({ username: "ana", password: await hashPassword(PASSWORD) });
+    const app = express();
+    app.use(express.json());
+    setupAuth(app, storage);
+    const ana = request.agent(app);
+    expect((await ana.post("/api/auth/login").send({ username: "ana", password: PASSWORD })).status).toBe(200);
+    const r = await ana.post("/api/auth/password").send({ currentPassword: PASSWORD, newPassword: NEW });
+    expect(r.status).toBe(403);
+    expect(await verifyPassword(PASSWORD, (await storage.getUserByUsername("ana"))!.password)).toBe(true);
+  });
+
+  async function signedIn(app: express.Express) {
+    const agent = request.agent(app);
+    expect((await agent.post("/api/auth/login").send({ username: "owner", password: PASSWORD })).status).toBe(200);
+    return agent;
+  }
+
+  test("needs the current password, keeps this device signed in, signs out the others", async () => {
+    const app = await makeApp();
+    const here = await signedIn(app);
+    const phone = await signedIn(app);
+    expect((await request(app).post("/api/auth/password").send({ currentPassword: PASSWORD, newPassword: NEW })).status).toBe(401);
+
+    const r = await here.post("/api/auth/password").send({ currentPassword: PASSWORD, newPassword: NEW });
+    expect(r.status).toBe(200);
+    expect((await here.get("/api/files")).status).toBe(200);
+    expect((await phone.get("/api/files")).status).toBe(401);
+    expect((await request(app).post("/api/auth/login").send({ username: "owner", password: PASSWORD })).status).toBe(401);
+    expect((await request(app).post("/api/auth/login").send({ username: "owner", password: NEW })).status).toBe(200);
+  });
+
+  test("refuses a wrong current password, a short one, and the same one", async () => {
+    const app = await makeApp();
+    const me = await signedIn(app);
+    const wrong = await me.post("/api/auth/password").send({ currentPassword: "not my password", newPassword: NEW });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error).toMatch(/current password/);
+    expect((await me.post("/api/auth/password").send({ currentPassword: PASSWORD, newPassword: "short" })).body.error).toMatch(/12/);
+    expect((await me.post("/api/auth/password").send({ currentPassword: PASSWORD, newPassword: PASSWORD })).body.error).toMatch(/different/);
+    expect((await me.post("/api/auth/password").send({})).status).toBe(400);
+    expect((await me.get("/api/files")).status).toBe(200); // nothing changed, still signed in
+  });
+
+  test("guessing the current password is limited like sign-in", async () => {
+    let now = 0;
+    const app = await makeApp(new LoginThrottle({ attempts: 3, windowMs: 60_000 }, () => now));
+    const me = await signedIn(app);
+    for (let i = 0; i < 3; i++) await me.post("/api/auth/password").send({ currentPassword: `guess number ${i}`, newPassword: NEW });
+    expect((await me.post("/api/auth/password").send({ currentPassword: PASSWORD, newPassword: NEW })).status).toBe(429);
+    now = 61_000;
+    expect((await me.post("/api/auth/password").send({ currentPassword: PASSWORD, newPassword: NEW })).status).toBe(200);
+  });
+});

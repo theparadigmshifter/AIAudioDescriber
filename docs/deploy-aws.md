@@ -124,7 +124,11 @@ Sign in as the owner and click **Testers** (bottom-right, next to Sign out).
 Type a sign-in name and click **Add tester**: the app makes a strong password
 and shows it **once**. Send it to them privately. From the same page you can
 give a tester a **New password** or **Remove** them; either signs them out at
-once. Testers don't see the Testers link. Note: every tester can see and edit
+once. Testers don't see the Testers link.
+
+Change **your own** password at the bottom of the same page. After that, the
+`AIAD_OWNER_PASSWORD` in the secret no longer matters (it is used only to
+create your account the very first time); leave it there, the deploy expects it. Note: every tester can see and edit
 every project in the app.
 
 ## Good to know

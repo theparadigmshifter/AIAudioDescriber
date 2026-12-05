@@ -56,6 +56,58 @@ function PasswordOnce({ fresh, onDone }: { fresh: Fresh; onDone: () => void }) {
   );
 }
 
+function YourPassword() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [again, setAgain] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const change = useMutation({
+    mutationFn: () => call("POST", "/api/auth/password", { currentPassword: current, newPassword: next }),
+    onSuccess: () => { setDone(true); setCurrent(""); setNext(""); setAgain(""); },
+    onError: (e: Error) => setError(e.message),
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setDone(false);
+    if (next !== again) return setError("The two new passwords don't match.");
+    if (next.length < 12) return setError("Use at least 12 characters.");
+    change.mutate();
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Your password</CardTitle>
+        <p className="text-sm text-gray-600">At least 12 characters. A short sentence is easy to remember and hard to guess. Your other devices will be signed out.</p>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={submit} className="space-y-4 max-w-sm">
+          {/* Lets password managers save the new password under the right name. */}
+          <input type="text" name="username" autoComplete="username" value={me()} readOnly hidden />
+          <div className="space-y-1.5">
+            <Label htmlFor="current-password">Current password</Label>
+            <Input id="current-password" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="new-password">New password</Label>
+            <Input id="new-password" type="password" autoComplete="new-password" required minLength={12} value={next} onChange={(e) => setNext(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="new-password-again">New password again</Label>
+            <Input id="new-password-again" type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} />
+          </div>
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {done && <p role="status" className="text-sm text-green-700">Password changed. Use the new one next time you sign in.</p>}
+          <Button type="submit" disabled={change.isPending}>{change.isPending ? "Saving…" : "Change password"}</Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+const me = () => queryClient.getQueryData<Me>(ME_KEY)?.username ?? "";
+
 export default function Testers() {
   const { data: me } = useQuery<Me>({ queryKey: ME_KEY, queryFn: getQueryFn({ on401: "returnNull" }) });
   const [name, setName] = useState("");
@@ -110,7 +162,7 @@ export default function Testers() {
             <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" /> Back
           </Link>
           <h1 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-            <Users className="h-5 w-5" aria-hidden="true" /> Testers
+            <Users className="h-5 w-5" aria-hidden="true" /> Testers &amp; your password
           </h1>
         </div>
       </header>
@@ -182,6 +234,8 @@ export default function Testers() {
                 )}
               </CardContent>
             </Card>
+
+            <YourPassword />
           </>
         )}
       </div>

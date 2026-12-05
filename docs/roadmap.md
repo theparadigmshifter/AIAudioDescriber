@@ -403,8 +403,11 @@ programme alongside the quality gain on the golden set.
     password and shows it once; only its hash is stored), give one a new
     password, or remove one; both sign that person out everywhere. The
     owner's own account can't be changed there. 9 tests, plus a browser check.
-    Follow-ups: "change my password" for everyone; projects private to each
-    tester (today everyone signed in sees every project; owner's call).
+    Also on that page, owner only: **change your password** (needs the
+    current one; wrong guesses limited like sign-in; signs out your other
+    devices). Testers get new passwords from the owner instead. Follow-up:
+    projects private to each tester (today everyone signed in sees every
+    project; owner's call).
 17. Lifecycle rule on the bucket.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.

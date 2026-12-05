@@ -187,4 +187,38 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
   });
 
   app.use(requireAuth);
+
+  // The owner changes their own password (testers get new ones from the owner
+  // on the Testers page). Needs the current password; wrong guesses count
+  // toward the same limit as sign-in. Signs out the owner's other devices.
+  app.post("/api/auth/password", requireOwner, async (req, res) => {
+    const current = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+    const next = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+    const userId = req.session.userId!;
+    const user = await storage.getUser(userId);
+    if (!user) return res.status(401).json({ error: "Please sign in." });
+    const key = `user:${user.username.toLowerCase()}`;
+    const wait = throttle.blocked(key);
+    if (wait > 0) {
+      res.set("Retry-After", String(Math.ceil(wait / 1000)));
+      return res.status(429).json({ error: `Too many attempts. Try again in ${Math.ceil(wait / 60000)} minutes.` });
+    }
+    if (!(await verifyPassword(current, user.password))) {
+      throttle.fail(key);
+      return res.status(400).json({ error: "Your current password is not right." });
+    }
+    const problem = passwordProblem(next);
+    if (problem) return res.status(400).json({ error: problem });
+    if (next === current) return res.status(400).json({ error: "Choose a password different from the current one." });
+    throttle.clear(key);
+    await storage.setUserPassword(user.id, await hashPassword(next));
+    await endSessionsOf(user.id);
+    req.session.regenerate((err) => {
+      if (err) return res.status(500).json({ error: "Password changed, but please sign in again." });
+      req.session.userId = user.id;
+      req.session.username = user.username;
+      console.log(`[auth] "${user.username}" changed their password`);
+      res.json({ ok: true });
+    });
+  });
 }
