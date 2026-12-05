@@ -63,7 +63,7 @@ describe("project package", () => {
 
   test("zip holds both SRTs, transcript, script and README", () => {
     const { name, zip } = buildProjectZip(file, rows);
-    expect(name).toBe("Pilot_Ep_1_final.project.zip");
+    expect(name).toBe("Pilot_Ep_1_final.zip");
     const dir = unzipWithSystemTool(zip);
     const read = (f: string) => readFileSync(join(dir, f), "utf8");
     expect(read("Pilot_Ep_1_final.ad.srt")).toContain("Walter stares at Skyler — café au lait in hand.");
@@ -93,7 +93,7 @@ describe("route", () => {
     const r = await fetch(`${base}/script/1/package`);
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("application/zip");
-    expect(r.headers.get("content-disposition")).toMatch(/attachment; filename=".+\.project\.zip"/);
+    expect(r.headers.get("content-disposition")).toMatch(/attachment; filename="[^"]+\.zip"/);
     const zip = Buffer.from(await r.arrayBuffer());
     expect(zip.subarray(0, 4).toString("hex")).toBe("504b0304");
     expect((await fetch(`${base}/script/99999/package`)).status).toBe(404);

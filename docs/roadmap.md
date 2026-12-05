@@ -12,6 +12,9 @@ description (AD) technology turned up, and slots it into that order.
 | Safety gap before dialogue resumes | **0.2 seconds** | Dec 4, 2026 |
 | Editing a locked line | **Blocked until "Unlock to edit"**, which sends it back to Needs review | Dec 5, 2026 |
 | Who can approve or lock lines | **Anyone on the project, for now** (roles later) | Dec 5, 2026 |
+| App language | **Spanish only for now, with "tú"**; automatic translation kept until a later polish | Dec 5, 2026 |
+| First pilot | **The owner is the tester and the mixer**; no cost for the owner's own time | Dec 5, 2026 |
+| Lines with no take in the voice-over download | **Voiced for the download** (not left silent) | Dec 5, 2026 |
 | Minimum usable gap | 0.5 seconds (from the brief) | — |
 | Times in the database | Integer milliseconds | Brief |
 | Description slots in the editor | Every gap of 0.5 s or more, opening and closing included | Dec 4, 2026 |
@@ -58,8 +61,8 @@ video previews and play controls, warm and professional copy).
   "Pronunciation" marker on lines that use a fix. Exports (SRT, script)
   are built from the written text only, so they never contain the
   sounds-like spelling.
-- **Regulation selling points on the home page** (ADA Title II dates, FCC
-  quarter-hours), moving later to the landing page.
+- **Regulation selling points on the home page (built):** a "Why now" band with a live countdown to
+  Apr 26, 2027, the three key dates (`shared/regulation.ts`) and three reasons to choose NarrateCue.
 - **Logo (built, in the next PR):** "the cue in the gap": two dialogue
   bars with an orange description cue between them, inside the four-colour
   ring. App header, favicon, Slack icon (512 px) and a wordmark are in
@@ -894,6 +897,23 @@ the founder profile drafts (job 8).
   spec) — only when a client asks.
 - Watch S.4322 and the AVMSD revision for quality rules that may become
   requirements.
+
+### Screen sizes and mobile (planned Dec 5, 2026)
+- **Step 1 (done):** a drag bar between the script and the video (remembered per browser, double-click resets, arrow keys work). The toolbar toggles moved into a Settings menu, the SRT and JSON exports into a More exports menu, and line buttons wrap instead of being cut off.
+- **Step 2:** three layouts by window width: wide side by side, medium with the video pinned on top and collapsible, phone layout.
+- **Step 3:** the same for the Library, Upload, Cast and Testers pages. Check at 4 widths, keyboard-only use and 200% zoom (WCAG 1.4.10 Reflow).
+- **Mobile M1:** phone review mode, one line at a time with big Play, Approve and Comment buttons, built for VoiceOver and TalkBack. **M2:** add to home screen (PWA). **M3:** store apps through Capacitor, only if partners ask. Test media playback on a real iPhone: home-screen apps on iOS 26 had audio and video resume bugs reported.
+
+### App in other languages (L0–L2 built Dec 5, 2026; Spanish only for now, owner's decision)
+- **Built:** react-i18next with English texts as keys (`client/src/i18n/`), Spanish in `locales/es.json` (AI first draft, "tú", Latin American Spanish, fixed glossary: audiodescripción, toma, reparto, pausa, locución). Language button on the sign-in page, the home page header and the bottom bar; the choice is remembered in the browser; `<html lang>` follows it so screen readers switch voice. Dates follow the language. `scripts/i18n-extract.cjs` wraps new texts; the test `app-language.test.ts` fails if a text is not wrapped or has no Spanish.
+- **Not yet:** messages that come from the server (errors such as "Wrong name or password.") are still English; the choice is per browser, not saved on the user's account; decimals stay "2.6" (Mexico style). The owner reviews the Spanish before testers see it.
+- **Original plan:**
+Separate from translating descriptions: this is the app's own buttons and messages.
+- **L0:** pull every user-facing string into message files (react-i18next, free, open source), with English as the source. Plain-language rules apply to every language.
+- **L1:** a language button on the home page and in the header. The choice is remembered per user, and the browser language is used the first time. Spanish first (US and Latin America), matching the translation roadmap.
+- **L2:** dates, numbers and durations shown in the chosen language's format; a check that every string has a translation; longer languages tested so the layout doesn't break.
+- **Who translates:** an AI first draft, then a fluent person checks it before release. The owner reviews Spanish.
+- **Owner's decisions:** which languages after Spanish; whether the marketing home page and the app share one switch.
 
 ## Things to verify before relying on them
 

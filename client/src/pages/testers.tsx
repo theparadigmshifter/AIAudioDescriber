@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getQueryFn, ME_KEY, queryClient } from "@/lib/queryClient";
 
+import { t as tx } from "@/i18n";
 type Person = { id: number; username: string; isOwner: boolean };
 type Me = { username: string; isOwner?: boolean } | null;
 /** A password the server just made: shown once, here only. */
@@ -41,17 +42,17 @@ function PasswordOnce({ fresh, onDone }: { fresh: Fresh; onDone: () => void }) {
   return (
     <div role="status" className="rounded-md border border-amber-300 bg-amber-50 p-4 space-y-3">
       <p className="text-sm text-gray-800">
-        {fresh.kind === "added" ? <>Added <strong>{fresh.username}</strong>.</> : <>New password for <strong>{fresh.username}</strong>. Their old one no longer works, and they've been signed out.</>}{" "}
-        Send them this password privately (not in a group chat). <strong>It is shown only now.</strong>
+        {fresh.kind === "added" ? <>{tx("Added")} <strong>{fresh.username}</strong>.</> : <>{tx("New password for")} <strong>{fresh.username}</strong>{tx(". Their old one no longer works, and they've been signed out.")}</>}{" "}
+        {tx("Send them this password privately (not in a group chat).")} <strong>{tx("It is shown only now.")}</strong>
       </p>
       <div className="flex items-center gap-2">
-        <code className="flex-1 select-all rounded bg-white px-3 py-2 font-mono text-sm border" aria-label="Password">{fresh.password}</code>
+        <code className="flex-1 select-all rounded bg-white px-3 py-2 font-mono text-sm border" aria-label={tx("Password")}>{fresh.password}</code>
         <Button type="button" variant="outline" size="sm" onClick={copy}>
           {copied ? <Check className="mr-1 h-4 w-4" aria-hidden="true" /> : <Copy className="mr-1 h-4 w-4" aria-hidden="true" />}
-          {copied ? "Copied" : "Copy"}
+          {copied ? tx("Copied") : tx("Copy")}
         </Button>
       </div>
-      <Button type="button" size="sm" variant="secondary" onClick={onDone}>Done, I've sent it</Button>
+      <Button type="button" size="sm" variant="secondary" onClick={onDone}>{tx("Done, I've sent it")}</Button>
     </div>
   );
 }
@@ -78,28 +79,28 @@ function YourPassword() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Your password</CardTitle>
-        <p className="text-sm text-gray-600">At least 12 characters. A short sentence is easy to remember and hard to guess. Your other devices will be signed out.</p>
+        <CardTitle className="text-lg">{tx("Your password")}</CardTitle>
+        <p className="text-sm text-gray-600">{tx("At least 12 characters. A short sentence is easy to remember and hard to guess. Your other devices will be signed out.")}</p>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="space-y-4 max-w-sm">
           {/* Lets password managers save the new password under the right name. */}
           <input type="text" name="username" autoComplete="username" value={me()} readOnly hidden />
           <div className="space-y-1.5">
-            <Label htmlFor="current-password">Current password</Label>
+            <Label htmlFor="current-password">{tx("Current password")}</Label>
             <Input id="current-password" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="new-password">New password</Label>
+            <Label htmlFor="new-password">{tx("New password")}</Label>
             <Input id="new-password" type="password" autoComplete="new-password" required minLength={12} value={next} onChange={(e) => setNext(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="new-password-again">New password again</Label>
+            <Label htmlFor="new-password-again">{tx("New password again")}</Label>
             <Input id="new-password-again" type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} />
           </div>
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          {done && <p role="status" className="text-sm text-green-700">Password changed. Use the new one next time you sign in.</p>}
-          <Button type="submit" disabled={change.isPending}>{change.isPending ? "Saving…" : "Change password"}</Button>
+          {done && <p role="status" className="text-sm text-green-700">{tx("Password changed. Use the new one next time you sign in.")}</p>}
+          <Button type="submit" disabled={change.isPending}>{change.isPending ? tx("Saving…") : tx("Change password")}</Button>
         </form>
       </CardContent>
     </Card>
@@ -159,36 +160,36 @@ export default function Testers() {
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
           <Link href="/" className="inline-flex items-center text-sm text-gray-600 hover:text-gray-900">
-            <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" /> Back
+            <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" /> {tx("Back")}
           </Link>
           <h1 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-            <Users className="h-5 w-5" aria-hidden="true" /> Testers &amp; your password
+            <Users className="h-5 w-5" aria-hidden="true" /> {tx("Testers & your password")}
           </h1>
         </div>
       </header>
 
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {!me?.isOwner ? (
-          <Card><CardContent className="pt-6 text-sm text-gray-700">Only the owner can manage testers.</CardContent></Card>
+          <Card><CardContent className="pt-6 text-sm text-gray-700">{tx("Only the owner can manage testers.")}</CardContent></Card>
         ) : (
           <>
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Add a tester</CardTitle>
+                <CardTitle className="text-lg">{tx("Add a tester")}</CardTitle>
                 <p className="text-sm text-gray-600">
-                  The app makes a strong password for them. Each tester sees only their own projects; you see everyone's.
+                  {tx("The app makes a strong password for them. Each tester sees only their own projects; you see everyone's.")}
                 </p>
               </CardHeader>
               <CardContent className="space-y-4">
                 <form onSubmit={submit} className="flex flex-col sm:flex-row gap-3 sm:items-end">
                   <div className="flex-1 space-y-1.5">
-                    <Label htmlFor="tester-name">Sign-in name</Label>
+                    <Label htmlFor="tester-name">{tx("Sign-in name")}</Label>
                     <Input id="tester-name" value={name} onChange={(e) => setName(e.target.value)} required
-                      autoComplete="off" spellCheck={false} placeholder="e.g. ana.lopez" aria-describedby="tester-name-help" />
-                    <p id="tester-name-help" className="text-xs text-gray-500">3–40 letters, digits, dots, dashes or underscores.</p>
+                      autoComplete="off" spellCheck={false} placeholder={tx("e.g. ana.lopez")} aria-describedby="tester-name-help" />
+                    <p id="tester-name-help" className="text-xs text-gray-500">{tx("3–40 letters, digits, dots, dashes or underscores.")}</p>
                   </div>
                   <Button type="submit" disabled={add.isPending || !name.trim()} className="sm:mb-5">
-                    <UserPlus className="mr-1 h-4 w-4" aria-hidden="true" /> {add.isPending ? "Adding…" : "Add tester"}
+                    <UserPlus className="mr-1 h-4 w-4" aria-hidden="true" /> {add.isPending ? tx("Adding…") : tx("Add tester")}
                   </Button>
                 </form>
                 {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
@@ -198,11 +199,11 @@ export default function Testers() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">People who can sign in</CardTitle>
+                <CardTitle className="text-lg">{tx("People who can sign in")}</CardTitle>
               </CardHeader>
               <CardContent>
                 {people.isLoading ? (
-                  <p className="text-sm text-gray-500" aria-busy="true">Loading…</p>
+                  <p className="text-sm text-gray-500" aria-busy="true">{tx("Loading…")}</p>
                 ) : people.isError ? (
                   <p role="alert" className="text-sm text-red-600">{(people.error as Error).message}</p>
                 ) : (
@@ -210,7 +211,7 @@ export default function Testers() {
                     {(people.data ?? []).filter((p) => p.isOwner).map((p) => (
                       <li key={p.id} className="py-3 flex items-center justify-between">
                         <span className="font-medium">{p.username}</span>
-                        <span className="text-xs text-gray-500">Owner (you)</span>
+                        <span className="text-xs text-gray-500">{tx("Owner (you)")}</span>
                       </li>
                     ))}
                     {testers.map((p) => (
@@ -218,18 +219,18 @@ export default function Testers() {
                         <span className="font-medium">{p.username}</span>
                         <span className="flex gap-2">
                           <Button variant="outline" size="sm" onClick={() => setConfirm({ person: p, action: "reset" })}
-                            disabled={reset.isPending} aria-label={`New password for ${p.username}`}>
-                            <KeyRound className="mr-1 h-4 w-4" aria-hidden="true" /> New password
+                            disabled={reset.isPending} aria-label={tx("New password for {{username}}", { username: p.username })}>
+                            <KeyRound className="mr-1 h-4 w-4" aria-hidden="true" /> {tx("New password")}
                           </Button>
                           <Button variant="outline" size="sm" className="text-red-700 hover:text-red-800"
                             onClick={() => setConfirm({ person: p, action: "remove" })}
-                            disabled={remove.isPending} aria-label={`Remove ${p.username}`}>
-                            <UserMinus className="mr-1 h-4 w-4" aria-hidden="true" /> Remove
+                            disabled={remove.isPending} aria-label={tx("Remove {{username}}", { username: p.username })}>
+                            <UserMinus className="mr-1 h-4 w-4" aria-hidden="true" /> {tx("Remove")}
                           </Button>
                         </span>
                       </li>
                     ))}
-                    {testers.length === 0 && <li className="py-3 text-sm text-gray-500">No testers yet. Add one above.</li>}
+                    {testers.length === 0 && <li className="py-3 text-sm text-gray-500">{tx("No testers yet. Add one above.")}</li>}
                   </ul>
                 )}
               </CardContent>
@@ -244,18 +245,18 @@ export default function Testers() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm?.action === "reset" ? `Give ${confirm.person.username} a new password?` : `Remove ${confirm?.person.username}?`}
+              {confirm?.action === "reset" ? tx("Give {{username}} a new password?", { username: confirm.person.username }) : tx("Remove {{username}}?", { username: confirm?.person.username })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm?.action === "reset"
-                ? "Their current password stops working at once and they're signed out. You'll see the new one once."
-                : "They're signed out at once and can't sign in again. Their projects move to you, so no work is lost. You can add them again later."}
+                ? tx("Their current password stops working at once and they're signed out. You'll see the new one once.")
+                : tx("They're signed out at once and can't sign in again. Their projects move to you, so no work is lost. You can add them again later.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={confirmed} className={confirm?.action === "remove" ? "bg-red-600 hover:bg-red-700" : undefined}>
-              {confirm?.action === "reset" ? "Make new password" : "Remove"}
+              {confirm?.action === "reset" ? tx("Make new password") : tx("Remove")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

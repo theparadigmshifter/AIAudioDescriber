@@ -10,6 +10,7 @@ import { Eye, Edit, Check, X, RefreshCw, FileText, Trash2, Play } from "lucide-r
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+import { t as tx, formatLocale } from "@/i18n";
 interface OCRDetection {
   id: string;
   timestamp: number;
@@ -61,8 +62,8 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
     } catch (error) {
       console.error('Error loading OCR detections:', error);
       toast({
-        title: "Load Failed",
-        description: "Could not load OCR detections. Please try again.",
+        title: tx("Load Failed"),
+        description: tx("Could not load OCR detections. Please try again."),
         variant: "destructive"
       });
     } finally {
@@ -83,8 +84,8 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
         setProcessingProgress(100);
         
         toast({
-          title: "OCR Processing Complete",
-          description: `Found ${data.detectionsCount} text detections in the video.`,
+          title: tx("OCR Processing Complete"),
+          description: tx("Found {{detectionsCount}} text detections in the video.", { detectionsCount: data.detectionsCount }),
         });
       } else {
         throw new Error(data.error || 'OCR processing failed');
@@ -92,8 +93,8 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
     } catch (error) {
       console.error('Error processing video for OCR:', error);
       toast({
-        title: "Processing Failed",
-        description: error instanceof Error ? error.message : "OCR processing failed",
+        title: tx("Processing Failed"),
+        description: error instanceof Error ? error.message : tx("OCR processing failed"),
         variant: "destructive"
       });
     } finally {
@@ -113,8 +114,8 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
         ));
         
         toast({
-          title: "Detection Updated",
-          description: "OCR detection has been successfully updated.",
+          title: tx("Detection Updated"),
+          description: tx("OCR detection has been successfully updated."),
         });
       } else {
         throw new Error(data.error || 'Failed to update detection');
@@ -122,8 +123,8 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
     } catch (error) {
       console.error('Error updating detection:', error);
       toast({
-        title: "Update Failed",
-        description: "Could not update OCR detection. Please try again.",
+        title: tx("Update Failed"),
+        description: tx("Could not update OCR detection. Please try again."),
         variant: "destructive"
       });
     }
@@ -138,8 +139,8 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
         setDetections(prev => prev.filter(d => d.id !== detectionId));
         
         toast({
-          title: "Detection Deleted",
-          description: "OCR detection has been removed.",
+          title: tx("Detection Deleted"),
+          description: tx("OCR detection has been removed."),
         });
       } else {
         throw new Error(data.error || 'Failed to delete detection');
@@ -147,8 +148,8 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
     } catch (error) {
       console.error('Error deleting detection:', error);
       toast({
-        title: "Delete Failed",
-        description: "Could not delete OCR detection. Please try again.",
+        title: tx("Delete Failed"),
+        description: tx("Could not delete OCR detection. Please try again."),
         variant: "destructive"
       });
     }
@@ -163,8 +164,8 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
         onSegmentsGenerated(data.segments);
         
         toast({
-          title: "Script Segments Generated",
-          description: `Created ${data.segmentsCount} OCR segments for the script editor.`,
+          title: tx("Script Segments Generated"),
+          description: tx("Created {{segmentsCount}} OCR segments for the script editor.", { segmentsCount: data.segmentsCount }),
         });
       } else {
         throw new Error(data.error || 'Failed to generate segments');
@@ -172,8 +173,8 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
     } catch (error) {
       console.error('Error generating script segments:', error);
       toast({
-        title: "Generation Failed",
-        description: "Could not generate script segments. Please try again.",
+        title: tx("Generation Failed"),
+        description: tx("Could not generate script segments. Please try again."),
         variant: "destructive"
       });
     }
@@ -228,7 +229,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center space-x-3">
               <FileText className="w-6 h-6 text-blue-600" />
-              <h2 className="text-xl font-semibold">OCR Text Detection & Verification</h2>
+              <h2 className="text-xl font-semibold">{tx("OCR Text Detection & Verification")}</h2>
             </div>
             <Button variant="ghost" onClick={onClose}>×</Button>
           </div>
@@ -236,12 +237,12 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
           {/* Processing Options */}
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle className="text-lg">OCR Processing Settings</CardTitle>
+              <CardTitle className="text-lg">{tx("OCR Processing Settings")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-3 gap-4 mb-4">
                 <div>
-                  <label className="block text-sm font-medium mb-2">Frame Interval (seconds)</label>
+                  <label className="block text-sm font-medium mb-2">{tx("Frame Interval (seconds)")}</label>
                   <Input
                     type="number"
                     min="1"
@@ -255,7 +256,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-2">Confidence Threshold (%)</label>
+                  <label className="block text-sm font-medium mb-2">{tx("Confidence Threshold (%)")}</label>
                   <Input
                     type="number"
                     min="30"
@@ -269,7 +270,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-2">Min Text Length</label>
+                  <label className="block text-sm font-medium mb-2">{tx("Min Text Length")}</label>
                   <Input
                     type="number"
                     min="1"
@@ -293,18 +294,18 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                   {isProcessing ? (
                     <>
                       <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                      Processing Video...
+                      {tx("Processing Video...")}
                     </>
                   ) : (
                     <>
                       <FileText className="w-4 h-4 mr-2" />
-                      Process Video for OCR
+                      {tx("Process Video for OCR")}
                     </>
                   )}
                 </Button>
                 <Button variant="outline" onClick={loadDetections} disabled={isLoading}>
                   <RefreshCw className="w-4 h-4 mr-2" />
-                  Refresh Detections
+                  {tx("Refresh Detections")}
                 </Button>
               </div>
               
@@ -312,7 +313,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                 <div className="mt-4">
                   <Progress value={processingProgress} className="w-full" />
                   <p className="text-sm text-gray-600 mt-2">
-                    Processing video frames for text detection... {Math.round(processingProgress)}%
+                    {tx("Processing video frames for text detection...")} {Math.round(processingProgress)}%
                   </p>
                 </div>
               )}
@@ -323,7 +324,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
           <Card className="mb-6">
             <CardHeader>
               <CardTitle className="text-lg flex items-center justify-between">
-                <span>OCR Detections ({detections.length})</span>
+                <span>{tx("OCR Detections (")}{detections.length})</span>
                 {detections.length > 0 && (
                   <Button
                     size="sm"
@@ -331,7 +332,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                     className="bg-green-600 hover:bg-green-700"
                   >
                     <Play className="w-4 h-4 mr-2" />
-                    Generate Script Segments
+                    {tx("Generate Script Segments")}
                   </Button>
                 )}
               </CardTitle>
@@ -340,12 +341,12 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
               {isLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <RefreshCw className="w-6 h-6 animate-spin mr-3" />
-                  <span>Loading OCR detections...</span>
+                  <span>{tx("Loading OCR detections...")}</span>
                 </div>
               ) : detections.length === 0 ? (
                 <div className="text-center py-8 text-gray-500">
                   <FileText className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                  <p>No OCR detections found. Process the video to detect text on screen.</p>
+                  <p>{tx("No OCR detections found. Process the video to detect text on screen.")}</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -357,7 +358,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                           <div className="relative">
                             <img
                               src={`/api/ocr/thumbnail/${fileId}/${detection.thumbnailPath.split('/').pop()}`}
-                              alt={`OCR detection at ${formatTime(detection.timestamp)}`}
+                              alt={tx("OCR detection at {{v0}}", { v0: formatTime(detection.timestamp) })}
                               className="w-24 h-16 object-cover rounded border"
                               onError={(e) => {
                                 e.currentTarget.src = '/api/placeholder/96/64';
@@ -377,7 +378,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                               </span>
                               {detection.isVerified && (
                                 <Badge variant="outline" className="text-green-600 border-green-300">
-                                  Verified
+                                  {tx("Verified")}
                                 </Badge>
                               )}
                             </div>
@@ -413,11 +414,11 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="title">Title</SelectItem>
-                                  <SelectItem value="subtitle">Subtitle</SelectItem>
-                                  <SelectItem value="caption">Caption</SelectItem>
-                                  <SelectItem value="graphic">Graphic</SelectItem>
-                                  <SelectItem value="other">Other</SelectItem>
+                                  <SelectItem value="title">{tx("Title")}</SelectItem>
+                                  <SelectItem value="subtitle">{tx("Subtitle")}</SelectItem>
+                                  <SelectItem value="caption">{tx("Caption")}</SelectItem>
+                                  <SelectItem value="graphic">{tx("Graphic")}</SelectItem>
+                                  <SelectItem value="other">{tx("Other")}</SelectItem>
                                 </SelectContent>
                               </Select>
                               <Button
@@ -435,7 +436,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                                 className="bg-green-600 hover:bg-green-700"
                               >
                                 <Check className="w-4 h-4 mr-1" />
-                                Save
+                                {tx("Save")}
                               </Button>
                               <Button
                                 size="sm"
@@ -443,7 +444,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                                 onClick={() => setEditingId(null)}
                               >
                                 <X className="w-4 h-4 mr-1" />
-                                Cancel
+                                {tx("Cancel")}
                               </Button>
                             </div>
                           </div>
@@ -454,14 +455,14 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                             </p>
                             <div className="flex justify-between items-center">
                               <div className="text-xs text-gray-500">
-                                {detection.correctedAt ? `Corrected ${new Date(detection.correctedAt).toLocaleString()}` : 'Original OCR result'}
+                                {detection.correctedAt ? tx("Corrected {{v0}}", { v0: new Date(detection.correctedAt).toLocaleString(formatLocale()) }) : tx("Original OCR result")}
                               </div>
                               <div className="flex space-x-2">
                                 <Button
                                   size="sm"
                                   variant="ghost"
                                   onClick={() => setEditingId(detection.id)}
-                                  title="Edit text"
+                                  title={tx("Edit text")}
                                 >
                                   <Edit className="w-4 h-4" />
                                 </Button>
@@ -469,7 +470,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                                   size="sm"
                                   variant="ghost"
                                   onClick={() => deleteDetection(detection.id)}
-                                  title="Delete detection"
+                                  title={tx("Delete detection")}
                                   className="text-red-600 hover:text-red-700"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -489,7 +490,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
           {/* Actions */}
           <div className="flex justify-end space-x-3">
             <Button variant="outline" onClick={onClose}>
-              Close
+              {tx("Close")}
             </Button>
             {detections.length > 0 && (
               <Button
@@ -499,7 +500,7 @@ export function OCRDetectionPanel({ fileId, onClose, onSegmentsGenerated }: OCRD
                 }}
                 className="bg-blue-600 hover:bg-blue-700"
               >
-                Apply to Script Editor
+                {tx("Apply to Script Editor")}
               </Button>
             )}
           </div>

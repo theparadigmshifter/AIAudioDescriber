@@ -16,6 +16,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
+import { t as tx } from "@/i18n";
 interface Character {
   id: string;
   name: string;
@@ -78,45 +79,45 @@ export function ApprovalsBar({ fileId, videoSrc, castOpen: castOpenProp, onCastO
   const approveScript = async () => {
     await apiRequest("POST", `/api/files/${fileId}/approve/script`);
     queryClient.invalidateQueries({ queryKey: [`/api/files/${fileId}/readiness`] });
-    toast({ title: "Script approved", description: "AI drafting can use this dialogue." });
+    toast({ title: tx("Script approved"), description: tx("AI drafting can use this dialogue.") });
   };
   const pct = (n: number) => `${Math.round(n * 100)}%`;
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-2 text-sm bg-white dark:bg-gray-800 mb-4">
-      <span className="font-medium">Before AI drafting:</span>
+      <span className="font-medium">{tx("Before AI drafting:")}</span>
 
       <span className="flex items-center gap-1.5">
         {r.cast.approved ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
-        Cast {r.cast.approved ? "approved" : "not approved"} ({r.cast.count})
+        {tx("Cast")} {r.cast.approved ? tx("approved") : tx("not approved")} ({r.cast.count})
         <Button size="sm" variant="outline" className="h-7 text-xs ml-1" onClick={() => setCastOpen(true)}>
-          <Users className="h-3 w-3 mr-1" /> {r.cast.approved ? "Edit cast" : "Review cast"}
+          <Users className="h-3 w-3 mr-1" /> {r.cast.approved ? tx("Edit cast") : tx("Review cast")}
         </Button>
       </span>
 
       <span className="flex items-center gap-1.5">
         {!r.script.needsApproval || r.script.approved ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
         {r.script.score === null
-          ? "Dialogue: from your imported script, so no accuracy check needed"
-          : `Transcript ${pct(r.script.score)} sure (needs ${pct(r.script.threshold)})`}
-        {r.script.lowLines.length > 0 && `, ${r.script.lowLines.length} line${r.script.lowLines.length === 1 ? "" : "s"} to check`}
+          ? tx("Dialogue: from your imported script, so no accuracy check needed")
+          : tx("Transcript {{v0}} sure (needs {{v1}})", { v0: pct(r.script.score), v1: pct(r.script.threshold) })}
+        {r.script.lowLines.length > 0 && tx(", {{length}} line{{v1}} to check", { length: r.script.lowLines.length, v1: r.script.lowLines.length === 1 ? "" : "s" })}
         {r.script.needsApproval && !r.script.approved && (
-          <Button size="sm" className="h-7 text-xs ml-1" onClick={approveScript} title="Approve once you've read the dialogue and fixed the flagged lines.">
-            Approve script
+          <Button size="sm" className="h-7 text-xs ml-1" onClick={approveScript} title={tx("Approve once you've read the dialogue and fixed the flagged lines.")}>
+            {tx("Approve script")}
           </Button>
         )}
-        {r.script.needsApproval && r.script.approved && " (approved)"}
+        {r.script.needsApproval && r.script.approved && tx(" (approved)")}
       </span>
 
       {r.cast.approved && waiting > 0 && (
         <Button size="sm" variant="outline" className="h-7 text-xs border-amber-400 text-amber-800" onClick={() => setReviewOpen(true)}
-          title="These descriptions were written before the cast last changed. Get fresh drafts to compare, or keep them.">
-          {waiting} description{waiting === 1 ? "" : "s"} written before the cast changed: review
+          title={tx("These descriptions were written before the cast last changed. Get fresh drafts to compare, or keep them.")}>
+          {waiting} {tx("description")}{waiting === 1 ? "" : "s"} {tx("written before the cast changed: review")}
         </Button>
       )}
 
       <span className={`ml-auto font-medium ${r.ready ? "text-green-700" : "text-amber-700"}`}>
-        {r.ready ? "AI drafting unlocked" : "AI drafting locked"}
+        {r.ready ? tx("AI drafting unlocked") : tx("AI drafting locked")}
       </span>
 
       <CastDialog fileId={fileId} open={castOpen} onOpenChange={setCastOpen} videoSrc={videoSrc ?? null}
@@ -146,7 +147,7 @@ function MomentPlayer({ src, atMs, onDone }: { src: string; atMs: number; onDone
       onTimeUpdate={(e) => { if (e.currentTarget.currentTime * 1000 >= atMs + 3000) { e.currentTarget.pause(); onDone(); } }}
       onEnded={onDone}
       onError={onDone}
-      aria-label={`Video around ${formatClock(atMs)}`}
+      aria-label={tx("Video around {{v0}}", { v0: formatClock(atMs) })}
     />
   );
 }
@@ -161,8 +162,8 @@ function SpeakerPictures({ frames, loading, chosenMs, name, videoSrc, onChoose }
   onChoose: (ms: number) => void;
 }) {
   const [playing, setPlaying] = useState(false);
-  if (loading) return <div className="h-[84px] w-[150px] rounded bg-gray-100 animate-pulse" aria-label="Loading pictures" />;
-  if (!frames.length) return <div className="h-[84px] w-[150px] rounded bg-gray-100 text-[11px] text-gray-500 flex items-center justify-center text-center p-1">No picture (no spoken lines)</div>;
+  if (loading) return <div className="h-[84px] w-[150px] rounded bg-gray-100 animate-pulse" aria-label={tx("Loading pictures")} />;
+  if (!frames.length) return <div className="h-[84px] w-[150px] rounded bg-gray-100 text-[11px] text-gray-500 flex items-center justify-center text-center p-1">{tx("No picture (no spoken lines)")}</div>;
   const chosen = frames.find((f) => f.atMs === chosenMs) ?? frames[0];
   return (
     <div>
@@ -170,8 +171,8 @@ function SpeakerPictures({ frames, loading, chosenMs, name, videoSrc, onChoose }
         <MomentPlayer src={videoSrc} atMs={chosen.atMs} onDone={() => setPlaying(false)} />
       ) : (
         <button type="button" className="relative block group" onClick={() => videoSrc && setPlaying(true)} disabled={!videoSrc}
-          title={videoSrc ? `Play a few seconds around ${formatClock(chosen.atMs)}` : undefined}>
-          <img src={chosen.url} alt={`${name} at ${formatClock(chosen.atMs)}`} className="w-[150px] h-[84px] object-cover rounded border" />
+          title={videoSrc ? tx("Play a few seconds around {{v0}}", { v0: formatClock(chosen.atMs) }) : undefined}>
+          <img src={chosen.url} alt={tx("{{name}} at {{v1}}", { name, v1: formatClock(chosen.atMs) })} className="w-[150px] h-[84px] object-cover rounded border" />
           {videoSrc && (
             <span className="absolute inset-0 flex items-center justify-center opacity-80 group-hover:opacity-100">
               <span className="rounded-full bg-black/60 p-1.5"><Play className="h-4 w-4 text-white" aria-hidden="true" /></span>
@@ -180,17 +181,17 @@ function SpeakerPictures({ frames, loading, chosenMs, name, videoSrc, onChoose }
         </button>
       )}
       {frames.length > 1 && (
-        <div className="flex gap-1 mt-1" role="group" aria-label={`Choose a picture of ${name}`}>
+        <div className="flex gap-1 mt-1" role="group" aria-label={tx("Choose a picture of {{name}}", { name })}>
           {frames.map((f) => (
             <button
               key={f.atMs}
               type="button"
               onClick={() => { setPlaying(false); onChoose(f.atMs); }}
               aria-pressed={f.atMs === chosen.atMs}
-              title={`Picture from ${formatClock(f.atMs)}`}
+              title={tx("Picture from {{v0}}", { v0: formatClock(f.atMs) })}
               className={`rounded overflow-hidden border-2 ${f.atMs === chosen.atMs ? "border-brand-blue" : "border-transparent opacity-70 hover:opacity-100"}`}
             >
-              <img src={f.url} alt={`From ${formatClock(f.atMs)}`} className="w-[46px] h-[26px] object-cover" />
+              <img src={f.url} alt={tx("From {{v0}}", { v0: formatClock(f.atMs) })} className="w-[46px] h-[26px] object-cover" />
             </button>
           ))}
         </div>
@@ -271,7 +272,7 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
       }
       const nameFromMs = parseClock(r.from);
       if (nameFromMs === undefined) {
-        toast({ title: `${r.name || "A character"}: "name from" isn't a time`, description: "Use m:ss, e.g. 1:05, or leave it empty.", variant: "destructive" });
+        toast({ title: tx("{{v0}}: \"name from\" isn't a time", { v0: r.name || "A character" }), description: tx("Use m:ss, e.g. 1:05, or leave it empty."), variant: "destructive" });
         return;
       }
       characters.push({ id: r.id, name: r.name, note: r.note, speakerLabel: r.speakerLabel, nameFromMs, pictureMs: r.pictureMs ?? null });
@@ -293,7 +294,7 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
       toast({
-        title: andApprove ? "Cast saved and approved" : "Cast saved",
+        title: andApprove ? tx("Cast saved and approved") : tx("Cast saved"),
         description:
           (out.merged ? `${out.merged} merged. ` : "") +
           (out.relabelledLines ? `${out.relabelledLines} dialogue line(s) now show the new names. ` : "") +
@@ -302,7 +303,7 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
       onOpenChange(false);
       if (andApprove) onApproved();
     } catch (e) {
-      toast({ title: "Could not save the cast", description: friendlyError(e), variant: "destructive" });
+      toast({ title: tx("Could not save the cast"), description: friendlyError(e), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -315,11 +316,9 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>Cast</DialogTitle>
+          <DialogTitle>{tx("Cast")}</DialogTitle>
           <DialogDescription>
-            One card per person. Every AI draft uses these names and looks. Click a picture to play that moment; pick the picture
-            that shows them. If two cards are the same person, merge them (or give them the same name). "Name from" is when the
-            programme first gives the name: before that, the AI describes the person instead (Netflix rule).
+            {tx("One card per person. Every AI draft uses these names and looks. Click a picture to play that moment; pick the picture that shows them. If two cards are the same person, merge them (or give them the same name). \"Name from\" is when the programme first gives the name: before that, the AI describes the person instead (Netflix rule).")}
           </DialogDescription>
         </DialogHeader>
 
@@ -338,39 +337,39 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
                 />
                 <div className="flex-1 space-y-2 min-w-0">
                   <div className="flex items-center gap-2">
-                    <Input value={r.name} maxLength={60} onChange={(e) => update(r.id, { name: e.target.value })} onBlur={() => checkName(r.id)} aria-label="Name" />
-                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={() => setRows((p) => p.filter((x) => x.id !== r.id))} aria-label={`Remove ${r.name}`} title="Remove from the cast (their lines keep their label)">
+                    <Input value={r.name} maxLength={60} onChange={(e) => update(r.id, { name: e.target.value })} onBlur={() => checkName(r.id)} aria-label={tx("Name")} />
+                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={() => setRows((p) => p.filter((x) => x.id !== r.id))} aria-label={tx("Remove {{name}}", { name: r.name })} title={tx("Remove from the cast (their lines keep their label)")}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                   <div className="text-[11px] text-gray-600">
-                    {linesOf(r.id)} line{linesOf(r.id) === 1 ? "" : "s"}
-                    {r.speakerLabel && r.speakerLabel !== r.name && <> · transcript: {r.speakerLabel}</>}
+                    {linesOf(r.id)} {tx("line")}{linesOf(r.id) === 1 ? "" : "s"}
+                    {r.speakerLabel && r.speakerLabel !== r.name && <> {tx("· transcript:")} {r.speakerLabel}</>}
                   </div>
-                  <Input value={r.note} maxLength={200} placeholder="Looks, e.g. bald, goatee, wire glasses" onChange={(e) => update(r.id, { note: e.target.value })} aria-label="Looks" />
+                  <Input value={r.note} maxLength={200} placeholder={tx("Looks, e.g. bald, goatee, wire glasses")} onChange={(e) => update(r.id, { note: e.target.value })} aria-label={tx("Looks")} />
                   <div className="flex items-center gap-2">
                     <label className="text-xs text-gray-600 flex items-center gap-1">
-                      Name from
-                      <Input className="h-8 w-20" value={r.from} placeholder="start" onChange={(e) => update(r.id, { from: e.target.value })} aria-label="Name from" />
+                      {tx("Name from")}
+                      <Input className="h-8 w-20" value={r.from} placeholder={tx("start")} onChange={(e) => update(r.id, { from: e.target.value })} aria-label={tx("Name from")} />
                     </label>
                     {active.length > 1 && (
                       <select
                         className="h-8 rounded border border-gray-300 text-xs px-1 ml-auto max-w-[160px]"
                         value=""
                         onChange={(e) => e.target.value && setAskMerge({ from: r.id, into: e.target.value })}
-                        aria-label={`Merge ${r.name} into another character`}
+                        aria-label={tx("Merge {{name}} into another character", { name: r.name })}
                       >
-                        <option value="">Same person as…</option>
-                        {active.filter((o) => o.id !== r.id).map((o) => <option key={o.id} value={o.id}>{o.name || "(no name)"}</option>)}
+                        <option value="">{tx("Same person as…")}</option>
+                        {active.filter((o) => o.id !== r.id).map((o) => <option key={o.id} value={o.id}>{o.name || tx("(no name)")}</option>)}
                       </select>
                     )}
                   </div>
                   {mergedHere.length > 0 && (
                     <div className="text-[11px] text-gray-700 flex flex-wrap items-center gap-1">
-                      <GitMerge className="h-3 w-3" aria-hidden="true" /> Merging in:
+                      <GitMerge className="h-3 w-3" aria-hidden="true" /> {tx("Merging in:")}
                       {mergedHere.map((f) => (
                         <button key={f} type="button" className="underline inline-flex items-center gap-0.5"
-                          onClick={() => setMerges((m) => { const n = { ...m }; delete n[f]; return n; })} title="Undo this merge">
+                          onClick={() => setMerges((m) => { const n = { ...m }; delete n[f]; return n; })} title={tx("Undo this merge")}>
                           {nameOf(f)} <Undo2 className="h-3 w-3" aria-hidden="true" />
                         </button>
                       ))}
@@ -386,28 +385,27 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
             className="self-start"
             onClick={() => setRows((p) => [...p, { id: `c${Date.now()}`, name: "", note: "", speakerLabel: null, nameFromMs: null, from: "" }])}
           >
-            <Plus className="h-4 w-4 mr-1" /> Add a character
+            <Plus className="h-4 w-4 mr-1" /> {tx("Add a character")}
           </Button>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" disabled={saving} onClick={() => save(false)}>Save</Button>
-          <Button disabled={saving} onClick={() => save(true)}>Save and approve</Button>
+          <Button variant="outline" disabled={saving} onClick={() => save(false)}>{tx("Save")}</Button>
+          <Button disabled={saving} onClick={() => save(true)}>{tx("Save and approve")}</Button>
         </DialogFooter>
       </DialogContent>
 
       <AlertDialog open={!!askMerge} onOpenChange={(o) => !o && setAskMerge(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Same person?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Same person?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {askMerge && <>Merge <strong>{original(askMerge.from)?.name ?? nameOf(askMerge.from)}</strong> into <strong>{nameOf(askMerge.into)}</strong>? Their dialogue lines
-              will show {nameOf(askMerge.into)}, and the cast keeps one card. Nothing changes until you click Save; you can undo it before then.</>}
+              {askMerge && <>{tx("Merge")} <strong>{original(askMerge.from)?.name ?? nameOf(askMerge.from)}</strong> {tx("into")} <strong>{nameOf(askMerge.into)}</strong>{tx("? Their dialogue lines will show")} {nameOf(askMerge.into)}{tx(", and the cast keeps one card. Nothing changes until you click Save; you can undo it before then.")}</>}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>No, keep them separate</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (askMerge) merge(askMerge.from, askMerge.into); setAskMerge(null); }}>Merge</AlertDialogAction>
+            <AlertDialogCancel>{tx("No, keep them separate")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (askMerge) merge(askMerge.from, askMerge.into); setAskMerge(null); }}>{tx("Merge")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -458,7 +456,7 @@ function ReviewBeforeCastDialog({ fileId, open, onOpenChange, items }: {
   const keepAll = async () => {
     for (const it of items) await apiRequest("POST", `/api/script/${fileId}/segments/${it.id}/keep`);
     refresh();
-    toast({ title: "Kept as written", description: `${items.length} description(s) unchanged.` });
+    toast({ title: tx("Kept as written"), description: tx("{{length}} description(s) unchanged.", { length: items.length }) });
     onOpenChange(false);
   };
 
@@ -466,10 +464,9 @@ function ReviewBeforeCastDialog({ fileId, open, onOpenChange, items }: {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Descriptions written before the cast changed</DialogTitle>
+          <DialogTitle>{tx("Descriptions written before the cast changed")}</DialogTitle>
           <DialogDescription>
-            These were written with the old names or looks. Get a fresh draft that uses the new cast and choose which to keep.
-            Your text is only replaced when you click "Use new". Each fresh draft costs a little AI.
+            {tx("These were written with the old names or looks. Get a fresh draft that uses the new cast and choose which to keep. Your text is only replaced when you click \"Use new\". Each fresh draft costs a little AI.")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
@@ -481,29 +478,29 @@ function ReviewBeforeCastDialog({ fileId, open, onOpenChange, items }: {
                 <div className="text-xs text-gray-600 mb-1 font-mono">{formatClock(it.startMs)} → {formatClock(it.endMs)}</div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <div className="text-[11px] font-medium text-gray-600">Now</div>
+                    <div className="text-[11px] font-medium text-gray-600">{tx("Now")}</div>
                     <p>{it.description}</p>
                   </div>
                   <div>
-                    <div className="text-[11px] font-medium text-gray-600">Fresh draft</div>
-                    {d === undefined && <p className="text-gray-500">Not drafted yet.</p>}
-                    {d === "loading" && <p className="text-gray-500">Drafting…</p>}
+                    <div className="text-[11px] font-medium text-gray-600">{tx("Fresh draft")}</div>
+                    {d === undefined && <p className="text-gray-500">{tx("Not drafted yet.")}</p>}
+                    {d === "loading" && <p className="text-gray-500">{tx("Drafting…")}</p>}
                     {ready && <p>{d}</p>}
                     {d && typeof d === "object" && <p className="text-red-700">{d.error}</p>}
                   </div>
                 </div>
                 <div className="flex gap-2 mt-2">
-                  {!ready && <Button size="sm" variant="outline" className="h-7 text-xs" disabled={d === "loading"} onClick={() => draft(it.id)}>Draft fresh</Button>}
-                  {ready && <Button size="sm" className="h-7 text-xs" onClick={() => useNew(it.id, d as string)}>Use new</Button>}
-                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => keep(it.id)}>Keep as written</Button>
+                  {!ready && <Button size="sm" variant="outline" className="h-7 text-xs" disabled={d === "loading"} onClick={() => draft(it.id)}>{tx("Draft fresh")}</Button>}
+                  {ready && <Button size="sm" className="h-7 text-xs" onClick={() => useNew(it.id, d as string)}>{tx("Use new")}</Button>}
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => keep(it.id)}>{tx("Keep as written")}</Button>
                 </div>
               </div>
             );
           })}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={keepAll}>Keep all as written</Button>
-          <Button onClick={draftAll}>Draft fresh for all</Button>
+          <Button variant="outline" onClick={keepAll}>{tx("Keep all as written")}</Button>
+          <Button onClick={draftAll}>{tx("Draft fresh for all")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -8,6 +8,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { checkFit, estimateSpeakingSeconds, maxCharsForGap } from "@shared/timing";
 
+import { t as tx } from "@/i18n";
 interface AISuggestion {
   id: string;
   description: string;
@@ -91,8 +92,8 @@ export function AISuggestionPanel({
     } catch (error) {
       console.error('Error generating suggestions:', error);
       toast({
-        title: "Generation Failed",
-        description: "Could not generate AI suggestions. Please try again.",
+        title: tx("Generation Failed"),
+        description: tx("Could not generate AI suggestions. Please try again."),
         variant: "destructive"
       });
     } finally {
@@ -116,15 +117,15 @@ export function AISuggestionPanel({
       if (data.success) {
         setCustomDescription(data.improved);
         toast({
-          title: "Description Improved",
-          description: `Enhanced with ${data.changes.length} improvements`,
+          title: tx("Description Improved"),
+          description: tx("Enhanced with {{length}} improvements", { length: data.changes.length }),
         });
       }
     } catch (error) {
       console.error('Error improving description:', error);
       toast({
-        title: "Improvement Failed",
-        description: "Could not improve description. Please try again.",
+        title: tx("Improvement Failed"),
+        description: tx("Could not improve description. Please try again."),
         variant: "destructive"
       });
     } finally {
@@ -177,7 +178,7 @@ export function AISuggestionPanel({
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center space-x-3">
               <Wand2 className="w-6 h-6 text-purple-600" />
-              <h2 className="text-xl font-semibold">AI Audio Description Suggestions</h2>
+              <h2 className="text-xl font-semibold">{tx("AI Audio Description Suggestions")}</h2>
             </div>
             <Button variant="ghost" onClick={onClose}>×</Button>
           </div>
@@ -186,15 +187,15 @@ export function AISuggestionPanel({
           <div className="bg-gray-50 p-4 rounded-lg mb-6">
             <div className="grid grid-cols-3 gap-4 text-sm">
               <div>
-                <span className="font-medium">Gap Duration:</span>
+                <span className="font-medium">{tx("Gap Duration:")}</span>
                 <span className="ml-2">{availableTime.toFixed(1)}s</span>
               </div>
               <div>
-                <span className="font-medium">Max Characters:</span>
+                <span className="font-medium">{tx("Max Characters:")}</span>
                 <span className="ml-2">{maxCharsForGap(availableTime)}</span>
               </div>
               <div>
-                <span className="font-medium">Time Range:</span>
+                <span className="font-medium">{tx("Time Range:")}</span>
                 <span className="ml-2">{gapStart}s - {gapEnd}s</span>
               </div>
             </div>
@@ -203,7 +204,7 @@ export function AISuggestionPanel({
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <RefreshCw className="w-8 h-8 animate-spin text-purple-600 mr-3" />
-              <span className="text-lg">Generating AI suggestions...</span>
+              <span className="text-lg">{tx("Generating AI suggestions...")}</span>
             </div>
           ) : analysis ? (
             <div className="space-y-6">
@@ -212,14 +213,14 @@ export function AISuggestionPanel({
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center">
                     <Lightbulb className="w-5 h-5 mr-2 text-yellow-500" />
-                    Scene Analysis
+                    {tx("Scene Analysis")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-gray-700 mb-4">{analysis.sceneContext}</p>
                   <div className="flex space-x-4 text-sm">
-                    <Badge variant="outline">Style: {analysis.recommendedStyle}</Badge>
-                    <Badge variant="outline">Available: {analysis.timingAnalysis.availableTime}s</Badge>
+                    <Badge variant="outline">{tx("Style:")} {analysis.recommendedStyle}</Badge>
+                    <Badge variant="outline">{tx("Available:")} {analysis.timingAnalysis.availableTime}s</Badge>
                   </div>
                 </CardContent>
               </Card>
@@ -262,7 +263,7 @@ export function AISuggestionPanel({
                     <CardContent>
                       <p className="text-sm text-gray-700 mb-3">{suggestion.description}</p>
                       <div className="flex justify-between text-xs text-gray-500">
-                        <span>{suggestion.wordCount} words</span>
+                        <span>{suggestion.wordCount} {tx("words")}</span>
                         <span>{suggestion.estimatedDuration.toFixed(1)}s</span>
                       </div>
                       <p className="text-xs text-gray-600 mt-2 italic">{suggestion.reasoning}</p>
@@ -275,7 +276,7 @@ export function AISuggestionPanel({
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center justify-between">
-                    <span>Edit & Customize</span>
+                    <span>{tx("Edit & Customize")}</span>
                     <div className="flex space-x-2">
                       <Button 
                         size="sm" 
@@ -284,11 +285,11 @@ export function AISuggestionPanel({
                         disabled={!currentDescription || isLoading}
                       >
                         <Wand2 className="w-4 h-4 mr-1" />
-                        Improve Current
+                        {tx("Improve Current")}
                       </Button>
                       <Button size="sm" onClick={generateSuggestions} disabled={isLoading}>
                         <RefreshCw className="w-4 h-4 mr-1" />
-                        Regenerate
+                        {tx("Regenerate")}
                       </Button>
                     </div>
                   </CardTitle>
@@ -298,34 +299,34 @@ export function AISuggestionPanel({
                     value={customDescription}
                     onChange={(e) => setCustomDescription(e.target.value)}
                     className="min-h-[100px] mb-4"
-                    placeholder="Edit the selected description or write your own..."
+                    placeholder={tx("Edit the selected description or write your own...")}
                   />
                   
                   {/* Timing Analysis */}
                   <div className="bg-gray-50 p-3 rounded mb-4">
                     <div className="grid grid-cols-3 gap-4 text-sm">
                       <div>
-                        <span className="font-medium">Words:</span>
+                        <span className="font-medium">{tx("Words:")}</span>
                         <span className="ml-2">
                           {customDescription.trim().split(/\s+/).filter(w => w.length > 0).length}
                         </span>
                       </div>
                       <div>
-                        <span className="font-medium">Est. Duration:</span>
+                        <span className="font-medium">{tx("Est. Duration:")}</span>
                         <span className="ml-2">
                           {estimateSpeakingSeconds(customDescription).toFixed(1)}s
                         </span>
                       </div>
                       <div>
-                        <span className="font-medium">Timing:</span>
+                        <span className="font-medium">{tx("Timing:")}</span>
                         <span className={`ml-2 ${
                           checkFit(customDescription, availableTime).fits
                             ? 'text-green-600' 
                             : 'text-red-600'
                         }`}>
                           {checkFit(customDescription, availableTime).fits
-                            ? 'Good' 
-                            : 'Too Long'
+                            ? tx("Good") 
+                            : tx("Too Long")
                           }
                         </span>
                       </div>
@@ -335,14 +336,14 @@ export function AISuggestionPanel({
                   {/* Actions */}
                   <div className="flex justify-end space-x-3">
                     <Button variant="outline" onClick={onClose}>
-                      Cancel
+                      {tx("Cancel")}
                     </Button>
                     <Button 
                       onClick={handleApply}
                       disabled={!customDescription.trim()}
                       className="bg-purple-600 hover:bg-purple-700"
                     >
-                      Apply Description
+                      {tx("Apply Description")}
                     </Button>
                   </div>
                 </CardContent>
@@ -350,7 +351,7 @@ export function AISuggestionPanel({
             </div>
           ) : (
             <div className="text-center py-8">
-              <p className="text-gray-500">No suggestions available. Please try again.</p>
+              <p className="text-gray-500">{tx("No suggestions available. Please try again.")}</p>
             </div>
           )}
         </div>

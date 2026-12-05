@@ -10,6 +10,7 @@ import { Upload, FileVideo, FileAudio, Play, X, AlertCircle, CheckCircle, Loader
 import { useToast } from "@/hooks/use-toast";
 import { validateFile, formatFileSize } from "@shared/utils";
 
+import { t as tx } from "@/i18n";
 interface UploadProgress {
   stage: 'upload' | 'transcription' | 'completed' | 'error';
   progress: number;
@@ -99,8 +100,8 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
     },
     onSuccess: () => {
       toast({
-        title: "Upload successful",
-        description: "File added to library. Check the Library section below.",
+        title: tx("Upload successful"),
+        description: tx("File added to library. Check the Library section below."),
       });
       queryClient.invalidateQueries({ queryKey: ["/api/files"] });
       queryClient.invalidateQueries({ queryKey: ["/api/storage/usage"] });
@@ -114,7 +115,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
     onError: (error: Error) => {
       setUploadProgress({ stage: 'error', progress: 0, message: friendlyError(error) });
       toast({
-        title: "Upload failed",
+        title: tx("Upload failed"),
         description: friendlyError(error),
         variant: "destructive",
       });
@@ -130,7 +131,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
     const validation = validateFile(file);
     if (!validation.valid) {
       toast({
-        title: "Invalid file",
+        title: tx("Invalid file"),
         description: validation.error,
         variant: "destructive",
       });
@@ -157,7 +158,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
       setMediaPreview(preview);
     } catch (error) {
       toast({
-        title: "Invalid media file",
+        title: tx("Invalid media file"),
         description: friendlyError(error, "Could not process media file"),
         variant: "destructive",
       });
@@ -217,16 +218,16 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                   : 'border-gray-300 bg-white hover:border-brand-blue hover:bg-blue-50/40'
               } ${uploadMutation.isPending ? 'pointer-events-none opacity-50' : ''}`}
             >
-              <input {...getInputProps()} aria-label="Upload video" />
+              <input {...getInputProps()} aria-label={tx("Upload video")} />
               <div className="w-12 h-12 shrink-0 rounded-full bg-brand-tint flex items-center justify-center" aria-hidden="true">
                 <Upload className="w-6 h-6 text-brand-blue-strong" />
               </div>
               <div className="min-w-0 flex-1 text-left">
                 <h3 className="font-medium text-gray-900">
-                  {isDragActive ? 'Drop your video here' : 'Upload video'}
+                  {isDragActive ? tx("Drop your video here") : tx("Upload video")}
                 </h3>
-                <p className="text-sm text-gray-600">Drag a file here, or click to choose one.</p>
-                <p className="text-xs text-gray-500 mt-0.5">MP4, MOV, AVI, MP3, WAV or OGG · up to 500 MB and 15 minutes</p>
+                <p className="text-sm text-gray-600">{tx("Drag a file here, or click to choose one.")}</p>
+                <p className="text-xs text-gray-500 mt-0.5">{tx("MP4, MOV, AVI, MP3, WAV or OGG · up to 500 MB and 15 minutes")}</p>
               </div>
             </div>
           )}
@@ -285,10 +286,10 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                   className="flex items-center space-x-2"
                 >
                   <Play className="w-4 h-4" />
-                  <span>Add to Library</span>
+                  <span>{tx("Add to Library")}</span>
                 </Button>
                 <Button variant="outline" onClick={clearPreview}>
-                  Cancel
+                  {tx("Cancel")}
                 </Button>
               </div>
             </div>
@@ -299,7 +300,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
             <div className="border rounded-lg p-4">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-medium text-gray-900">Processing {mediaPreview?.file.name}</h4>
+                  <h4 className="font-medium text-gray-900">{tx("Processing")} {mediaPreview?.file.name}</h4>
                   {uploadProgress.stage === 'completed' && (
                     <Button variant="ghost" size="sm" onClick={clearPreview}>
                       <X className="w-4 h-4" />
@@ -344,14 +345,14 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                 {uploadProgress.stage === 'error' && (
                   <div className="flex items-center space-x-2 text-red-600">
                     <AlertCircle className="w-4 h-4" />
-                    <span className="text-sm">Upload failed. Please try again.</span>
+                    <span className="text-sm">{tx("Upload failed. Please try again.")}</span>
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handleUpload()}
                       className="ml-auto"
                     >
-                      Retry
+                      {tx("Retry")}
                     </Button>
                   </div>
                 )}

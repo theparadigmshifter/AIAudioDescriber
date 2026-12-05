@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { checkFit } from "@shared/timing";
 
+import { t as tx } from "@/i18n";
 interface TimingValidatorProps {
   description: string;
   /** Length of the gap in seconds (the safety buffer is applied by checkFit). */
@@ -33,7 +34,7 @@ export function TimingValidator({
       <div className={`flex items-center space-x-2 text-green-600 ${className}`}>
         <CheckCircle className="w-4 h-4" />
         <span className="text-xs">
-          {estimatedDuration.toFixed(1)}s / {maxAllowedTime.toFixed(1)}s available
+          {estimatedDuration.toFixed(1)}s / {maxAllowedTime.toFixed(1)}{tx("s available")}
         </span>
       </div>
     );
@@ -44,7 +45,7 @@ export function TimingValidator({
       {hasIssues && (
         <div className="flex items-center space-x-2 text-amber-600">
           <AlertTriangle className="w-4 h-4" />
-          <span className="text-xs font-medium">Timing Issues Detected</span>
+          <span className="text-xs font-medium">{tx("Timing Issues Detected")}</span>
         </div>
       )}
       
@@ -53,14 +54,14 @@ export function TimingValidator({
         {isTooLong && (
           <Badge variant="destructive" className="text-xs">
             <Clock className="w-3 h-3 mr-1" />
-            {estimatedDuration.toFixed(1)}s exceeds {maxAllowedTime.toFixed(1)}s limit
+            {estimatedDuration.toFixed(1)}{tx("s exceeds")} {maxAllowedTime.toFixed(1)}{tx("s limit")}
           </Badge>
         )}
         
         {/* Character count warning */}
         {isTooManyChars && (
           <Badge variant="destructive" className="text-xs">
-            {fit.charCount}/{characterLimit} chars
+            {fit.charCount}/{characterLimit} {tx("chars")}
           </Badge>
         )}
         
@@ -72,14 +73,14 @@ export function TimingValidator({
             onClick={onAutoTruncate}
             className="h-6 text-xs px-2"
           >
-            Trim to fit
+            {tx("Trim to fit")}
           </Button>
         )}
       </div>
       
       {/* Timing details */}
       <div className="text-xs text-gray-500">
-        Available: {maxAllowedTime.toFixed(1)}s | Characters: {fit.charCount}/{characterLimit} | Est. duration: {estimatedDuration.toFixed(1)}s
+        {tx("Available:")} {maxAllowedTime.toFixed(1)}{tx("s | Characters:")} {fit.charCount}/{characterLimit} {tx("| Est. duration:")} {estimatedDuration.toFixed(1)}s
       </div>
     </div>
   );

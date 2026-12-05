@@ -14,6 +14,7 @@ import { friendlyError } from "@shared/friendly-error";
 import { CheckCircle, AlertTriangle, Play, Trash2, Check, Volume2, Lock } from "lucide-react";
 import { pronunciationsIn } from "@shared/pronunciation";
 
+import { t as tx } from "@/i18n";
 interface Take {
   id: number; number: number; voice: string; baseSpeed: number; speed: number;
   durationMs: number; availableMs: number | null; fits: boolean; text: string; pronunciationsUsed: boolean; createdAt: string;
@@ -47,7 +48,7 @@ export function TakesDialog({ fileId, segmentId, voiceLabel, onClose, lockedTake
     try {
       await playFrom(`/api/script/${fileId}/takes/${t.id}/play`);
     } catch (e) {
-      toast({ title: "Could not play this take", description: friendlyError(e), variant: "destructive" });
+      toast({ title: tx("Could not play this take"), description: friendlyError(e), variant: "destructive" });
     } finally {
       setPlaying(null);
     }
@@ -57,16 +58,16 @@ export function TakesDialog({ fileId, segmentId, voiceLabel, onClose, lockedTake
     <Dialog open={segmentId !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Takes</DialogTitle>
-          <DialogDescription>Every time you click Listen, a take is kept here (newest first). Lock the one the final render should use.</DialogDescription>
+          <DialogTitle>{tx("Takes")}</DialogTitle>
+          <DialogDescription>{tx("Every time you click Listen, a take is kept here (newest first). Lock the one the final render should use.")}</DialogDescription>
         </DialogHeader>
         {takes.length === 0 ? (
-          <p className="text-sm text-gray-600">No takes yet. Click Listen to make one.</p>
+          <p className="text-sm text-gray-600">{tx("No takes yet. Click Listen to make one.")}</p>
         ) : (
           <ul className="divide-y text-sm max-h-80 overflow-auto">
             {takes.map((t) => (
               <li key={t.id} className="py-2 flex items-start gap-3">
-                <Button size="sm" variant="outline" className="h-7 shrink-0" onClick={() => play(t)} disabled={playing !== null} aria-label={`Play take ${t.number}`}>
+                <Button size="sm" variant="outline" className="h-7 shrink-0" onClick={() => play(t)} disabled={playing !== null} aria-label={tx("Play take {{number}}", { number: t.number })}>
                   <Play className="h-3 w-3 mr-1" aria-hidden="true" /> {playing === t.id ? "…" : `#${t.number}`}
                 </Button>
                 <div className="min-w-0 flex-1">
@@ -74,22 +75,22 @@ export function TakesDialog({ fileId, segmentId, voiceLabel, onClose, lockedTake
                   <div className="text-xs text-gray-600 flex flex-wrap gap-x-2 items-center">
                     <span>{voiceLabel(t.voice)}</span>
                     <span>· {pct(t.baseSpeed)}</span>
-                    {t.speed > t.baseSpeed + 0.005 && <span>· sped up to fit ({pct(t.speed)})</span>}
-                    {t.pronunciationsUsed && <span>· pronunciations used</span>}
+                    {t.speed > t.baseSpeed + 0.005 && <span>{tx("· sped up to fit (")}{pct(t.speed)})</span>}
+                    {t.pronunciationsUsed && <span>{tx("· pronunciations used")}</span>}
                     <span className={`flex items-center gap-1 ${t.fits ? "text-green-700" : "text-amber-700"}`}>
                       · {t.fits ? <CheckCircle className="h-3 w-3" aria-hidden="true" /> : <AlertTriangle className="h-3 w-3" aria-hidden="true" />}
-                      {(t.durationMs / 1000).toFixed(1)} s{t.availableMs !== null && ` of ${(t.availableMs / 1000).toFixed(1)} s`}
+                      {(t.durationMs / 1000).toFixed(1)} s{t.availableMs !== null && tx(" of {{v0}} s", { v0: (t.availableMs / 1000).toFixed(1) })}
                     </span>
                   </div>
                 </div>
                 {lockedTakeId === t.id ? (
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-night px-2 py-0.5 text-[11px] font-medium text-white">
-                    <Lock className="h-3 w-3" aria-hidden="true" /> Locked
+                    <Lock className="h-3 w-3" aria-hidden="true" /> {tx("Locked")}
                   </span>
                 ) : onLock && !locked ? (
                   <Button size="sm" variant="ghost" className="h-7 shrink-0 text-xs" onClick={() => onLock(t.id)}
-                    title="Use this take in the final render. It must read the line as written now." aria-label={`Lock take ${t.number}`}>
-                    <Lock className="h-3 w-3 mr-1" aria-hidden="true" /> Lock
+                    title={tx("Use this take in the final render. It must read the line as written now.")} aria-label={tx("Lock take {{number}}", { number: t.number })}>
+                    <Lock className="h-3 w-3 mr-1" aria-hidden="true" /> {tx("Lock")}
                   </Button>
                 ) : null}
               </li>
@@ -121,16 +122,16 @@ export function PronunciationsDialog({ open, startWord, onClose, onAdded, line, 
     try {
       const res = await apiRequest("POST", "/api/pronunciations", { word, sayAs });
       const out = await res.json();
-      toast({ title: out.replaced ? "Pronunciation updated" : "Pronunciation added", description: `"${word}" will be said as "${sayAs}". The written text stays as it is.` });
+      toast({ title: out.replaced ? tx("Pronunciation updated") : tx("Pronunciation added"), description: tx("\"{{word}}\" will be said as \"{{sayAs}}\". The written text stays as it is.", { word, sayAs }) });
       setWord(""); setSayAs(""); refresh(); onAdded?.();
       wordBox.current?.focus(); // ready for the next one (and Esc still closes)
     } catch (e) {
-      toast({ title: "Could not add it", description: friendlyError(e), variant: "destructive" });
+      toast({ title: tx("Could not add it"), description: friendlyError(e), variant: "destructive" });
     }
   };
   const remove = async (id: number) => {
     try { await apiRequest("DELETE", `/api/pronunciations/${id}`); refresh(); }
-    catch (e) { toast({ title: "Could not remove it", description: friendlyError(e), variant: "destructive" }); }
+    catch (e) { toast({ title: tx("Could not remove it"), description: friendlyError(e), variant: "destructive" }); }
   };
   const list = data?.pronunciations ?? [];
   const usedHere = new Set(line ? pronunciationsIn(line, list).map((p) => p.id) : []);
@@ -140,34 +141,33 @@ export function PronunciationsDialog({ open, startWord, onClose, onAdded, line, 
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>My pronunciations</DialogTitle>
+          <DialogTitle>{tx("My pronunciations")}</DialogTitle>
           <DialogDescription>
-            Tell the voice how to say a word or short phrase. Only the audio changes; your written descriptions stay exactly as written.
-            Use a phrase when a word can be said two ways, e.g. "bows his head" → "bowz his head" (like "cows"), but "ties two bows" stays.
+            {tx("Tell the voice how to say a word or short phrase. Only the audio changes; your written descriptions stay exactly as written. Use a phrase when a word can be said two ways, e.g. \"bows his head\" → \"bowz his head\" (like \"cows\"), but \"ties two bows\" stays.")}
           </DialogDescription>
         </DialogHeader>
         {line !== undefined && (
           <div className="rounded-md bg-gray-50 px-3 py-2 text-sm">
-            <div className="text-[11px] font-medium text-gray-600">This line</div>
-            <p className="text-gray-900">{line || <span className="italic text-gray-500">(empty)</span>}</p>
+            <div className="text-[11px] font-medium text-gray-600">{tx("This line")}</div>
+            <p className="text-gray-900">{line || <span className="italic text-gray-500">{tx("(empty)")}</span>}</p>
             <p className="mt-1 text-xs text-gray-600">
               {usedHere.size
-                ? `${usedHere.size} saved fix${usedHere.size > 1 ? "es apply" : " applies"} to it automatically.`
-                : "No saved fix applies yet. Click a saved fix to start from it, or add a new one."}
+                ? (usedHere.size > 1 ? tx("{{size}} saved fixes apply to it automatically.", { size: usedHere.size }) : tx("1 saved fix applies to it automatically."))
+                : tx("No saved fix applies yet. Click a saved fix to start from it, or add a new one.")}
             </p>
           </div>
         )}
         <form className="flex flex-wrap gap-2 items-end" onSubmit={(e) => { e.preventDefault(); if (word.trim() && sayAs.trim()) add(); }}>
-          <label className="text-xs text-gray-700 flex-1 min-w-[10rem]">Written
-            <Input ref={wordBox} value={word} onChange={(e) => setWord(e.target.value)} placeholder="bows his head" maxLength={60} />
+          <label className="text-xs text-gray-700 flex-1 min-w-[10rem]">{tx("Written")}
+            <Input ref={wordBox} value={word} onChange={(e) => setWord(e.target.value)} placeholder={tx("bows his head")} maxLength={60} />
           </label>
-          <label className="text-xs text-gray-700 flex-1 min-w-[10rem]">Say it like
-            <Input value={sayAs} onChange={(e) => setSayAs(e.target.value)} placeholder="bowz his head" maxLength={80} />
+          <label className="text-xs text-gray-700 flex-1 min-w-[10rem]">{tx("Say it like")}
+            <Input value={sayAs} onChange={(e) => setSayAs(e.target.value)} placeholder={tx("bowz his head")} maxLength={80} />
           </label>
-          <Button type="submit" disabled={!word.trim() || !sayAs.trim()}>Add</Button>
+          <Button type="submit" disabled={!word.trim() || !sayAs.trim()}>{tx("Add")}</Button>
         </form>
         {list.length === 0 ? (
-          <p className="text-sm text-gray-600">None yet.</p>
+          <p className="text-sm text-gray-600">{tx("None yet.")}</p>
         ) : (
           <ul className="divide-y text-sm max-h-60 overflow-auto">
             {shown.map((p) => (
@@ -176,16 +176,16 @@ export function PronunciationsDialog({ open, startWord, onClose, onAdded, line, 
                   type="button"
                   className="flex-1 rounded px-1 text-left hover:bg-gray-50 focus-visible:outline focus-visible:outline-2"
                   onClick={() => { setWord(p.word); setSayAs(p.sayAs); wordBox.current?.focus(); }}
-                  title="Start from this fix: edit it to match this line, then Add"
+                  title={tx("Start from this fix: edit it to match this line, then Add")}
                 >
                   <b>{p.word}</b> → {p.sayAs}
                 </button>
                 {usedHere.has(p.id) && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-800">
-                    <Check className="h-3 w-3" aria-hidden="true" /> Used on this line
+                    <Check className="h-3 w-3" aria-hidden="true" /> {tx("Used on this line")}
                   </span>
                 )}
-                <Button size="sm" variant="ghost" className="h-7" onClick={() => remove(p.id)} aria-label={`Remove ${p.word}`}>
+                <Button size="sm" variant="ghost" className="h-7" onClick={() => remove(p.id)} aria-label={tx("Remove {{word}}", { word: p.word })}>
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               </li>
@@ -194,9 +194,9 @@ export function PronunciationsDialog({ open, startWord, onClose, onAdded, line, 
         )}
         {onSaveAndListen && (
           <DialogFooter>
-            <Button variant="outline" onClick={onClose}>Close</Button>
+            <Button variant="outline" onClick={onClose}>{tx("Close")}</Button>
             <Button onClick={onSaveAndListen} disabled={!line?.trim()}>
-              <Volume2 className="h-4 w-4 mr-1" aria-hidden="true" /> Save and make a new take
+              <Volume2 className="h-4 w-4 mr-1" aria-hidden="true" /> {tx("Save and make a new take")}
             </Button>
           </DialogFooter>
         )}

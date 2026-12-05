@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileAudio, Loader2, VideoOff } from "lucide-react";
 
+import { t as tx } from "@/i18n";
 /**
  * A Library card's video, with the browser's own play controls. The private
  * (presigned) link is asked for only once the card scrolls into view, and the
@@ -41,17 +42,17 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
       {failed || url === null ? (
         <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70">
           <VideoOff className="h-8 w-8" aria-hidden="true" />
-          <span className="text-xs">{url === null ? "The video is no longer stored" : "Preview isn't available"}</span>
+          <span className="text-xs">{url === null ? tx("The video is no longer stored") : tx("Preview isn't available")}</span>
         </div>
       ) : url === undefined ? (
         <div className="flex h-full items-center justify-center text-white/60" role="status">
           <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
-          <span className="sr-only">Loading preview</span>
+          <span className="sr-only">{tx("Loading preview")}</span>
         </div>
       ) : isAudio ? (
         <div className="flex h-full flex-col items-center justify-center gap-3 px-4">
           <FileAudio className="h-10 w-10 text-brand-cyan" aria-hidden="true" />
-          <audio src={url} controls preload="none" className="w-full" aria-label={`Play ${title}`} onError={() => setFailed(true)} />
+          <audio src={url} controls preload="none" className="w-full" aria-label={tx("Play {{title}}", { title })} onError={() => setFailed(true)} />
         </div>
       ) : (
         <video
@@ -60,7 +61,7 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
           preload="metadata"
           playsInline
           className="h-full w-full object-contain"
-          aria-label={`Preview of ${title}`}
+          aria-label={tx("Preview of {{title}}", { title })}
           onError={() => setFailed(true)}
         />
       )}

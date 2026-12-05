@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+import { t as tx } from "@/i18n";
 /** How often an open tab asks which build the server runs. */
 const CHECK_EVERY_MS = 5 * 60 * 1000;
 
@@ -47,9 +48,9 @@ export function UpdateNotice() {
   if (!newer) return null;
   return (
     <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-3 rounded-lg border bg-white px-4 py-2 shadow-lg text-sm">
-      <span>A new version is available</span>
+      <span>{tx("A new version is available")}</span>
       <Button size="sm" className="h-7" onClick={() => window.location.reload()}>
-        <RefreshCw className="h-3.5 w-3.5 mr-1" aria-hidden="true" /> Reload
+        <RefreshCw className="h-3.5 w-3.5 mr-1" aria-hidden="true" /> {tx("Reload")}
       </Button>
     </div>
   );

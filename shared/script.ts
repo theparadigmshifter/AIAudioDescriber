@@ -148,6 +148,22 @@ export function buildSrt(rows: ScriptSegment[], mode: "ad" | "full"): string {
     .join("\n");
 }
 
+/**
+ * The descriptions as a WebVTT "descriptions" track (WCAG technique H96):
+ * a web player loads it with <track kind="descriptions"> and a screen reader
+ * or the browser's voice reads each cue. Text is copied exactly as written.
+ */
+export function buildWebVttDescriptions(rows: ScriptSegment[]): string {
+  const cues = [...rows]
+    .sort((a, b) => a.startMs - b.startMs || a.order - b.order)
+    .filter((r) => r.type === "ad" && r.description.trim())
+    .map((r, i) => {
+      const text = r.description.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return `${i + 1}\n${clock(r.startMs)} --> ${clock(r.endMs)}\n${text}\n`;
+    });
+  return ["WEBVTT", "", ...cues].join("\n");
+}
+
 /** Readable clock time, e.g. 01:02:03.450 (hours always shown). */
 function clock(ms: number): string {
   return formatSrtTime(ms).replace(",", ".");

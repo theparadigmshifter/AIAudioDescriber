@@ -11,6 +11,7 @@ import NotFound from "@/pages/not-found";
 import Testers from "@/pages/testers";
 import { AuthGate } from "@/components/auth-gate";
 import { UpdateNotice } from "@/components/update-notice";
+import { useTranslation } from "react-i18next";
 
 function Router() {
   return (
@@ -25,6 +26,8 @@ function Router() {
 }
 
 function App() {
+  // Re-draw every page when the language changes (texts are translated as they are drawn).
+  const { i18n } = useTranslation();
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
@@ -32,7 +35,7 @@ function App() {
         <UpdateNotice />
         {/* The four-colour brand stripe across the top of every page */}
         <div className="brand-stripe h-1.5 w-full" aria-hidden="true" />
-        <AuthGate>
+        <AuthGate key={i18n.resolvedLanguage}>
           <Router />
         </AuthGate>
       </TooltipProvider>

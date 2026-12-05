@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { t as tx } from "@/i18n";
 /**
  * A row of toolbar buttons that scrolls sideways when the window is too
  * narrow, with a fade and an arrow on the side that has more buttons.
@@ -35,13 +36,13 @@ export function ToolbarScroller({ children, className = "" }: { children: ReactN
         <div className="flex items-center gap-3 w-max ml-auto py-1">{children}</div>
       </div>
       {more.left && (
-        <button type="button" onClick={() => scroll(-1)} aria-label="Show earlier toolbar buttons"
+        <button type="button" onClick={() => scroll(-1)} aria-label={tx("Show earlier toolbar buttons")}
           className="absolute left-0 inset-y-0 flex items-center pr-6 pl-1 bg-gradient-to-r from-white via-white/90 to-transparent dark:from-gray-900 dark:via-gray-900/90">
           <span className="rounded-full border bg-white shadow p-1"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></span>
         </button>
       )}
       {more.right && (
-        <button type="button" onClick={() => scroll(1)} aria-label="Show more toolbar buttons" title="More buttons"
+        <button type="button" onClick={() => scroll(1)} aria-label={tx("Show more toolbar buttons")} title={tx("More buttons")}
           className="absolute right-0 inset-y-0 flex items-center pl-6 pr-1 bg-gradient-to-l from-white via-white/90 to-transparent dark:from-gray-900 dark:via-gray-900/90">
           <span className="rounded-full border bg-white shadow p-1"><ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
         </button>
