@@ -72,7 +72,8 @@ export default function EnhancedScriptEditorV2() {
   const [autoScroll, setAutoScroll] = useState(true);
   const [showAISuggestions, setShowAISuggestions] = useState(false);
   const [selectedSegmentForAI, setSelectedSegmentForAI] = useState<ScriptSegment | null>(null);
-  const [showSpeakerList, setShowSpeakerList] = useState(false);
+  // The Cast window (names, pictures, merging). Opened from the toolbar, the approvals bar, or the Library (?cast=1).
+  const [castOpen, setCastOpen] = useState(() => new URLSearchParams(window.location.search).get("cast") === "1");
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
   const [drafting, setDrafting] = useState(false);
@@ -649,11 +650,12 @@ export default function EnhancedScriptEditorV2() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setShowSpeakerList(!showSpeakerList)}
+                onClick={() => setCastOpen(true)}
                 className="text-sm"
+                title="Name the speakers, pick their pictures, merge duplicates"
               >
                 <Users className="h-4 w-4 mr-1.5" />
-                Speakers
+                Cast
               </Button>
               
               {/* Children's content: strong language in a description becomes an error */}
@@ -747,7 +749,7 @@ export default function EnhancedScriptEditorV2() {
                 WebkitScrollbar: { display: 'none' }
               }}
             >
-              <ApprovalsBar fileId={fileId!} videoSrc={videoSrc} />
+              <ApprovalsBar fileId={fileId!} videoSrc={videoSrc} castOpen={castOpen} onCastOpenChange={setCastOpen} />
               {scriptData.segments.map((segment, index) => (
                 <div
                   key={segment.id}
