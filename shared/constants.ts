@@ -62,3 +62,12 @@ export const OCR_CONFIG = {
   FRAME_INTERVAL: 5, // seconds
   TEXT_TYPES: ['title', 'subtitle', 'caption', 'graphic', 'other'] as const
 } as const;
+/**
+ * How long uploaded media stays in the bucket. The bucket deletes it by
+ * itself (deploy/aws/media-retention.sh sets the same number of days; change
+ * both together). The app warns this many days before.
+ */
+export const MEDIA_RETENTION = {
+  DAYS: 90,
+  WARN_DAYS: 7,
+} as const;

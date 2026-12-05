@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deletes uploaded media and thumbnails automatically, N days after upload
-# (default 90). S3 runs these rules once a day by itself; the app is not involved.
+# (default 90; the app's warnings use MEDIA_RETENTION in shared/constants.ts,
+# so change both together). S3 runs these rules once a day by itself.
 #
 #   bash deploy/aws/media-retention.sh          set 90 days
 #   bash deploy/aws/media-retention.sh 180      set another number of days

@@ -419,8 +419,10 @@ programme alongside the quality gain on the golden set.
     `deploy/aws/media-retention.sh`: `uploads/` and `thumbnails/` deleted 90
     days after upload; old versions after 1 day; unfinished uploads after 7.
     Counted from upload, not last edit; projects, transcripts and scripts
-    stay in the database. Follow-up idea: show "video expired" in the app
-    instead of a broken player, and a warning a week before.
+    stay in the database. The app shows it: a warning on the library card
+    and under the editor's player in the last 7 days, then "Video removed"
+    (no playback link is offered). One setting, `MEDIA_RETENTION` in
+    `shared/constants.ts`, matched by the script's default.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.
 19. **new** Saved deliverables in the cloud: every export and project zip is

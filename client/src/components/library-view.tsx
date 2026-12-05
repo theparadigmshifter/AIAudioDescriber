@@ -10,6 +10,8 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
 import { SpeakerDetectionDialog } from "./speaker-detection-dialog";
+import { MediaExpiryNotice } from "@/components/media-expiry-notice";
+import type { MediaStatus } from "@shared/media-retention";
 
 interface LibraryFile {
   id: number;
@@ -23,6 +25,7 @@ interface LibraryFile {
   size: number;
   metadata?: { duration?: number };
   createdAt: string;
+  media?: MediaStatus;
 }
 
 export function LibraryView() {
@@ -195,6 +198,8 @@ export function LibraryView() {
             </CardHeader>
             
             <CardContent className="space-y-4">
+              <MediaExpiryNotice media={file.media} />
+
               {/* File Info */}
               <div className="grid grid-cols-2 gap-2 text-xs text-gray-500">
                 <div>Size: {formatFileSize(file.size)}</div>

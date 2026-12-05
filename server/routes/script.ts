@@ -3,6 +3,7 @@ import { storage } from "../storage";
 import { toEditorSegment } from "@shared/script";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 import { inS3 } from "../services/media-store";
+import { mediaStatus } from "@shared/media-retention";
 import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
 
 const router = Router();
@@ -31,13 +32,16 @@ router.get("/script/:fileId", async (req, res) => {
     const segments = rows.map(toEditorSegment);
     const adSlots = segments.filter(s => s.type === "ad");
     const metadata = (file.metadata ?? {}) as { duration?: number };
+    const media = mediaStatus(file);
 
     res.json({
       fileId: file.id,
       fileName: file.filename,
       // Video link for playback: a fresh private (presigned) link each time,
       // or the server's local copy when the file never reached the bucket.
-      s3Url: await playbackUrl(file),
+      // Null once the bucket's retention rule has deleted the video.
+      s3Url: media.state === "expired" ? null : await playbackUrl(file),
+      media,
       segments,
       totalDuration: metadata.duration || 0,
       gaps: adSlots.map(g => ({ start: g.startTime, end: g.endTime, duration: g.duration })),

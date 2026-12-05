@@ -22,6 +22,7 @@ import { netflixADRouter } from "./routes/netflix-ad";
 import { uploader, checkMediaFile, safeFileName, discardUpload } from "./security/uploads";
 import path from "path";
 import fs from "fs";
+import { mediaStatus } from "@shared/media-retention";
 
 interface MulterRequest extends Request {
   file?: Express.Multer.File;
@@ -131,7 +132,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/files", async (req, res) => {
     try {
       const files = await storage.getFiles();
-      res.json(files);
+      res.json(files.map((f) => ({ ...f, media: mediaStatus(f) })));
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
@@ -147,7 +148,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "File not found" });
       }
 
-      res.json(file);
+      res.json({ ...file, media: mediaStatus(file) });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }

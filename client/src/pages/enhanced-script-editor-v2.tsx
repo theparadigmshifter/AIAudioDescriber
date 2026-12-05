@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2 } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
@@ -14,6 +14,8 @@ import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ApprovalsBar, useReadiness } from "@/components/cast-and-approvals";
 import { REVIEW } from "@shared/review";
+import { MediaExpiryNotice } from "@/components/media-expiry-notice";
+import type { MediaStatus } from "@shared/media-retention";
 
 interface ScriptSegment {
   id: number | string;
@@ -35,7 +37,8 @@ interface ScriptSegment {
 interface ScriptData {
   fileId: number;
   fileName: string;
-  s3Url?: string;
+  s3Url?: string | null;
+  media?: MediaStatus;
   segments: ScriptSegment[];
   totalDuration: number;
 }
@@ -76,7 +79,8 @@ export default function EnhancedScriptEditorV2() {
   });
 
   // Get video source with S3 URL fallback
-  const videoSrc = scriptData?.s3Url || `/uploads/${fileData?.filename}`;
+  const mediaExpired = scriptData?.media?.state === "expired";
+  const videoSrc = mediaExpired ? null : scriptData?.s3Url || `/uploads/${fileData?.filename}`;
 
   // Extract unique speakers
   const uniqueSpeakers = scriptData?.segments
@@ -915,10 +919,10 @@ export default function EnhancedScriptEditorV2() {
                     controls={false}
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-white">
+                  <div className="w-full h-full flex items-center justify-center text-white p-3">
                     <div className="text-center text-xs">
-                      <Play className="w-6 h-6 mx-auto mb-2" />
-                      <p>Video not available</p>
+                      {mediaExpired ? <VideoOff className="w-6 h-6 mx-auto mb-2" aria-hidden="true" /> : <Play className="w-6 h-6 mx-auto mb-2" aria-hidden="true" />}
+                      <p>{mediaExpired ? "This video was removed after its storage period. Your transcript and descriptions are still here." : "Video not available"}</p>
                     </div>
                   </div>
                 )}
@@ -969,6 +973,9 @@ export default function EnhancedScriptEditorV2() {
                 </div>
               </div>
             </Card>
+            {scriptData?.media?.state === "expiring" && (
+              <div className="mt-3"><MediaExpiryNotice media={scriptData.media} /></div>
+            )}
           </div>
           
           {/* Video Info Panel */}
