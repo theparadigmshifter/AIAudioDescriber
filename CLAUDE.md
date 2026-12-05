@@ -9,7 +9,9 @@ AI audio description platform. See docs/migration-brief.md for full context.
 - Times are stored in milliseconds, never whole seconds.
 - Never silently rewrite model- or human-authored description text.
 - Netflix AD Style Guide v2.5 (server/services/netflix-ad-standards.ts) is
-  the reference for all description output.
+  the default reference for description output. Other spec profiles (Web &
+  public sector, Education, ...) apply only when chosen for a project
+  (owner approved Dec 5, 2026; see docs/roadmap.md, Spec profiles).
 - S3 objects are private. Presigned URLs only. Never public-read.
 
 ## Secrets and data

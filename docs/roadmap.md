@@ -954,7 +954,7 @@ The deck (generic, no company name or logo), the ROI model and the pilot plan. A
 - **Later, one destination at a time, each checked against a real delivery brief before it is labelled ready:** Prime Video, UK broadcast (Ofcom plus ITV/BBC/Channel 4 delivery), PBS Distribution / Canada (AMI, CRTC).
 - **Spanish (Spain, Argentina):** together with script translation. UNE 153020 is a paid standard and AENOR restricts AI use: get permission before building on it, and never paste its text into prompts.
 - **Rules:** our own wording for every rule; profile names are factual and never imply endorsement; final synthetic voice is "buyer approval required" by default. The Netflix guide stays the default reference (CLAUDE.md).
-- **Owner's decisions:** which two profiles ship first (proposed: Web & public sector, Education); whether extended description (pausing the video) is offered in the pilot.
+- **Owner decided (Dec 5, 2026):** Web & public sector and Education ship first; extended description (pausing the video) is offered in the pilot; Netflix stays the default, other profiles by choice per project.
 
 ### AI listener check: a simulated blind-viewer pass (planned Dec 5, 2026, owner's request; build only if it can be arranged)
 - **What:** after a script is approved, a second AI listens to the program *without the picture*: only the dialogue track plus the description lines, in timing order. It writes what it thinks happened, then a separate step compares that account with what the frames show and gives a rating.
