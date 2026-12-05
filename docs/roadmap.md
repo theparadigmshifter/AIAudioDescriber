@@ -381,8 +381,10 @@ programme alongside the quality gain on the golden set.
       and `sharp` via the voice model (image handling we do not feed untrusted
       images to; no fix published yet).
     - 39 tests (`server/__tests__/security.test.ts`).
-16c. 🟡 **new** Hosting on AWS ECS Express Mode, Ohio (kit ready Dec 5, 2026;
-    first launch waits on the owner's console steps). App Runner closed to new
+16c. ✅ **new** Hosting on AWS ECS Express Mode, Ohio. **Live Dec 5, 2026**
+    (service `aiaudiodescriber`, address printed by `deploy/aws/status.sh`).
+    First launch needed AWS's service-linked roles, which new accounts lack;
+    `setup.sh` now creates them. App Runner closed to new
     customers in April 2026; Express Mode is its successor (no charge of its
     own; it sets up the load balancer, HTTPS address, health checks and scaling).
     One copy, 1 vCPU / 2 GB, ARM; ~$60/month always on, ~$25 if paused
