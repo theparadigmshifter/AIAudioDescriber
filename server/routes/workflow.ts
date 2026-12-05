@@ -110,7 +110,11 @@ export function createWorkflowRoutes(storage: IStorage) {
   router.post('/script/:fileId/generate-ad', async (req, res) => {
     const fileId = parseInt(req.params.fileId);
     try {
-      const result = await draftEmptySlots(fileId);
+      const ids = req.body?.segmentIds;
+      if (ids !== undefined && (!Array.isArray(ids) || !ids.every((n: unknown) => Number.isInteger(n)))) {
+        return res.status(400).json({ error: 'segmentIds must be a list of segment numbers' });
+      }
+      const result = await draftEmptySlots(fileId, {}, ids);
       res.json({
         success: true,
         message: `Drafted ${result.drafted} descriptions` +
