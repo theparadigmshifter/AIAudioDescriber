@@ -52,6 +52,7 @@ import { MediaExpiryNotice } from "@/components/media-expiry-notice";
 const EDITOR_LAYOUT = { scriptPct: 72 } as const;
 import type { MediaStatus } from "@shared/media-retention";
 
+import { t as tx } from "@/i18n";
 interface ScriptSegment {
   id: number | string;
   startTime: number;
@@ -247,7 +248,7 @@ export default function EnhancedScriptEditorV2() {
       stop();
       preview.current = null;
       console.error(error);
-      toast({ title: 'Could not preview this line', description: friendlyError(error), variant: 'destructive' });
+      toast({ title: tx("Could not preview this line"), description: friendlyError(error), variant: 'destructive' });
     }
   };
 
@@ -306,7 +307,7 @@ export default function EnhancedScriptEditorV2() {
   // Segment editing functions
   const startEditing = (segmentId: number | string) => {
     if (scriptData?.segments.find(s => s.id === segmentId)?.reviewStatus === 'locked') {
-      toast({ title: 'This line is locked', description: 'Open its status and choose "Unlock to edit" first. It goes back to Needs review.' });
+      toast({ title: tx("This line is locked"), description: tx("Open its status and choose \"Unlock to edit\" first. It goes back to Needs review.") });
       return;
     }
     setEditingSegments(prev => new Set(prev).add(Number(segmentId)));
@@ -354,12 +355,12 @@ export default function EnhancedScriptEditorV2() {
       queryClient.invalidateQueries({ queryKey: [`/api/files/${fileId}/readiness`] });
       
       toast({
-        title: "Segment Updated",
-        description: "The segment has been saved successfully.",
+        title: tx("Segment Updated"),
+        description: tx("The segment has been saved successfully."),
       });
     } catch (error) {
       toast({
-        title: "Save Failed",
+        title: tx("Save Failed"),
         description: friendlyError(error),
         variant: "destructive"
       });
@@ -383,13 +384,13 @@ export default function EnhancedScriptEditorV2() {
       await apiRequest('PUT', `/api/files/${fileId}/audience`, { audience: on ? 'children' : 'general' });
       queryClient.invalidateQueries({ queryKey: [`/api/files/${fileId}`] });
       toast({
-        title: on ? "Children's content: on" : "Children's content: off",
+        title: on ? tx("Children's content: on") : tx("Children's content: off"),
         description: on
-          ? 'Strong language in a description is now an error, and AI drafts use children\'s-content wording.'
-          : 'Strong language is now a note to check, not an error.',
+          ? tx("Strong language in a description is now an error, and AI drafts use children's-content wording.")
+          : tx("Strong language is now a note to check, not an error."),
       });
     } catch {
-      toast({ title: 'Could not change the setting', variant: 'destructive' });
+      toast({ title: tx("Could not change the setting"), variant: 'destructive' });
     }
   };
 
@@ -400,13 +401,13 @@ export default function EnhancedScriptEditorV2() {
       const data = await r.json();
       queryClient.invalidateQueries({ queryKey: [`/api/files/${fileId}`] });
       toast({
-        title: on ? 'Best quality: on (Opus)' : 'Best quality: off (Haiku)',
+        title: on ? tx("Best quality: on (Opus)") : tx("Best quality: off (Haiku)"),
         description: on
-          ? `AI drafts now use ${data.model}: richer, about 30× the cost of Haiku.`
-          : `AI drafts now use ${data.model}: fast and low-cost.`,
+          ? tx("AI drafts now use {{model}}: richer, about 30× the cost of Haiku.", { model: data.model })
+          : tx("AI drafts now use {{model}}: fast and low-cost.", { model: data.model }),
       });
     } catch {
-      toast({ title: 'Could not change the setting', variant: 'destructive' });
+      toast({ title: tx("Could not change the setting"), variant: 'destructive' });
     }
   };
 
@@ -428,7 +429,7 @@ export default function EnhancedScriptEditorV2() {
       setShorter(prev => ({ ...prev, [String(segment.id)]: data }));
     } catch (error) {
       console.error(error);
-      toast({ title: 'Could not suggest a shorter version', description: friendlyError(error), variant: 'destructive' });
+      toast({ title: tx("Could not suggest a shorter version"), description: friendlyError(error), variant: 'destructive' });
     } finally {
       setShorteningId(null);
     }
@@ -439,7 +440,7 @@ export default function EnhancedScriptEditorV2() {
     setEditingSegments(prev => new Set(prev).add(Number(segmentId)));
     setSegmentTexts(prev => ({ ...prev, [segmentId]: s.suggestion }));
     setShorter(prev => { const n = { ...prev }; delete n[String(segmentId)]; return n; });
-    toast({ title: 'Suggestion is in the edit box', description: 'Review it, then click Save to keep it.' });
+    toast({ title: tx("Suggestion is in the edit box"), description: tx("Review it, then click Save to keep it.") });
   };
 
   // Voices offered by the server's voice engine (free Kokoro by default)
@@ -490,13 +491,13 @@ export default function EnhancedScriptEditorV2() {
       toast(h('X-Fits') === 'true'
         ? { title: 'Fits the gap' + (takeNote ? ' (pronunciations used)' : ''), description: `${secs(h('X-Duration-Ms'))} s of ${secs(h('X-Available-Ms'))} s available${faster}.` }
         : {
-            title: 'Too long for the gap',
+            title: tx("Too long for the gap"),
             description: `Over by ${secs(h('X-Over-By-Ms'))} s${faster}. Cut about ${h('X-Chars-To-Cut')} characters, or click "Shorter" for a suggestion.`,
             variant: 'destructive',
           });
     } catch (error) {
       toast({
-        title: 'Could not play this line',
+        title: tx("Could not play this line"),
         description: friendlyError(error),
         variant: 'destructive',
       });
@@ -512,13 +513,13 @@ export default function EnhancedScriptEditorV2() {
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
       
       toast({
-        title: "Voice Updated",
-        description: `Voice changed to ${voice}`,
+        title: tx("Voice Updated"),
+        description: tx("Voice changed to {{voice}}", { voice }),
       });
     } catch (error) {
       toast({
-        title: "Voice Update Failed",
-        description: "Failed to update segment voice.",
+        title: tx("Voice Update Failed"),
+        description: tx("Failed to update segment voice."),
         variant: "destructive"
       });
     }
@@ -533,7 +534,7 @@ export default function EnhancedScriptEditorV2() {
       .filter((s) => s.type === 'ad' && !s.description?.trim() && !isShortGap(s.endTime - s.startTime))
       .map((s) => Number(s.id));
     if (!ids.length) {
-      toast({ title: 'Nothing to draft', description: 'Every description already has text (short gaps are left for you to write).' });
+      toast({ title: tx("Nothing to draft"), description: tx("Every description already has text (short gaps are left for you to write).") });
       return;
     }
     setDrafting(true);
@@ -571,7 +572,7 @@ export default function EnhancedScriptEditorV2() {
       }
       const stopped = stopDrafting.current && done < ids.length;
       toast({
-        title: errors.length ? (drafted ? 'Drafts done, with some failures' : 'Drafting failed') : stopped ? 'Drafting stopped' : 'Drafts ready to review',
+        title: errors.length ? (drafted ? tx("Drafts done, with some failures") : tx("Drafting failed")) : stopped ? tx("Drafting stopped") : tx("Drafts ready to review"),
         description:
           `Drafted ${drafted} of ${ids.length}.` +
           (stopped ? ` Stopped; ${ids.length - done} left empty.` : '') +
@@ -582,7 +583,7 @@ export default function EnhancedScriptEditorV2() {
       });
     } catch (error) {
       toast({
-        title: 'AI drafting is locked',
+        title: tx("AI drafting is locked"),
         description: friendlyError(error, 'Could not draft descriptions.'),
         variant: 'destructive',
       });
@@ -616,13 +617,13 @@ export default function EnhancedScriptEditorV2() {
       URL.revokeObjectURL(url);
       
       toast({
-        title: "Export Complete",
-        description: `Downloaded ${a.download}`,
+        title: tx("Export Complete"),
+        description: tx("Downloaded {{download}}", { download: a.download }),
       });
     } catch (error) {
       toast({
-        title: "Export Failed",
-        description: "Failed to export script.",
+        title: tx("Export Failed"),
+        description: tx("Failed to export script."),
         variant: "destructive"
       });
     }
@@ -646,13 +647,13 @@ export default function EnhancedScriptEditorV2() {
       URL.revokeObjectURL(url);
       const open = editingSegments.size;
       toast({
-        title: "Project downloaded",
+        title: tx("Project downloaded"),
         description: open
-          ? `Downloaded ${a.download}. ${open} line${open === 1 ? ' is' : 's are'} still open for editing and not included until saved.`
-          : `Downloaded ${a.download}`,
+          ? (open === 1 ? tx("Downloaded {{download}}. 1 line is still open for editing and not included until saved.", { download: a.download }) : tx("Downloaded {{download}}. {{open}} lines are still open for editing and not included until saved.", { download: a.download, open }))
+          : tx("Downloaded {{download}}", { download: a.download }),
       });
     } catch (error) {
-      toast({ title: "Download failed", description: "Could not build the project zip.", variant: "destructive" });
+      toast({ title: tx("Download failed"), description: tx("Could not build the project zip."), variant: "destructive" });
     }
   };
 
@@ -685,7 +686,7 @@ export default function EnhancedScriptEditorV2() {
           <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
           </div>
-          <p className="text-gray-600 font-medium">Loading Script Editor...</p>
+          <p className="text-gray-600 font-medium">{tx("Loading Script Editor...")}</p>
         </div>
       </div>
     );
@@ -695,12 +696,12 @@ export default function EnhancedScriptEditorV2() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Script Not Found</h2>
-          <p className="text-gray-500 mb-4">The requested script could not be loaded.</p>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">{tx("Script Not Found")}</h2>
+          <p className="text-gray-500 mb-4">{tx("The requested script could not be loaded.")}</p>
           <Link href="/">
             <Button>
               <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Library
+              {tx("Back to Library")}
             </Button>
           </Link>
         </div>
@@ -718,7 +719,7 @@ export default function EnhancedScriptEditorV2() {
               <Link href="/">
                 <Button variant="ghost" size="sm" className="hover:bg-gray-100 dark:hover:bg-gray-800">
                   <ArrowLeft className="h-4 w-4 mr-2" />
-                  Library
+                  {tx("Library")}
                 </Button>
               </Link>
               <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
@@ -733,11 +734,11 @@ export default function EnhancedScriptEditorV2() {
                 size="sm"
                 onClick={generateADSegments}
                 disabled={drafting || (!!readiness && !readiness.ready)}
-                title={readiness && !readiness.ready ? readiness.blockers.join(' ') : 'Draft every empty description with AI. Descriptions that already have text are left alone.'}
+                title={readiness && !readiness.ready ? readiness.blockers.join(' ') : tx("Draft every empty description with AI. Descriptions that already have text are left alone.")}
                 className="text-sm bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
               >
                 <Wand2 className="h-4 w-4 mr-1.5" />
-                {drafting && draftProgress ? `Drafting ${draftProgress.done} of ${draftProgress.total}…` : 'Draft all descriptions'}
+                {drafting && draftProgress ? tx("Drafting {{done}} of {{total}}…", { done: draftProgress.done, total: draftProgress.total }) : tx("Draft all descriptions")}
               </Button>
               
               <Button
@@ -745,10 +746,10 @@ export default function EnhancedScriptEditorV2() {
                 size="sm"
                 onClick={() => setCastOpen(true)}
                 className="text-sm"
-                title="Name the speakers, pick their pictures, merge duplicates"
+                title={tx("Name the speakers, pick their pictures, merge duplicates")}
               >
                 <Users className="h-4 w-4 mr-1.5" />
-                Cast
+                {tx("Cast")}
               </Button>
               
               {/* Export Button */}
@@ -757,22 +758,22 @@ export default function EnhancedScriptEditorV2() {
                   size="sm"
                   onClick={downloadProject}
                   className="text-sm mr-2"
-                  title="Both SRTs, a readable transcript and the script, in one zip"
+                  title={tx("Both SRTs, a readable transcript and the script, in one zip")}
                 >
                   <Download className="h-4 w-4 mr-1.5" />
-                  Download project
+                  {tx("Download project")}
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm" className="text-sm mr-2">
-                      More exports
+                      {tx("More exports")}
                       <ChevronDown className="h-3 w-3 ml-1" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => exportScript('srt')}>SRT (descriptions only)</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => exportScript('srt-full')}>SRT (with dialogue)</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => exportScript('json')}>JSON</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => exportScript('srt')}>{tx("SRT (descriptions only)")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => exportScript('srt-full')}>{tx("SRT (with dialogue)")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => exportScript('json')}>{tx("JSON")}</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -782,7 +783,7 @@ export default function EnhancedScriptEditorV2() {
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm" className="text-sm">
                     <Settings className="h-4 w-4 mr-1.5" aria-hidden="true" />
-                    Settings
+                    {tx("Settings")}
                     <ChevronDown className="h-3 w-3 ml-1" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -793,8 +794,8 @@ export default function EnhancedScriptEditorV2() {
                     onSelect={(e) => e.preventDefault()}
                   >
                     <div>
-                      <div>Children's content</div>
-                      <div className="text-xs text-gray-500">Strong language becomes an error; AI drafts use children's wording.</div>
+                      <div>{tx("Children's content")}</div>
+                      <div className="text-xs text-gray-500">{tx("Strong language becomes an error; AI drafts use children's wording.")}</div>
                     </div>
                   </DropdownMenuCheckboxItem>
                   <DropdownMenuCheckboxItem
@@ -803,8 +804,8 @@ export default function EnhancedScriptEditorV2() {
                     onSelect={(e) => e.preventDefault()}
                   >
                     <div>
-                      <div>Best quality (Opus)</div>
-                      <div className="text-xs text-gray-500">Off: Haiku, fast and low-cost. On: Opus, richer drafts at about 30× the cost.</div>
+                      <div>{tx("Best quality (Opus)")}</div>
+                      <div className="text-xs text-gray-500">{tx("Off: Haiku, fast and low-cost. On: Opus, richer drafts at about 30× the cost.")}</div>
                     </div>
                   </DropdownMenuCheckboxItem>
                   <DropdownMenuCheckboxItem
@@ -813,8 +814,8 @@ export default function EnhancedScriptEditorV2() {
                     onSelect={(e) => e.preventDefault()}
                   >
                     <div>
-                      <div>Auto-scroll</div>
-                      <div className="text-xs text-gray-500">The script follows the line playing now.</div>
+                      <div>{tx("Auto-scroll")}</div>
+                      <div className="text-xs text-gray-500">{tx("The script follows the line playing now.")}</div>
                     </div>
                   </DropdownMenuCheckboxItem>
                 </DropdownMenuContent>
@@ -823,7 +824,7 @@ export default function EnhancedScriptEditorV2() {
               
               <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
                 <Save className="h-4 w-4 mr-1.5" />
-                Save All
+                {tx("Save All")}
               </Button>
             </ToolbarScroller>
           </div>
@@ -851,15 +852,15 @@ export default function EnhancedScriptEditorV2() {
                 <div className="sticky top-0 z-10 mb-3 rounded-md border border-purple-200 bg-purple-50 p-3 text-sm" role="status" aria-live="polite">
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-purple-900">
-                      Drafting descriptions: {draftProgress.done} of {draftProgress.total}
-                      {draftProgress.failed > 0 && <span className="text-red-700"> · {draftProgress.failed} failed</span>}
+                      {tx("Drafting descriptions:")} {draftProgress.done} {tx("of")} {draftProgress.total}
+                      {draftProgress.failed > 0 && <span className="text-red-700"> · {draftProgress.failed} {tx("failed")}</span>}
                     </span>
                     <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { stopDrafting.current = true; }}
-                      title="Finish the one in progress, then stop. Drafts made so far are kept.">
-                      Stop
+                      title={tx("Finish the one in progress, then stop. Drafts made so far are kept.")}>
+                      {tx("Stop")}
                     </Button>
                   </div>
-                  <Progress value={(draftProgress.done / draftProgress.total) * 100} className="h-2" aria-label="Drafting progress" />
+                  <Progress value={(draftProgress.done / draftProgress.total) * 100} className="h-2" aria-label={tx("Drafting progress")} />
                 </div>
               )}
               {scriptData.segments.map((segment, index) => (
@@ -875,7 +876,7 @@ export default function EnhancedScriptEditorV2() {
                 >
                   <span>
                     <span className="font-mono">{formatTime(segment.startTime)} → {formatTime(segment.endTime)}</span>
-                    {' · '}Short gap ({(segment.endTime - segment.startTime).toFixed(1)} s): room for about {maxCharsForGap(segment.endTime - segment.startTime)} characters
+                    {' · '}{tx("Short gap (")}{(segment.endTime - segment.startTime).toFixed(1)} {tx("s): room for about")} {maxCharsForGap(segment.endTime - segment.startTime)} {tx("characters")}
                   </span>
                   <Button
                     variant="ghost"
@@ -886,7 +887,7 @@ export default function EnhancedScriptEditorV2() {
                       startEditing(segment.id);
                     }}
                   >
-                    Write one anyway
+                    {tx("Write one anyway")}
                   </Button>
                 </div>
                 ) : (
@@ -918,14 +919,14 @@ export default function EnhancedScriptEditorV2() {
                             className="text-sm font-medium px-3 py-1"
                           >
                             {segment.type === 'dialog' 
-                              ? segment.speaker || 'Unknown Speaker'
+                              ? segment.speaker || tx("Unknown Speaker")
                               : segment.type === 'ad' 
-                              ? 'Audio Description' 
-                              : 'Text on Screen'}
+                              ? tx("Audio Description") 
+                              : tx("Text on Screen")}
                           </Badge>
                           {segment.type === 'dialog' && typeof segment.confidence === 'number' && segment.confidence < REVIEW.LINE_CONFIDENCE_MIN * 100 && (
-                            <Badge variant="outline" className="text-xs border-amber-400 text-amber-700" title="The transcription wasn't sure about this line. Check it against the video and correct it if needed.">
-                              Check this line ({segment.confidence}% sure)
+                            <Badge variant="outline" className="text-xs border-amber-400 text-amber-700" title={tx("The transcription wasn't sure about this line. Check it against the video and correct it if needed.")}>
+                              {tx("Check this line (")}{segment.confidence}{tx("% sure)")}
                             </Badge>
                           )}
                           
@@ -952,9 +953,9 @@ export default function EnhancedScriptEditorV2() {
                             size="sm"
                             onClick={() => (previewingId === segment.id ? stopPreview() : previewSegment(segment))}
                             className="text-xs px-2 py-1 h-7"
-                            title={`Play this moment: ${(playRoll.preMs / 1000).toFixed(1)} s before, the line${segment.type !== 'dialog' ? ' with its voice-over' : ''}, then ${(playRoll.postMs / 1000).toFixed(1)} s after`}
+                            title={(segment.type !== 'dialog' ? tx("Play this moment: {{before}} s before, the line with its voice-over, then {{after}} s after", { before: (playRoll.preMs / 1000).toFixed(1), after: (playRoll.postMs / 1000).toFixed(1) }) : tx("Play this moment: {{before}} s before, the line, then {{after}} s after", { before: (playRoll.preMs / 1000).toFixed(1), after: (playRoll.postMs / 1000).toFixed(1) }))}
                           >
-                            {previewingId === segment.id ? <><Pause className="h-3 w-3 mr-1" />Stop</> : <><Play className="h-3 w-3 mr-1" />Play</>}
+                            {previewingId === segment.id ? <><Pause className="h-3 w-3 mr-1" />{tx("Stop")}</> : <><Play className="h-3 w-3 mr-1" />{tx("Play")}</>}
                           </Button>
                           {segment.type === 'ad' && (
                             <Button
@@ -964,10 +965,10 @@ export default function EnhancedScriptEditorV2() {
                               aria-pressed={rollOn}
                               className={`text-xs px-2 py-1 h-7 ${rollOn ? 'text-blue-700' : 'text-gray-500'}`}
                               title={rollOn
-                                ? `Play includes ${(roll.preMs / 1000).toFixed(1)} s before and ${(roll.postMs / 1000).toFixed(1)} s after. Click to play just the line.`
-                                : 'Play is just the line. Click to add the moments before and after.'}
+                                ? tx("Play includes {{v0}} s before and {{v1}} s after. Click to play just the line.", { v0: (roll.preMs / 1000).toFixed(1), v1: (roll.postMs / 1000).toFixed(1) })
+                                : tx("Play is just the line. Click to add the moments before and after.")}
                             >
-                              Pre/post-roll: {rollOn ? 'on' : 'off'}
+                              {tx("Pre/post-roll:")} {rollOn ? tx("on") : tx("off")}
                             </Button>
                           )}
                           
@@ -987,18 +988,18 @@ export default function EnhancedScriptEditorV2() {
                                 className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
                               >
                                 <Wand2 className="h-3 w-3 mr-1" />
-                                AI
+                                {tx("AI")}
                               </Button>}
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => listenToSegment(segment)}
                                 disabled={listeningId === segment.id || !((segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '').trim()}
-                                title={((segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '').trim() ? 'Hear this line in its voice, and check it fits the gap' : 'Write a description first, then listen to it'}
+                                title={((segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '').trim() ? tx("Hear this line in its voice, and check it fits the gap") : tx("Write a description first, then listen to it")}
                                 className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
                               >
                                 <Volume2 className="h-3 w-3 mr-1" />
-                                {listeningId === segment.id ? 'Rendering…' : 'Listen'}
+                                {listeningId === segment.id ? tx("Rendering…") : tx("Listen")}
                               </Button>
                               <NewTakeMenu
                                 disabled={listeningId !== null || !((segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '').trim()}
@@ -1016,10 +1017,10 @@ export default function EnhancedScriptEditorV2() {
                                     type="button"
                                     onClick={() => setPronunciationsFor(segment)}
                                     className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800 hover:bg-blue-100"
-                                    title={`The voice says: ${used.map((p) => `"${p.word}" as "${p.sayAs}"`).join(', ')}. The written text and exports are unchanged.`}
-                                    aria-label={`Pronunciation fix in use on this line: ${used.map((p) => p.word).join(', ')}`}
+                                    title={tx("The voice says: {{v0}}. The written text and exports are unchanged.", { v0: used.map((p) => tx("\"{{word}}\" as \"{{sayAs}}\"", { word: p.word, sayAs: p.sayAs })).join(', ') })}
+                                    aria-label={tx("Pronunciation fix in use on this line: {{v0}}", { v0: used.map((p) => p.word).join(', ') })}
                                   >
-                                    <Volume2 className="h-3 w-3" aria-hidden="true" /> Pronunciation{used.length > 1 ? `s (${used.length})` : ''}
+                                    <Volume2 className="h-3 w-3" aria-hidden="true" /> {tx("Pronunciation")}{used.length > 1 ? `s (${used.length})` : ''}
                                   </button>
                                 ) : null;
                               })()}
@@ -1030,10 +1031,10 @@ export default function EnhancedScriptEditorV2() {
                                   onClick={() => suggestShorter(segment)}
                                   disabled={shorteningId === segment.id}
                                   className="text-xs px-2 py-1 h-7 text-amber-700"
-                                  title="Ask the AI for a shorter version. Nothing changes until you save it."
+                                  title={tx("Ask the AI for a shorter version. Nothing changes until you save it.")}
                                 >
                                   <Wand2 className="h-3 w-3 mr-1" />
-                                  {shorteningId === segment.id ? 'Thinking…' : 'Shorter'}
+                                  {shorteningId === segment.id ? tx("Thinking…") : tx("Shorter")}
                                 </Button>
                               )}
                               <Button
@@ -1042,7 +1043,7 @@ export default function EnhancedScriptEditorV2() {
                                 onClick={() => openNetflixCompliance(segment)}
                                 className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-2 py-1 h-7 text-red-600"
                               >
-                                Netflix
+                                {tx("Netflix")}
                               </Button>
                             </>
                           )}
@@ -1063,15 +1064,15 @@ export default function EnhancedScriptEditorV2() {
                           {shorter[String(segment.id)] && (
                             <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950 p-3 text-sm space-y-2">
                               <div className="font-medium">
-                                Suggested shorter version ({shorter[String(segment.id)].suggestionChars} of {shorter[String(segment.id)].targetChars} characters
-                                {shorter[String(segment.id)].fits ? ')' : ', still a little long)'}
+                                {tx("Suggested shorter version (")}{shorter[String(segment.id)].suggestionChars} {tx("of")} {shorter[String(segment.id)].targetChars} {tx("characters")}
+                                {shorter[String(segment.id)].fits ? ')' : tx(", still a little long)")}
                               </div>
                               <div className="italic">{shorter[String(segment.id)].suggestion}</div>
                               <div className="flex gap-2">
-                                <Button size="sm" className="h-7 text-xs" onClick={() => applyShorter(segment.id)}>Use this</Button>
+                                <Button size="sm" className="h-7 text-xs" onClick={() => applyShorter(segment.id)}>{tx("Use this")}</Button>
                                 <Button size="sm" variant="outline" className="h-7 text-xs"
                                   onClick={() => setShorter(prev => { const n = { ...prev }; delete n[String(segment.id)]; return n; })}>
-                                  Dismiss
+                                  {tx("Dismiss")}
                                 </Button>
                               </div>
                             </div>
@@ -1086,8 +1087,8 @@ export default function EnhancedScriptEditorV2() {
                                 autoFocus
                                 onFocus={(e) => { const n = e.currentTarget.value.length; e.currentTarget.setSelectionRange(n, n); }}
                                 onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); handleCancel(segment.id); } }}
-                                aria-label={segment.type === 'ad' ? 'Audio description' : 'Text on screen'}
-                                placeholder={`Enter ${segment.type === 'ad' ? 'audio description' : 'text content'}...`}
+                                aria-label={segment.type === 'ad' ? tx("Audio description") : tx("Text on screen")}
+                                placeholder={(segment.type === 'ad' ? tx("Enter audio description...") : tx("Enter text content..."))}
                               />
                               
                               {/* Voice Picker for AD segments */}
@@ -1103,7 +1104,7 @@ export default function EnhancedScriptEditorV2() {
                                     onValueChange={(voice) => handleVoiceChange(segment.id, voice)}
                                   >
                                     <SelectTrigger className="w-48 h-8 text-xs">
-                                      <SelectValue placeholder="Voice" />
+                                      <SelectValue placeholder={tx("Voice")} />
                                     </SelectTrigger>
                                     <SelectContent>
                                       {(voiceData?.voices ?? []).map(v => (
@@ -1129,7 +1130,7 @@ export default function EnhancedScriptEditorV2() {
                                     className="text-xs px-2 py-1 h-7"
                                   >
                                     <X className="h-3 w-3 mr-1" />
-                                    Cancel
+                                    {tx("Cancel")}
                                   </Button>
                                   <Button
                                     size="sm"
@@ -1137,7 +1138,7 @@ export default function EnhancedScriptEditorV2() {
                                     className="text-xs px-2 py-1 h-7 bg-blue-600 hover:bg-blue-700"
                                   >
                                     <Check className="h-3 w-3 mr-1" />
-                                    Save
+                                    {tx("Save")}
                                   </Button>
                                 </div>
                               </div>
@@ -1148,19 +1149,19 @@ export default function EnhancedScriptEditorV2() {
                                 className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 cursor-text hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                                 role="button"
                                 tabIndex={0}
-                                aria-label={`Edit ${segment.type === 'ad' ? 'audio description' : 'text on screen'} at ${formatTime(segment.startTime)}`}
+                                aria-label={(segment.type === 'ad' ? tx("Edit audio description at {{time}}", { time: formatTime(segment.startTime) }) : tx("Edit text on screen at {{time}}", { time: formatTime(segment.startTime) }))}
                                 onClick={(e) => { e.stopPropagation(); startEditing(segment.id); }}
                                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startEditing(segment.id); } }}
                               >
                                 {segment.reviewStatus === 'locked' && (
                                   <div className="mb-1 flex items-center gap-1 text-[11px] font-medium text-gray-600">
-                                    <Lock className="h-3 w-3" aria-hidden="true" /> Locked for the final render
+                                    <Lock className="h-3 w-3" aria-hidden="true" /> {tx("Locked for the final render")}
                                   </div>
                                 )}
                                 <div className="text-sm text-gray-900 dark:text-white leading-relaxed">
                                   {segment.text || segment.description || (
                                     <span className="text-gray-400 italic">
-                                      Click to add {segment.type === 'ad' ? 'audio description' : 'text content'}...
+                                      {tx("Click to add")} {segment.type === 'ad' ? tx("audio description") : tx("text content")}...
                                     </span>
                                   )}
                                 </div>
@@ -1171,7 +1172,7 @@ export default function EnhancedScriptEditorV2() {
                                 <div className="flex items-center space-x-2 px-2">
                                   <Mic className="h-3 w-3 text-gray-400" />
                                   <span className="text-xs text-gray-500">
-                                    Voice: {segment.voice.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                    {tx("Voice:")} {segment.voice.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
                                   </span>
                                 </div>
                               )}
@@ -1191,8 +1192,8 @@ export default function EnhancedScriptEditorV2() {
         <ResizableHandle
           withHandle
           className="w-1.5 bg-gray-200 hover:bg-blue-300 focus-visible:bg-blue-400 dark:bg-gray-700 transition-colors"
-          aria-label="Resize the video panel. Use the arrow keys, or double-click to reset."
-          title="Drag to resize the video. Double-click to reset."
+          aria-label={tx("Resize the video panel. Use the arrow keys, or double-click to reset.")}
+          title={tx("Drag to resize the video. Double-click to reset.")}
           onDoubleClick={() => videoPanelRef.current?.resize(100 - EDITOR_LAYOUT.scriptPct)}
         />
 
@@ -1220,7 +1221,7 @@ export default function EnhancedScriptEditorV2() {
                   <div className="w-full h-full flex items-center justify-center text-white p-3">
                     <div className="text-center text-xs">
                       {mediaExpired ? <VideoOff className="w-6 h-6 mx-auto mb-2" aria-hidden="true" /> : <Play className="w-6 h-6 mx-auto mb-2" aria-hidden="true" />}
-                      <p>{mediaExpired ? "This video was removed after its storage period. Your transcript and descriptions are still here." : "Video not available"}</p>
+                      <p>{mediaExpired ? tx("This video was removed after its storage period. Your transcript and descriptions are still here.") : tx("Video not available")}</p>
                     </div>
                   </div>
                 )}
@@ -1280,29 +1281,29 @@ export default function EnhancedScriptEditorV2() {
           <div className="p-4 border-t border-gray-200 dark:border-gray-700">
             <div className="space-y-3">
               <div className="text-sm">
-                <div className="font-medium text-gray-900 dark:text-white mb-2">Playback Info</div>
+                <div className="font-medium text-gray-900 dark:text-white mb-2">{tx("Playback Info")}</div>
                 <div className="space-y-1 text-xs text-gray-600 dark:text-gray-400">
-                  <div>Duration: {formatTime(duration)}</div>
-                  <div>Current: {formatTime(currentTime)}</div>
-                  <div>Segment: {currentSegmentIndex + 1} of {scriptData.segments.length}</div>
-                  <div>Auto-scroll: {autoScroll ? 'Active' : 'Disabled'}</div>
+                  <div>{tx("Duration:")} {formatTime(duration)}</div>
+                  <div>{tx("Current:")} {formatTime(currentTime)}</div>
+                  <div>{tx("Segment:")} {currentSegmentIndex + 1} {tx("of")} {scriptData.segments.length}</div>
+                  <div>{tx("Auto-scroll:")} {autoScroll ? tx("Active") : tx("Disabled")}</div>
                 </div>
               </div>
 
               <div className="text-sm">
-                <div className="font-medium text-gray-900 dark:text-white mb-1">Line preview</div>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">Play a line in place, with a little before and after.</p>
+                <div className="font-medium text-gray-900 dark:text-white mb-1">{tx("Line preview")}</div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">{tx("Play a line in place, with a little before and after.")}</p>
                 <label className="flex items-center gap-1 text-xs text-gray-700 dark:text-gray-300 mb-2">
-                  Clicking a line plays it:
+                  {tx("Clicking a line plays it:")}
                   <select
                     value={clickPlay}
                     onChange={(e) => changeClickPlay(e.target.value as ClickPlay)}
                     className="rounded border border-gray-300 px-1 py-0.5"
-                    aria-label="When clicking a line plays it"
+                    aria-label={tx("When clicking a line plays it")}
                   >
-                    <option value="first">First click only</option>
-                    <option value="always">Every click</option>
-                    <option value="never">Never (use Play)</option>
+                    <option value="first">{tx("First click only")}</option>
+                    <option value="always">{tx("Every click")}</option>
+                    <option value="never">{tx("Never (use Play)")}</option>
                   </select>
                 </label>
                 <div className="flex items-center gap-3 text-xs text-gray-700 dark:text-gray-300">
@@ -1312,9 +1313,9 @@ export default function EnhancedScriptEditorV2() {
                       value={roll.preMs / 1000}
                       onChange={(e) => updateRoll('preMs', e.target.value)}
                       className="w-14 rounded border border-gray-300 px-1 py-0.5"
-                      aria-label="Seconds before the line"
+                      aria-label={tx("Seconds before the line")}
                     />
-                    s before
+                    {tx("s before")}
                   </label>
                   <label className="flex items-center gap-1">
                     <input
@@ -1322,16 +1323,16 @@ export default function EnhancedScriptEditorV2() {
                       value={roll.postMs / 1000}
                       onChange={(e) => updateRoll('postMs', e.target.value)}
                       className="w-14 rounded border border-gray-300 px-1 py-0.5"
-                      aria-label="Seconds after the line"
+                      aria-label={tx("Seconds after the line")}
                     />
-                    s after
+                    {tx("s after")}
                   </label>
                 </div>
               </div>
               
               {uniqueSpeakers.length > 0 && (
                 <div className="text-sm">
-                  <div className="font-medium text-gray-900 dark:text-white mb-2">Speakers</div>
+                  <div className="font-medium text-gray-900 dark:text-white mb-2">{tx("Speakers")}</div>
                   <div className="space-y-1">
                     {uniqueSpeakers.slice(0, 3).map(speaker => (
                       <Badge key={speaker} variant="outline" className="text-xs mr-1 mb-1">
@@ -1340,7 +1341,7 @@ export default function EnhancedScriptEditorV2() {
                     ))}
                     {uniqueSpeakers.length > 3 && (
                       <Badge variant="outline" className="text-xs">
-                        +{uniqueSpeakers.length - 3} more
+                        +{uniqueSpeakers.length - 3} {tx("more")}
                       </Badge>
                     )}
                   </div>
@@ -1390,8 +1391,8 @@ export default function EnhancedScriptEditorV2() {
       <Dialog open={showNetflixCompliance && !!selectedSegmentForCompliance} onOpenChange={setShowNetflixCompliance}>
         <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Netflix style check</DialogTitle>
-            <DialogDescription>Checks this description against the Netflix Audio Description Style Guide.</DialogDescription>
+            <DialogTitle>{tx("Netflix style check")}</DialogTitle>
+            <DialogDescription>{tx("Checks this description against the Netflix Audio Description Style Guide.")}</DialogDescription>
           </DialogHeader>
           {selectedSegmentForCompliance && (
             <NetflixCompliancePanel

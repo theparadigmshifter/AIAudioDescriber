@@ -26,6 +26,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+import { t as tx, formatLocale } from "@/i18n";
 interface TranscriptAnalysisPanelProps {
   fileId: string;
   onClose: () => void;
@@ -111,15 +112,15 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
     onSuccess: (data: AnalysisResult) => {
       queryClient.invalidateQueries({ queryKey: [`/api/analysis/${fileId}`] });
       toast({
-        title: "Analysis Complete",
-        description: `Generated ${data.summary.speakerSuggestions} speaker suggestions and ${data.summary.keyThemes} themes.`,
+        title: tx("Analysis Complete"),
+        description: tx("Generated {{speakerSuggestions}} speaker suggestions and {{keyThemes}} themes.", { speakerSuggestions: data.summary.speakerSuggestions, keyThemes: data.summary.keyThemes }),
       });
       onAnalysisComplete?.(data.analysis);
     },
     onError: (error: any) => {
       toast({
-        title: "Analysis Failed",
-        description: error.message || "Could not analyze transcript",
+        title: tx("Analysis Failed"),
+        description: error.message || tx("Could not analyze transcript"),
         variant: "destructive",
       });
     }
@@ -136,8 +137,8 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
       queryClient.invalidateQueries({ queryKey: [`/api/analysis/${fileId}`] });
       setIsEditingNotes(false);
       toast({
-        title: "Notes Updated",
-        description: "Your analysis notes have been saved.",
+        title: tx("Notes Updated"),
+        description: tx("Your analysis notes have been saved."),
       });
     }
   });
@@ -183,8 +184,8 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
           <div className="flex items-center space-x-2">
             <Brain className="w-5 h-5 text-blue-600" />
             <div>
-              <CardTitle className="text-lg">AI Transcript Analysis</CardTitle>
-              <p className="text-sm text-gray-500">Scene insights & speaker detection guidance</p>
+              <CardTitle className="text-lg">{tx("AI Transcript Analysis")}</CardTitle>
+              <p className="text-sm text-gray-500">{tx("Scene insights & speaker detection guidance")}</p>
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -195,7 +196,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                 disabled={analysisMutation.isPending}
               >
                 <Brain className="w-4 h-4" />
-                <span>Run Analysis</span>
+                <span>{tx("Run Analysis")}</span>
               </Button>
             )}
             {existingAnalysis && (
@@ -205,7 +206,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                 disabled={analysisMutation.isPending}
               >
                 <RefreshCw className="w-4 h-4 mr-2" />
-                Re-analyze
+                {tx("Re-analyze")}
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={onClose}>
@@ -221,8 +222,8 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
               {analysisMutation.isPending && (
                 <div className="text-center py-12">
                   <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-blue-600" />
-                  <h3 className="text-lg font-medium mb-2">Analyzing Transcript...</h3>
-                  <p className="text-gray-500">AI is processing dialogue for scene context and speaker insights</p>
+                  <h3 className="text-lg font-medium mb-2">{tx("Analyzing Transcript...")}</h3>
+                  <p className="text-gray-500">{tx("AI is processing dialogue for scene context and speaker insights")}</p>
                   <Progress value={60} className="w-64 mx-auto mt-4" />
                 </div>
               )}
@@ -231,13 +232,13 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
               {!existingAnalysis && !analysisMutation.isPending && !isLoadingExisting && (
                 <div className="text-center py-12">
                   <Brain className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-                  <h3 className="text-lg font-medium mb-2">No Analysis Available</h3>
+                  <h3 className="text-lg font-medium mb-2">{tx("No Analysis Available")}</h3>
                   <p className="text-gray-500 mb-4">
-                    Run AI analysis to get speaker suggestions and scene context for better audio descriptions.
+                    {tx("Run AI analysis to get speaker suggestions and scene context for better audio descriptions.")}
                   </p>
                   <Button onClick={() => analysisMutation.mutate()}>
                     <Brain className="w-4 h-4 mr-2" />
-                    Start Analysis
+                    {tx("Start Analysis")}
                   </Button>
                 </div>
               )}
@@ -248,19 +249,19 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                   <TabsList className="grid w-full grid-cols-4">
                     <TabsTrigger value="scene" className="flex items-center space-x-1">
                       <MapPin className="w-4 h-4" />
-                      <span>Scene</span>
+                      <span>{tx("Scene")}</span>
                     </TabsTrigger>
                     <TabsTrigger value="speakers" className="flex items-center space-x-1">
                       <Users className="w-4 h-4" />
-                      <span>Speakers</span>
+                      <span>{tx("Speakers")}</span>
                     </TabsTrigger>
                     <TabsTrigger value="content" className="flex items-center space-x-1">
                       <FileText className="w-4 h-4" />
-                      <span>Content</span>
+                      <span>{tx("Content")}</span>
                     </TabsTrigger>
                     <TabsTrigger value="guidance" className="flex items-center space-x-1">
                       <Lightbulb className="w-4 h-4" />
-                      <span>AD Guide</span>
+                      <span>{tx("AD Guide")}</span>
                     </TabsTrigger>
                   </TabsList>
 
@@ -270,7 +271,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                       <div className="bg-blue-50 p-3 rounded-lg">
                         <div className="flex items-center space-x-2 mb-1">
                           <Palette className="w-4 h-4 text-blue-600" />
-                          <span className="text-sm font-medium">Genre</span>
+                          <span className="text-sm font-medium">{tx("Genre")}</span>
                         </div>
                         <Badge className="bg-blue-100 text-blue-800">
                           {existingAnalysis.analysis.sceneAnalysis.genre}
@@ -279,7 +280,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                       <div className="bg-green-50 p-3 rounded-lg">
                         <div className="flex items-center space-x-2 mb-1">
                           <TrendingUp className="w-4 h-4 text-green-600" />
-                          <span className="text-sm font-medium">Mood</span>
+                          <span className="text-sm font-medium">{tx("Mood")}</span>
                         </div>
                         <Badge className="bg-green-100 text-green-800">
                           {existingAnalysis.analysis.sceneAnalysis.mood}
@@ -288,7 +289,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                       <div className="bg-purple-50 p-3 rounded-lg">
                         <div className="flex items-center space-x-2 mb-1">
                           <MapPin className="w-4 h-4 text-purple-600" />
-                          <span className="text-sm font-medium">Setting</span>
+                          <span className="text-sm font-medium">{tx("Setting")}</span>
                         </div>
                         <Badge className="bg-purple-100 text-purple-800">
                           {existingAnalysis.analysis.sceneAnalysis.setting}
@@ -297,7 +298,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                       <div className="bg-orange-50 p-3 rounded-lg">
                         <div className="flex items-center space-x-2 mb-1">
                           <Clock className="w-4 h-4 text-orange-600" />
-                          <span className="text-sm font-medium">Time</span>
+                          <span className="text-sm font-medium">{tx("Time")}</span>
                         </div>
                         <Badge className="bg-orange-100 text-orange-800">
                           {existingAnalysis.analysis.sceneAnalysis.timeOfDay}
@@ -306,7 +307,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                       <div className="bg-indigo-50 p-3 rounded-lg">
                         <div className="flex items-center space-x-2 mb-1">
                           <Palette className="w-4 h-4 text-indigo-600" />
-                          <span className="text-sm font-medium">Visual Style</span>
+                          <span className="text-sm font-medium">{tx("Visual Style")}</span>
                         </div>
                         <Badge className="bg-indigo-100 text-indigo-800">
                           {existingAnalysis.analysis.sceneAnalysis.visualStyle}
@@ -315,7 +316,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                       <div className="bg-gray-50 p-3 rounded-lg">
                         <div className="flex items-center space-x-2 mb-1">
                           <TrendingUp className="w-4 h-4 text-gray-600" />
-                          <span className="text-sm font-medium">Tone</span>
+                          <span className="text-sm font-medium">{tx("Tone")}</span>
                         </div>
                         <Badge className="bg-gray-100 text-gray-800">
                           {existingAnalysis.analysis.sceneAnalysis.overallTone}
@@ -327,7 +328,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                   {/* Speaker Insights Tab */}
                   <TabsContent value="speakers" className="space-y-4">
                     <div className="text-sm text-gray-600 mb-4">
-                      Detected {existingAnalysis.analysis.speakerInsights.speakerCount} speakers with {existingAnalysis.analysis.speakerInsights.suggestedNames.length} name suggestions
+                      {tx("Detected")} {existingAnalysis.analysis.speakerInsights.speakerCount} {tx("speakers with")} {existingAnalysis.analysis.speakerInsights.suggestedNames.length} {tx("name suggestions")}
                     </div>
                     
                     <div className="space-y-3">
@@ -341,7 +342,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                               </Badge>
                             </div>
                             <Badge variant="secondary">
-                              {suggestion.confidence}% confidence
+                              {suggestion.confidence}{tx("% confidence")}
                             </Badge>
                           </div>
                           <p className="text-sm text-gray-600 mb-2">
@@ -362,7 +363,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
 
                     {existingAnalysis.analysis.speakerInsights.relationships.length > 0 && (
                       <div className="mt-6">
-                        <h4 className="font-medium mb-2">Character Relationships</h4>
+                        <h4 className="font-medium mb-2">{tx("Character Relationships")}</h4>
                         <div className="bg-gray-50 p-3 rounded">
                           {existingAnalysis.analysis.speakerInsights.relationships.map((rel, index) => (
                             <div key={index} className="text-sm text-gray-700 mb-1">
@@ -381,7 +382,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                       <div>
                         <h4 className="font-medium mb-3 flex items-center space-x-2">
                           <FileText className="w-4 h-4" />
-                          <span>Key Themes</span>
+                          <span>{tx("Key Themes")}</span>
                         </h4>
                         <div className="space-y-2">
                           {existingAnalysis.analysis.contentNotes.keyThemes.map((theme, index) => (
@@ -394,16 +395,16 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
 
                       {/* Narrative Structure */}
                       <div>
-                        <h4 className="font-medium mb-3">Narrative & Pacing</h4>
+                        <h4 className="font-medium mb-3">{tx("Narrative & Pacing")}</h4>
                         <div className="bg-gray-50 p-3 rounded space-y-2">
                           <div>
-                            <span className="text-sm font-medium">Structure:</span>
+                            <span className="text-sm font-medium">{tx("Structure:")}</span>
                             <span className="text-sm text-gray-600 ml-2">
                               {existingAnalysis.analysis.contentNotes.narrativeStructure}
                             </span>
                           </div>
                           <div>
-                            <span className="text-sm font-medium">Pacing:</span>
+                            <span className="text-sm font-medium">{tx("Pacing:")}</span>
                             <span className="text-sm text-gray-600 ml-2">
                               {existingAnalysis.analysis.contentNotes.pacing}
                             </span>
@@ -415,7 +416,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                     {/* Emotional Beats */}
                     {existingAnalysis.analysis.contentNotes.emotionalBeats.length > 0 && (
                       <div className="mt-6">
-                        <h4 className="font-medium mb-3">Emotional Timeline</h4>
+                        <h4 className="font-medium mb-3">{tx("Emotional Timeline")}</h4>
                         <div className="space-y-2">
                           {existingAnalysis.analysis.contentNotes.emotionalBeats.map((beat, index) => (
                             <div key={index} className="flex items-center space-x-3 p-2 bg-gray-50 rounded">
@@ -429,7 +430,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                                 {beat.description}
                               </div>
                               <Badge variant="outline" className="text-xs">
-                                Intensity: {beat.intensity}/10
+                                {tx("Intensity:")} {beat.intensity}/10
                               </Badge>
                             </div>
                           ))}
@@ -443,7 +444,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {/* Visual Priorities */}
                       <div>
-                        <h4 className="font-medium mb-3">Visual Priorities</h4>
+                        <h4 className="font-medium mb-3">{tx("Visual Priorities")}</h4>
                         <div className="space-y-2">
                           {existingAnalysis.analysis.adGuidance.visualPriorities.map((priority, index) => (
                             <div key={index} className="flex items-center space-x-2 text-sm">
@@ -457,14 +458,14 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                       {/* Description Style & Avoid List */}
                       <div className="space-y-4">
                         <div>
-                          <h4 className="font-medium mb-2">Recommended Style</h4>
+                          <h4 className="font-medium mb-2">{tx("Recommended Style")}</h4>
                           <Badge className="bg-green-100 text-green-800">
                             {existingAnalysis.analysis.adGuidance.descriptionStyle}
                           </Badge>
                         </div>
                         
                         <div>
-                          <h4 className="font-medium mb-2">Avoid</h4>
+                          <h4 className="font-medium mb-2">{tx("Avoid")}</h4>
                           <div className="space-y-1">
                             {existingAnalysis.analysis.adGuidance.avoidList.map((avoid, index) => (
                               <div key={index} className="text-sm text-red-600">
@@ -479,7 +480,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                     {/* Contextual Cues */}
                     {existingAnalysis.analysis.adGuidance.contextualCues.length > 0 && (
                       <div className="mt-6">
-                        <h4 className="font-medium mb-3">Scene-Specific Guidance</h4>
+                        <h4 className="font-medium mb-3">{tx("Scene-Specific Guidance")}</h4>
                         <div className="space-y-3">
                           {existingAnalysis.analysis.adGuidance.contextualCues.map((cue, index) => (
                             <Card key={index} className="p-3">
@@ -490,10 +491,10 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                                 </span>
                               </div>
                               <div className="text-sm mb-2">
-                                <span className="font-medium">Context:</span> {cue.visualContext}
+                                <span className="font-medium">{tx("Context:")}</span> {cue.visualContext}
                               </div>
                               <div className="text-sm text-blue-700 bg-blue-50 p-2 rounded">
-                                <span className="font-medium">AD Suggestion:</span> {cue.adSuggestion}
+                                <span className="font-medium">{tx("AD Suggestion:")}</span> {cue.adSuggestion}
                               </div>
                             </Card>
                           ))}
@@ -510,7 +511,7 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                   <div className="flex items-center justify-between mb-3">
                     <h4 className="font-medium flex items-center space-x-2">
                       <Edit className="w-4 h-4" />
-                      <span>Your Notes & Customizations</span>
+                      <span>{tx("Your Notes & Customizations")}</span>
                     </h4>
                     <Button
                       variant="outline"
@@ -521,12 +522,12 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                       {isEditingNotes ? (
                         <>
                           <Save className="w-4 h-4 mr-1" />
-                          Save
+                          {tx("Save")}
                         </>
                       ) : (
                         <>
                           <Edit className="w-4 h-4 mr-1" />
-                          Edit
+                          {tx("Edit")}
                         </>
                       )}
                     </Button>
@@ -536,18 +537,18 @@ export function TranscriptAnalysisPanel({ fileId, onClose, onAnalysisComplete }:
                     value={userNotes}
                     onChange={(e) => setUserNotes(e.target.value)}
                     disabled={!isEditingNotes}
-                    placeholder="Add your own notes about characters, scene context, or AD priorities..."
+                    placeholder={tx("Add your own notes about characters, scene context, or AD priorities...")}
                     className="mb-4"
                     rows={4}
                   />
 
                   <div className="text-xs text-gray-500">
-                    Analysis processed: {new Date(existingAnalysis.analysis.processedAt).toLocaleString()}
+                    {tx("Analysis processed:")} {new Date(existingAnalysis.analysis.processedAt).toLocaleString(formatLocale())}
                     {existingAnalysis.analysis.userNotes && (
                       <span className="ml-4">
-                        Last edited: {existingAnalysis.analysis.lastEditedAt ? 
-                          new Date(existingAnalysis.analysis.lastEditedAt).toLocaleString() : 
-                          'Never'
+                        {tx("Last edited:")} {existingAnalysis.analysis.lastEditedAt ? 
+                          new Date(existingAnalysis.analysis.lastEditedAt).toLocaleString(formatLocale()) : 
+                          tx("Never")
                         }
                       </span>
                     )}

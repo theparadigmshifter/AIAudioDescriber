@@ -17,6 +17,7 @@ import { friendlyError } from "@shared/friendly-error";
 import { LINE_STATUS_LABEL, SETTABLE_STATUSES, type LineStatus } from "@shared/line-review";
 import { CheckCircle2, ChevronDown, Circle, CircleDot, Lock, LockOpen, MessageSquare } from "lucide-react";
 
+import { t as tx, formatLocale } from "@/i18n";
 const STYLE: Record<LineStatus, { cls: string; Icon: typeof Circle }> = {
   draft: { cls: "bg-gray-100 text-gray-700", Icon: Circle },
   needs_review: { cls: "bg-amber-100 text-amber-900", Icon: CircleDot },
@@ -35,7 +36,7 @@ export function useLineReview(fileId: number) {
       if (success) toast({ title: success });
       return true;
     } catch (e) {
-      toast({ title: action === "lock" ? "Could not lock this line" : "Could not change the status", description: friendlyError(e), variant: "destructive" });
+      toast({ title: action === "lock" ? tx("Could not lock this line") : tx("Could not change the status"), description: friendlyError(e), variant: "destructive" });
       return false;
     }
   };
@@ -52,10 +53,10 @@ export function LineStatusMenu({ fileId, segmentId, status, lockedTakeNumber, ha
         <button
           type="button"
           className={`inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium ${cls} focus-visible:outline focus-visible:outline-2`}
-          aria-label={`Review status: ${LINE_STATUS_LABEL[status]}. Change it`}
+          aria-label={tx("Review status: {{v0}}. Change it", { v0: tx(LINE_STATUS_LABEL[status]) })}
         >
           <Icon className="h-3 w-3" aria-hidden="true" />
-          {LINE_STATUS_LABEL[status]}{status === "locked" && lockedTakeNumber ? ` · take #${lockedTakeNumber}` : ""}
+          {tx(LINE_STATUS_LABEL[status])}{status === "locked" && lockedTakeNumber ? tx(" · take #{{lockedTakeNumber}}", { lockedTakeNumber }) : ""}
           <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
@@ -63,26 +64,26 @@ export function LineStatusMenu({ fileId, segmentId, status, lockedTakeNumber, ha
         {status === "locked" ? (
           <>
             <DropdownMenuLabel className="max-w-[16rem] text-xs font-normal text-gray-600">
-              Locked: the final render uses this take. Unlock to change the words or voice.
+              {tx("Locked: the final render uses this take. Unlock to change the words or voice.")}
             </DropdownMenuLabel>
             <DropdownMenuItem onSelect={() => act(segmentId, "unlock", {}, "Unlocked: the line is back in Needs review")}>
-              <LockOpen className="mr-2 h-4 w-4" aria-hidden="true" /> Unlock to edit
+              <LockOpen className="mr-2 h-4 w-4" aria-hidden="true" /> {tx("Unlock to edit")}
             </DropdownMenuItem>
           </>
         ) : (
           <>
-            <DropdownMenuLabel className="text-xs font-normal text-gray-600">Set the review status</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs font-normal text-gray-600">{tx("Set the review status")}</DropdownMenuLabel>
             {SETTABLE_STATUSES.map((s) => {
               const { Icon: I } = STYLE[s];
               return (
                 <DropdownMenuItem key={s} disabled={s === status || (s === "approved" && !hasText)} onSelect={() => act(segmentId, "status", { status: s })}>
-                  <I className="mr-2 h-4 w-4" aria-hidden="true" /> {LINE_STATUS_LABEL[s]}
+                  <I className="mr-2 h-4 w-4" aria-hidden="true" /> {tx(LINE_STATUS_LABEL[s])}
                 </DropdownMenuItem>
               );
             })}
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled={!hasText} onSelect={() => act(segmentId, "lock", {}, "Locked with the newest take of these words")}>
-              <Lock className="mr-2 h-4 w-4" aria-hidden="true" /> Lock with the newest take
+              <Lock className="mr-2 h-4 w-4" aria-hidden="true" /> {tx("Lock with the newest take")}
             </DropdownMenuItem>
           </>
         )}
@@ -96,7 +97,7 @@ interface Comment { id: number; body: string; author: string; resolved: boolean;
 export function CommentsButton({ count, onClick }: { count: number; onClick: () => void }) {
   return (
     <Button variant="ghost" size="sm" onClick={onClick} className={`h-7 px-2 text-xs ${count ? "text-blue-800" : "text-gray-500"}`}
-      aria-label={count ? `${count} open comment${count > 1 ? "s" : ""}` : "Comments"} title="Review comments on this line">
+      aria-label={count ? (count > 1 ? tx("{{count}} open comments", { count }) : tx("1 open comment")) : tx("Comments")} title={tx("Review comments on this line")}>
       <MessageSquare className="h-3 w-3 mr-1" aria-hidden="true" /> {count || ""}
     </Button>
   );
@@ -117,7 +118,7 @@ export function CommentsDialog({ fileId, segmentId, line, onClose }: {
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); // open-comment counts
       return true;
     } catch (e) {
-      toast({ title: "Could not save the comment", description: friendlyError(e), variant: "destructive" });
+      toast({ title: tx("Could not save the comment"), description: friendlyError(e), variant: "destructive" });
       return false;
     }
   };
@@ -126,21 +127,21 @@ export function CommentsDialog({ fileId, segmentId, line, onClose }: {
     <Dialog open={segmentId !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Comments</DialogTitle>
-          <DialogDescription>Notes for whoever reviews this line. Comments never change the description.</DialogDescription>
+          <DialogTitle>{tx("Comments")}</DialogTitle>
+          <DialogDescription>{tx("Notes for whoever reviews this line. Comments never change the description.")}</DialogDescription>
         </DialogHeader>
-        {line !== undefined && <p className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-900">{line || <i className="text-gray-500">(empty)</i>}</p>}
+        {line !== undefined && <p className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-900">{line || <i className="text-gray-500">{tx("(empty)")}</i>}</p>}
         {comments.length === 0 ? (
-          <p className="text-sm text-gray-600">No comments yet.</p>
+          <p className="text-sm text-gray-600">{tx("No comments yet.")}</p>
         ) : (
           <ul className="max-h-64 space-y-2 overflow-auto text-sm">
             {comments.map((c) => (
               <li key={c.id} className={`rounded-md border px-3 py-2 ${c.resolved ? "bg-gray-50 text-gray-500" : ""}`}>
                 <div className="flex items-center justify-between gap-2 text-xs text-gray-600">
-                  <span><b className="text-gray-800">{c.author}</b> · {new Date(c.createdAt).toLocaleString()}</span>
+                  <span><b className="text-gray-800">{c.author}</b> · {new Date(c.createdAt).toLocaleString(formatLocale())}</span>
                   <Button size="sm" variant="ghost" className="h-6 px-2 text-xs"
                     onClick={() => send(`/api/script/${fileId}/comments/${c.id}/resolve`, { resolved: !c.resolved })}>
-                    {c.resolved ? "Reopen" : "Resolve"}
+                    {c.resolved ? tx("Reopen") : tx("Resolve")}
                   </Button>
                 </div>
                 <p className={`mt-1 whitespace-pre-wrap ${c.resolved ? "line-through" : ""}`}>{c.body}</p>
@@ -152,8 +153,8 @@ export function CommentsDialog({ fileId, segmentId, line, onClose }: {
           e.preventDefault();
           if (draft.trim() && await send(`/api/script/${fileId}/segments/${segmentId}/comments`, { body: draft })) setDraft("");
         }}>
-          <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={2000} placeholder="Add a comment…" aria-label="New comment" />
-          <div className="flex justify-end"><Button type="submit" size="sm" disabled={!draft.trim()}>Add comment</Button></div>
+          <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={2000} placeholder={tx("Add a comment…")} aria-label={tx("New comment")} />
+          <div className="flex justify-end"><Button type="submit" size="sm" disabled={!draft.trim()}>{tx("Add comment")}</Button></div>
         </form>
       </DialogContent>
     </Dialog>

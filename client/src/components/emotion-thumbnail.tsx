@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Play, ImageIcon, Clock } from "lucide-react";
 
+import { t as tx } from "@/i18n";
 interface EmotionThumbnailProps {
   segment: {
     start: number;
@@ -59,7 +60,7 @@ export function EmotionThumbnail({ segment, onClick, isActive = false }: Emotion
               <div className="relative">
                 <img
                   src={segment.thumbnail}
-                  alt={`Thumbnail for ${segment.emotion} emotion`}
+                  alt={tx("Thumbnail for {{emotion}} emotion", { emotion: segment.emotion })}
                   className="w-full h-24 object-cover rounded-md"
                   onError={handleImageError}
                 />
@@ -78,7 +79,7 @@ export function EmotionThumbnail({ segment, onClick, isActive = false }: Emotion
                 <div className="text-center text-gray-400">
                   <ImageIcon className="w-8 h-8 mx-auto mb-1" />
                   <div className="text-xs">
-                    {segment.thumbnail ? 'Failed to load' : 'No thumbnail'}
+                    {segment.thumbnail ? tx("Failed to load") : tx("No thumbnail")}
                   </div>
                   <div className="text-xs mt-1">
                     <Clock className="w-3 h-3 inline mr-1" />

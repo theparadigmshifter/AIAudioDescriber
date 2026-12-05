@@ -15,6 +15,7 @@ import { LibraryCast } from "@/components/cast-and-approvals";
 import { LibraryPreview } from "@/components/library-preview";
 import type { MediaStatus } from "@shared/media-retention";
 
+import { t as tx } from "@/i18n";
 interface LibraryFile {
   id: number;
   filename: string;
@@ -59,7 +60,7 @@ export function LibraryView() {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not start transcription');
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/files'] }),
-    onError: (error: Error) => toast({ title: "Transcription didn't start", description: friendlyError(error), variant: "destructive" }),
+    onError: (error: Error) => toast({ title: tx("Transcription didn't start"), description: friendlyError(error), variant: "destructive" }),
   });
 
   const deleteFileMutation = useMutation({
@@ -69,14 +70,14 @@ export function LibraryView() {
     },
     onSuccess: () => {
       toast({
-        title: "File deleted",
-        description: "File has been removed from library",
+        title: tx("File deleted"),
+        description: tx("File has been removed from library"),
       });
       queryClient.invalidateQueries({ queryKey: ['/api/files'] });
     },
     onError: (error: Error) => {
       toast({
-        title: "Delete failed",
+        title: tx("Delete failed"),
         description: friendlyError(error),
         variant: "destructive",
       });
@@ -104,7 +105,7 @@ export function LibraryView() {
         ? ` The video starts at ${out.startTimecode ?? 'its first frame'} (${out.offsetFrom === 'video' ? "from the video's own timecode" : out.offsetFrom === 'matched' ? "found by matching the script's words to the video" : 'the timecode you typed'}).`
         : '';
       toast({
-        title: "Script applied",
+        title: tx("Script applied"),
         description:
           `${out.lines} lines from ${out.speakers.length} speaker(s): ${out.speakers.join(', ')}.${start}` +
           (out.carriedDescriptions ? ` ${out.carriedDescriptions} written description(s) kept.` : '') +
@@ -122,7 +123,7 @@ export function LibraryView() {
         return;
       }
       toast({
-        title: "Script not applied",
+        title: tx("Script not applied"),
         description: friendlyError(error),
         variant: "destructive",
       });
@@ -139,8 +140,8 @@ export function LibraryView() {
     if (file && uploadingScript) {
       if (!file.name.endsWith('.txt') && !file.name.endsWith('.srt')) {
         toast({
-          title: "Invalid file type",
-          description: "Please upload a .txt or .srt file",
+          title: tx("Invalid file type"),
+          description: tx("Please upload a .txt or .srt file"),
           variant: "destructive",
         });
         return;
@@ -171,13 +172,13 @@ export function LibraryView() {
 
   const getStatusBadge = (status: string) => {
     const statusMap = {
-      uploaded: { label: "Uploaded", variant: "secondary" as const },
-      transcribing: { label: "Transcribing", variant: "default" as const },
-      transcribed: { label: "Transcribed", variant: "outline" as const },
-      speakers_detected: { label: "Transcribed", variant: "outline" as const },
-      speakers_validated: { label: "Transcribed", variant: "outline" as const },
-      completed: { label: "Complete", variant: "default" as const },
-      failed: { label: "Failed", variant: "destructive" as const },
+      uploaded: { label: tx("Uploaded"), variant: "secondary" as const },
+      transcribing: { label: tx("Transcribing"), variant: "default" as const },
+      transcribed: { label: tx("Transcribed"), variant: "outline" as const },
+      speakers_detected: { label: tx("Transcribed"), variant: "outline" as const },
+      speakers_validated: { label: tx("Transcribed"), variant: "outline" as const },
+      completed: { label: tx("Complete"), variant: "default" as const },
+      failed: { label: tx("Failed"), variant: "destructive" as const },
     };
     
     const config = statusMap[status as keyof typeof statusMap] || { label: status, variant: "secondary" as const };
@@ -188,7 +189,7 @@ export function LibraryView() {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin" />
-        <span className="ml-2">Loading library...</span>
+        <span className="ml-2">{tx("Loading library...")}</span>
       </div>
     );
   }
@@ -197,10 +198,10 @@ export function LibraryView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-semibold text-brand-night">Your video library</h2>
-          <p className="text-sm text-gray-600">Find your videos and work on their audio descriptions.</p>
+          <h2 className="text-2xl font-semibold text-brand-night">{tx("Your video library")}</h2>
+          <p className="text-sm text-gray-600">{tx("Find your videos and work on their audio descriptions.")}</p>
         </div>
-        <p className="text-sm text-gray-600">{files.length} {files.length === 1 ? 'video' : 'videos'}</p>
+        <p className="text-sm text-gray-600">{files.length} {files.length === 1 ? tx("video") : tx("videos")}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -243,12 +244,12 @@ export function LibraryView() {
               {file.status === 'transcribing' && (
                 <div className="flex items-center gap-2 text-xs text-gray-600" role="status">
                   <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
-                  Transcribing… {file.processingProgress ? `${file.processingProgress}%` : ''}
+                  {tx("Transcribing…")} {file.processingProgress ? `${file.processingProgress}%` : ''}
                 </div>
               )}
               {file.status === 'failed' && (
                 <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800" role="alert">
-                  <p>Transcription failed. {file.metadata?.transcribeError ? friendlyError(file.metadata.transcribeError) : 'Try again.'}</p>
+                  <p>{tx("Transcription failed.")} {file.metadata?.transcribeError ? friendlyError(file.metadata.transcribeError) : tx("Try again.")}</p>
                   <Button
                     size="sm"
                     variant="outline"
@@ -256,23 +257,23 @@ export function LibraryView() {
                     onClick={() => retryTranscription.mutate(file.id)}
                     disabled={retryTranscription.isPending}
                   >
-                    Try again
+                    {tx("Try again")}
                   </Button>
                 </div>
               )}
 
               {/* Actions */}
               <Link href={`/enhanced-script-editor/${file.id}`}>
-                <Button size="sm" className="w-full" aria-label={`Open editor for ${file.filename}`}>
+                <Button size="sm" className="w-full" aria-label={tx("Open editor for {{filename}}", { filename: file.filename })}>
                   <Edit className="w-4 h-4 mr-1" aria-hidden="true" />
-                  Open editor
+                  {tx("Open editor")}
                 </Button>
               </Link>
               <div className="flex gap-2">
                 {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
-                  <Button size="sm" variant="outline" className="flex-1" onClick={() => setCastFor(file.id)} title="Name the people shown in the video." aria-label={`Cast for ${file.filename}`}>
+                  <Button size="sm" variant="outline" className="flex-1" onClick={() => setCastFor(file.id)} title={tx("Name the people shown in the video.")} aria-label={tx("Cast for {{filename}}", { filename: file.filename })}>
                     <Users className="w-4 h-4 mr-1" aria-hidden="true" />
-                    Cast
+                    {tx("Cast")}
                   </Button>
                 )}
                 <Button
@@ -281,36 +282,36 @@ export function LibraryView() {
                   className="flex-1"
                   onClick={() => handleUploadScript(file.id)}
                   disabled={uploadScriptMutation.isPending && uploadingScript === file.id}
-                  title="Add a transcript or captions with timing."
-                  aria-label={`Upload a timed script for ${file.filename}`}
+                  title={tx("Add a transcript or captions with timing.")}
+                  aria-label={tx("Upload a timed script for {{filename}}", { filename: file.filename })}
                 >
                   {uploadScriptMutation.isPending && uploadingScript === file.id ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-1" aria-hidden="true" />
                   ) : (
                     <Upload className="w-4 h-4 mr-1" aria-hidden="true" />
                   )}
-                  Script
+                  {tx("Script")}
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button size="sm" variant="ghost" className="text-gray-500 hover:bg-red-50 hover:text-red-700" aria-label={`Delete ${file.filename}`} title="Delete">
+                    <Button size="sm" variant="ghost" className="text-gray-500 hover:bg-red-50 hover:text-red-700" aria-label={tx("Delete {{filename}}", { filename: file.filename })} title={tx("Delete")}>
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Delete File</AlertDialogTitle>
+                      <AlertDialogTitle>{tx("Delete File")}</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Are you sure you want to delete "{file.filename}"? This action cannot be undone.
+                        {tx("Are you sure you want to delete \"")}{file.filename}{tx("\"? This action cannot be undone.")}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                       <AlertDialogAction
                         onClick={() => deleteFileMutation.mutate(file.id)}
                         className="bg-red-600 hover:bg-red-700"
                       >
-                        Delete
+                        {tx("Delete")}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -324,8 +325,8 @@ export function LibraryView() {
       {files.length === 0 && (
         <div className="text-center py-12">
           <FileVideo className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 mb-2">No videos yet</h3>
-          <p className="text-gray-600">Add your first video to start an audio description.</p>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">{tx("No videos yet")}</h3>
+          <p className="text-gray-600">{tx("Add your first video to start an audio description.")}</p>
         </div>
       )}
 
@@ -333,18 +334,18 @@ export function LibraryView() {
       <AlertDialog open={!!askTimecode} onOpenChange={(o) => { if (!o) setAskTimecode(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Where does the video start?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Where does the video start?")}</AlertDialogTitle>
             <AlertDialogDescription>{askTimecode?.message}</AlertDialogDescription>
           </AlertDialogHeader>
           <Input
             value={timecode}
             onChange={(e) => setTimecode(e.target.value)}
             placeholder="00;28;09;00"
-            aria-label="Timecode of the video's first frame"
+            aria-label={tx("Timecode of the video's first frame")}
             autoFocus
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={!timecode.trim()}
               onClick={() => {
@@ -353,7 +354,7 @@ export function LibraryView() {
                 uploadScriptMutation.mutate({ fileId: askTimecode.fileId, scriptFile: askTimecode.scriptFile, startTimecode: timecode.trim() });
               }}
             >
-              Apply script
+              {tx("Apply script")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

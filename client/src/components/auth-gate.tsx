@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { BRAND } from "@shared/brand";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { LogOut, Users } from "lucide-react";
 import { Link } from "wouter";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getQueryFn, queryClient, ME_KEY } from "@/lib/queryClient";
 
+import { t as tx } from "@/i18n";
 type Me = { username: string; isOwner?: boolean } | null;
 
 /** Drops every cached answer except "who is signed in", so one user never sees another's data. */
@@ -51,22 +53,23 @@ function SignIn() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-xl">{BRAND.NAME}</CardTitle>
-          <p className="text-sm text-gray-600">{BRAND.TAGLINE}</p>
-          <p className="text-sm text-gray-600">Sign in to continue.</p>
+          <p className="text-sm text-gray-600">{tx(BRAND.TAGLINE)}</p>
+          <p className="text-sm text-gray-600">{tx("Sign in to continue.")}</p>
+          <LanguageSwitcher />
         </CardHeader>
         <CardContent>
           <form onSubmit={submit} className="space-y-4" aria-describedby={error ? "signin-error" : undefined}>
             <div className="space-y-1.5">
-              <Label htmlFor="username">Name</Label>
+              <Label htmlFor="username">{tx("Name")}</Label>
               <Input id="username" autoComplete="username" autoFocus required value={username} onChange={(e) => setUsername(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">{tx("Password")}</Label>
               <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
             {error && <p id="signin-error" role="alert" className="text-sm text-red-600">{error}</p>}
             <Button type="submit" className="w-full" disabled={signIn.isPending}>
-              {signIn.isPending ? "Signing in…" : "Sign in"}
+              {signIn.isPending ? tx("Signing in…") : tx("Sign in")}
             </Button>
           </form>
         </CardContent>
@@ -83,14 +86,15 @@ function SignOutButton({ username, isOwner }: { username: string; isOwner?: bool
   };
   return (
     <div className="fixed bottom-3 right-3 z-50 flex items-center gap-2 rounded-md border bg-white/90 px-2 py-1 text-xs text-gray-600 shadow-sm">
+      <LanguageSwitcher className="text-xs" />
       <span>{username}</span>
       {isOwner && (
         <Link href="/testers" className="inline-flex h-7 items-center rounded-md px-2 hover:bg-gray-100">
-          <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Testers
+          <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {tx("Testers")}
         </Link>
       )}
       <Button variant="ghost" size="sm" className="h-7 px-2" onClick={signOut}>
-        <LogOut className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Sign out
+        <LogOut className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {tx("Sign out")}
       </Button>
     </div>
   );

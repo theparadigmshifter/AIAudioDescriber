@@ -901,7 +901,10 @@ the founder profile drafts (job 8).
 - **Step 3:** the same for the Library, Upload, Cast and Testers pages. Check at 4 widths, keyboard-only use and 200% zoom (WCAG 1.4.10 Reflow).
 - **Mobile M1:** phone review mode, one line at a time with big Play, Approve and Comment buttons, built for VoiceOver and TalkBack. **M2:** add to home screen (PWA). **M3:** store apps through Capacitor, only if partners ask. Test media playback on a real iPhone: home-screen apps on iOS 26 had audio and video resume bugs reported.
 
-### App in other languages (planned Dec 5, 2026)
+### App in other languages (L0–L2 built Dec 5, 2026; Spanish only for now, owner's decision)
+- **Built:** react-i18next with English texts as keys (`client/src/i18n/`), Spanish in `locales/es.json` (AI first draft, "tú", Latin American Spanish, fixed glossary: audiodescripción, toma, reparto, pausa, locución). Language button on the sign-in page, the home page header and the bottom bar; the choice is remembered in the browser; `<html lang>` follows it so screen readers switch voice. Dates follow the language. `scripts/i18n-extract.cjs` wraps new texts; the test `app-language.test.ts` fails if a text is not wrapped or has no Spanish.
+- **Not yet:** messages that come from the server (errors such as "Wrong name or password.") are still English; the choice is per browser, not saved on the user's account; decimals stay "2.6" (Mexico style). The owner reviews the Spanish before testers see it.
+- **Original plan:**
 Separate from translating descriptions: this is the app's own buttons and messages.
 - **L0:** pull every user-facing string into message files (react-i18next, free, open source), with English as the source. Plain-language rules apply to every language.
 - **L1:** a language button on the home page and in the header. The choice is remembered per user, and the browser language is used the first time. Spanish first (US and Latin America), matching the translation roadmap.
