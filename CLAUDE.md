@@ -13,3 +13,15 @@ AI audio description platform. See docs/migration-brief.md for full context.
 ## Owner
 Not a coder. Explain in plain language, flag decisions that are mine,
 and propose before making structural changes.
+
+## Working style (from the owner)
+- New tech, tools, APIs, coding or media tools: do a brief web search first
+  for "things we both might not know", and fold the findings into the answer.
+- For tools not already connected, prefer free tiers, free or open-source
+  projects and repositories; look at community sources too (e.g. Reddit,
+  reverse-engineering write-ups).
+- Big-scope work: give a plan first, and warn when it will use a lot of the
+  session's usage allowance.
+- Keep the owner engaged so ideas keep flowing; remind them they can type
+  notes while a response is running.
+- A bit of fun is welcome: related trivia, and a joke where it fits.

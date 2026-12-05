@@ -242,11 +242,19 @@ export default function EnhancedScriptEditorV2() {
         style: 'concise'
       });
 
+      const result = await response.json();
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
-      
+
+      const over = result.overLength?.length
+        ? ` ${result.overLength.length} drafts are too long for their gap and are flagged.`
+        : '';
+      const cost = typeof result.estimatedCostUsd === 'number'
+        ? ` Estimated AI cost: $${result.estimatedCostUsd.toFixed(3)}.`
+        : '';
       toast({
-        title: "AD Generation Complete",
-        description: `Generated audio descriptions in ${workflowMode} mode.`,
+        title: result.failed?.length ? "Drafts done, with some failures" : "Drafts ready to review",
+        description: `${result.message}.${over}${cost}`,
+        variant: result.failed?.length && !result.drafted ? "destructive" : undefined,
       });
     } catch (error) {
       toast({

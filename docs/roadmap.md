@@ -159,11 +159,26 @@ Audio-only generation was originally a deliberate cost saving. Sending
 frames costs more per description, so this phase measures cost per
 programme alongside the quality gain on the golden set.
 
-6. **new** Send real frames for each gap to the description call: several
-   frames across the gap plus one either side, not one thumbnail. Keep the
-   transcript around the gap as context.
-7. **new** One model setting in config instead of ~20 hard-coded `gpt-4o`
-   strings, so a model can be swapped or compared in one place.
+6. ✅ Real frames for each gap: about one per second inside the gap (3–8),
+   a frame at every camera cut (research treats the shot, not the frame, as
+   the unit), and one either side for context. Frames are 512 px JPEGs read
+   straight from the private S3 object over a presigned link; only the bytes
+   around each moment are downloaded. The dialogue around the gap and the
+   last two descriptions go with them. "Generate AD" now drafts only EMPTY
+   slots and never touches text already there; one slot can also be
+   drafted on its own and is returned, not saved. Every call logs tokens
+   and an estimated cost. Replaces the fake generator with canned sentences.
+7. ✅ One model setting (`server/config/ai-models.ts`) instead of 17
+   hand-typed model names. **Claude is an option:** set
+   `AI_DESCRIPTION_PROVIDER=anthropic` (default Claude Opus 5.5, effort
+   "medium"; Sonnet 5.5 or Haiku 5.5 by setting `AI_CLAUDE_MODEL`). Claude
+   calls have Anthropic's server-side fallback on, so a rare safety decline
+   on a violent scene retries on another Claude model instead of failing.
+   Transcription stays on OpenAI (Claude does not transcribe audio).
+7b. **moved up from Phase 3** Free scratch voice with Kokoro: hear a line
+   or the whole script at no cost while testing. Runs on our server via the
+   `kokoro-js` package. Note: kokoro-js pronounces with English rules only,
+   so Spanish needs another engine later (Phase 4, Spanish item).
 8. **new** Character bank: the writer confirms names and a one-line visual
    note per character once per programme; every description call gets it.
 9. **new** Evaluate one alternative that takes whole video natively (e.g.

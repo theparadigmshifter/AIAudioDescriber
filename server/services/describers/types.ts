@@ -1,0 +1,22 @@
+/** What every description provider receives and returns. */
+export interface DescribeRequest {
+  /** Standing instructions (Netflix v2.5 rules, length limit). */
+  system: string;
+  /** The gap's context: dialogue around it, characters, what each frame is. */
+  text: string;
+  /** JPEG frames in time order; `label` says where each one sits. */
+  frames: Array<{ label: string; jpeg: Buffer }>;
+}
+
+export interface DescribeResult {
+  /** Exactly what the model wrote, trimmed of surrounding whitespace only. */
+  text: string;
+  provider: "openai" | "anthropic";
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface Describer {
+  describe(req: DescribeRequest): Promise<DescribeResult>;
+}
