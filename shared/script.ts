@@ -7,6 +7,7 @@
  */
 import type { InsertScriptSegment, ScriptSegment } from "./schema";
 import { isUsableGap, maxCharsForGap } from "./timing";
+import { asLineStatus } from "./line-review";
 
 export interface TranscriptLine {
   start: number; // seconds
@@ -108,6 +109,8 @@ export function toEditorSegment(row: ScriptSegment) {
     order: row.order,
     isEditing: false,
     canAddAI: row.type === "ad",
+    reviewStatus: asLineStatus(row.reviewStatus),
+    lockedTakeId: row.lockedTakeId ?? null,
     maxChars: row.type === "ad" ? maxCharsForGap(duration) : undefined,
   };
 }

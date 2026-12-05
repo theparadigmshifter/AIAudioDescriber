@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { friendlyError } from "@shared/friendly-error";
-import { CheckCircle, AlertTriangle, Play, Trash2, Check, Volume2 } from "lucide-react";
+import { CheckCircle, AlertTriangle, Play, Trash2, Check, Volume2, Lock } from "lucide-react";
 import { pronunciationsIn } from "@shared/pronunciation";
 
 interface Take {
@@ -31,8 +31,11 @@ export async function playFrom(url: string, body?: unknown): Promise<void> {
   await audio.play();
 }
 
-export function TakesDialog({ fileId, segmentId, voiceLabel, onClose }: {
+export function TakesDialog({ fileId, segmentId, voiceLabel, onClose, lockedTakeId = null, locked = false, onLock }: {
   fileId: string | number; segmentId: number | string | null; voiceLabel: (id: string) => string; onClose: () => void;
+  /** The take the final render uses, when the line is locked. */
+  lockedTakeId?: number | null; locked?: boolean;
+  onLock?: (takeId: number) => void;
 }) {
   const { toast } = useToast();
   const { data } = useQuery<{ takes: Take[] }>({
@@ -55,7 +58,7 @@ export function TakesDialog({ fileId, segmentId, voiceLabel, onClose }: {
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Takes</DialogTitle>
-          <DialogDescription>Every time you click Listen, a take is kept here (newest first). Rating takes comes next.</DialogDescription>
+          <DialogDescription>Every time you click Listen, a take is kept here (newest first). Lock the one the final render should use.</DialogDescription>
         </DialogHeader>
         {takes.length === 0 ? (
           <p className="text-sm text-gray-600">No takes yet. Click Listen to make one.</p>
@@ -66,7 +69,7 @@ export function TakesDialog({ fileId, segmentId, voiceLabel, onClose }: {
                 <Button size="sm" variant="outline" className="h-7 shrink-0" onClick={() => play(t)} disabled={playing !== null} aria-label={`Play take ${t.number}`}>
                   <Play className="h-3 w-3 mr-1" aria-hidden="true" /> {playing === t.id ? "…" : `#${t.number}`}
                 </Button>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="text-gray-800 truncate" title={t.text}>{t.text}</div>
                   <div className="text-xs text-gray-600 flex flex-wrap gap-x-2 items-center">
                     <span>{voiceLabel(t.voice)}</span>
@@ -79,6 +82,16 @@ export function TakesDialog({ fileId, segmentId, voiceLabel, onClose }: {
                     </span>
                   </div>
                 </div>
+                {lockedTakeId === t.id ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-night px-2 py-0.5 text-[11px] font-medium text-white">
+                    <Lock className="h-3 w-3" aria-hidden="true" /> Locked
+                  </span>
+                ) : onLock && !locked ? (
+                  <Button size="sm" variant="ghost" className="h-7 shrink-0 text-xs" onClick={() => onLock(t.id)}
+                    title="Use this take in the final render. It must read the line as written now." aria-label={`Lock take ${t.number}`}>
+                    <Lock className="h-3 w-3 mr-1" aria-hidden="true" /> Lock
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>

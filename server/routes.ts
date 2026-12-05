@@ -301,6 +301,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Listening to description lines (free scratch voice)
   const { voiceRouter } = await import("./routes/voice.js");
   app.use("/api", voiceRouter);
+  const { reviewRouter } = await import("./routes/review.js");
+  app.use("/api", reviewRouter);
   
   // Register library routes
   registerLibraryRoutes(app, storage);

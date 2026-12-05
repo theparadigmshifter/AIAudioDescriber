@@ -10,6 +10,8 @@ description (AD) technology turned up, and slots it into that order.
 | --- | --- | --- |
 | Speaking rate (the one constant) | **15 characters per second** | Dec 4, 2026 |
 | Safety gap before dialogue resumes | **0.2 seconds** | Dec 4, 2026 |
+| Editing a locked line | **Blocked until "Unlock to edit"**, which sends it back to Needs review | Dec 5, 2026 |
+| Who can approve or lock lines | **Anyone on the project, for now** (roles later) | Dec 5, 2026 |
 | Minimum usable gap | 0.5 seconds (from the brief) | — |
 | Times in the database | Integer milliseconds | Brief |
 | Description slots in the editor | Every gap of 0.5 s or more, opening and closing included | Dec 4, 2026 |
@@ -58,8 +60,19 @@ video previews and play controls, warm and professional copy).
   sounds-like spelling.
 - **Regulation selling points on the home page** (ADA Title II dates, FCC
   quarter-hours), moving later to the landing page.
-- **Logo:** agent concepts (job 9) → pick one → app header, favicon, Slack
-  workspace icon, deck.
+- **Logo (built, in the next PR):** "the cue in the gap": two dialogue
+  bars with an orange description cue between them, inside the four-colour
+  ring. App header, favicon, Slack icon (512 px) and a wordmark are in
+  `client/public/brand/`. Still to do: the deck title slide.
+- **Line review, PR1 (built, in the next PR):** every description line has
+  a status: Draft → Needs review → Approved → Locked. Locking keeps one take
+  (the newest that reads the line as written, or one picked in the Takes
+  window): that take is what the final render will use. A locked line
+  can't be edited until "Unlock to edit". Changing an approved line's words
+  sends it back to Needs review. Comments per line, with Resolve/Reopen and
+  a count on the line. Next: PR2 review tools (progress, filters, next to
+  review, bulk actions, QA gate before export) and PR3 "Play current
+  draft".
 - **"New version building" logo:** the header logo turns into a spinner
   while a new version is being built and deployed (needs a small read-only
   AWS permission from the owner, or a status file the build writes).

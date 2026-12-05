@@ -8,12 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
 import { TakesDialog, PronunciationsDialog } from "@/components/takes-and-pronunciations";
 import { NewTakeMenu } from "@/components/new-take-menu";
+import { LineStatusMenu, CommentsButton, CommentsDialog, useLineReview } from "@/components/line-review";
+import { asLineStatus } from "@shared/line-review";
 import { pronunciationsIn } from "@shared/pronunciation";
 import { ToolbarScroller } from "@/components/toolbar-scroller";
 import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
@@ -59,6 +61,10 @@ interface ScriptSegment {
   voice?: string;
   /** Transcription confidence, whole percent; null if typed or unknown. */
   confidence?: number | null;
+  /** Description lines: review status, the locked take, and open comments. */
+  reviewStatus?: string;
+  lockedTakeId?: number | null;
+  openComments?: number;
 }
 
 interface ScriptData {
@@ -292,6 +298,10 @@ export default function EnhancedScriptEditorV2() {
 
   // Segment editing functions
   const startEditing = (segmentId: number | string) => {
+    if (scriptData?.segments.find(s => s.id === segmentId)?.reviewStatus === 'locked') {
+      toast({ title: 'This line is locked', description: 'Open its status and choose "Unlock to edit" first. It goes back to Needs review.' });
+      return;
+    }
     setEditingSegments(prev => new Set(prev).add(Number(segmentId)));
     const segment = scriptData?.segments.find(s => s.id === segmentId);
     if (segment) {
@@ -343,7 +353,7 @@ export default function EnhancedScriptEditorV2() {
     } catch (error) {
       toast({
         title: "Save Failed",
-        description: "Failed to save the segment changes.",
+        description: friendlyError(error),
         variant: "destructive"
       });
     }
@@ -437,6 +447,8 @@ export default function EnhancedScriptEditorV2() {
   const [takesFor, setTakesFor] = useState<number | string | null>(null);
   // "Fix a pronunciation…" opened from a line (that line's fixes are listed first).
   const [pronunciationsFor, setPronunciationsFor] = useState<ScriptSegment | null>(null);
+  const [commentsFor, setCommentsFor] = useState<ScriptSegment | null>(null);
+  const reviewAction = useLineReview(fileId);
   const { data: pronData } = useQuery<{ pronunciations: { id: number; word: string; sayAs: string }[] }>({ queryKey: ["/api/pronunciations"] });
   const lineText = (segment: ScriptSegment) =>
     (segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '';
@@ -950,7 +962,14 @@ export default function EnhancedScriptEditorV2() {
                           
                           {segment.type === 'ad' && (
                             <>
-                              <Button
+                              <LineStatusMenu
+                                fileId={fileId}
+                                segmentId={segment.id}
+                                status={asLineStatus(segment.reviewStatus)}
+                                hasText={!!segment.description?.trim()}
+                              />
+                              <CommentsButton count={segment.openComments ?? 0} onClick={() => setCommentsFor(segment)} />
+                              {segment.reviewStatus !== 'locked' && <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openAISuggestions(segment)}
@@ -958,7 +977,7 @@ export default function EnhancedScriptEditorV2() {
                               >
                                 <Wand2 className="h-3 w-3 mr-1" />
                                 AI
-                              </Button>
+                              </Button>}
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -993,7 +1012,7 @@ export default function EnhancedScriptEditorV2() {
                                   </button>
                                 ) : null;
                               })()}
-                              {overruns[String(segment.id)] !== undefined && (
+                              {overruns[String(segment.id)] !== undefined && segment.reviewStatus !== 'locked' && (
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -1122,6 +1141,11 @@ export default function EnhancedScriptEditorV2() {
                                 onClick={(e) => { e.stopPropagation(); startEditing(segment.id); }}
                                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startEditing(segment.id); } }}
                               >
+                                {segment.reviewStatus === 'locked' && (
+                                  <div className="mb-1 flex items-center gap-1 text-[11px] font-medium text-gray-600">
+                                    <Lock className="h-3 w-3" aria-hidden="true" /> Locked for the final render
+                                  </div>
+                                )}
                                 <div className="text-sm text-gray-900 dark:text-white leading-relaxed">
                                   {segment.text || segment.description || (
                                     <span className="text-gray-400 italic">
@@ -1309,7 +1333,16 @@ export default function EnhancedScriptEditorV2() {
         </div>
       </div>
 
-      <TakesDialog fileId={fileId!} segmentId={takesFor} onClose={() => setTakesFor(null)}
+      <CommentsDialog
+        fileId={fileId}
+        segmentId={commentsFor?.id ?? null}
+        line={commentsFor ? lineText(commentsFor) : undefined}
+        onClose={() => setCommentsFor(null)}
+      />
+      <TakesDialog fileId={fileId!} segmentId={takesFor}
+        lockedTakeId={scriptData?.segments.find(s => s.id === takesFor)?.lockedTakeId ?? null}
+        locked={scriptData?.segments.find(s => s.id === takesFor)?.reviewStatus === 'locked'}
+        onLock={(takeId) => takesFor !== null && reviewAction(takesFor, 'lock', { takeId }, 'Locked with this take')} onClose={() => setTakesFor(null)}
         voiceLabel={(id) => voiceData?.voices.find(v => v.id === id)?.label ?? id} />
       <PronunciationsDialog
         open={!!pronunciationsFor}

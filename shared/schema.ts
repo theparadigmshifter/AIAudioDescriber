@@ -98,6 +98,12 @@ export const scriptSegments = pgTable("script_segments", {
   description: text("description").notNull().default(""), // the audio description text
   voice: text("voice"),
   order: integer("order").notNull(),
+  // Line review (shared/line-review.ts): draft → needs_review → approved → locked.
+  reviewStatus: text("review_status").notNull().default("draft"),
+  // A locked line's take: the one the final render uses.
+  lockedTakeId: integer("locked_take_id").references((): AnyPgColumn => voiceTakes.id, { onDelete: "set null" }),
+  statusBy: integer("status_by").references(() => users.id, { onDelete: "set null" }),
+  statusAt: timestamp("status_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (t) => [
@@ -161,3 +167,16 @@ export const voiceTakes = pgTable("voice_takes", {
 export type PronunciationRow = typeof pronunciations.$inferSelect;
 export type VoiceTake = typeof voiceTakes.$inferSelect;
 export type InsertVoiceTake = Omit<VoiceTake, "id" | "createdAt">;
+
+/** Review notes on one line, like comments in a translation tool. */
+export const segmentComments = pgTable("segment_comments", {
+  id: serial("id").primaryKey(),
+  fileId: integer("file_id").references(() => files.id, { onDelete: "cascade" }).notNull(),
+  segmentId: integer("segment_id").references(() => scriptSegments.id, { onDelete: "cascade" }).notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("segment_comments_segment_idx").on(t.segmentId), index("segment_comments_file_idx").on(t.fileId)]);
+
+export type SegmentComment = typeof segmentComments.$inferSelect;

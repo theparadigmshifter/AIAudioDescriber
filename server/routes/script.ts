@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { storage } from "../storage";
 import { toEditorSegment } from "@shared/script";
-import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
+import { getOrCreateScript, saveSegmentEdit, LockedLineError } from "../services/script-store";
 import { inS3 } from "../services/media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
@@ -29,7 +29,8 @@ router.get("/script/:fileId", async (req, res) => {
       return res.status(404).json({ error: "File not found" });
     }
 
-    const segments = rows.map(toEditorSegment);
+    const openComments = await storage.countOpenComments(fileId);
+    const segments = rows.map((r) => ({ ...toEditorSegment(r), openComments: openComments[r.id] ?? 0 }));
     const adSlots = segments.filter(s => s.type === "ad");
     const metadata = (file.metadata ?? {}) as { duration?: number };
     const media = mediaStatus(file);
@@ -81,14 +82,24 @@ router.put("/script/:fileId", async (req, res) => {
     }
 
     const notFound: unknown[] = [];
+    const locked: number[] = [];
     let saved = 0;
     for (const segment of segments) {
       const id = Number(segment?.id);
-      const result = Number.isInteger(id)
-        ? await saveSegmentEdit(fileId, id, { description: segment.description, emotion: segment.emotion })
-        : null;
-      if (result) saved++;
-      else notFound.push(segment?.id);
+      try {
+        const result = Number.isInteger(id)
+          ? await saveSegmentEdit(fileId, id, { description: segment.description, emotion: segment.emotion })
+          : null;
+        if (result) saved++;
+        else notFound.push(segment?.id);
+      } catch (e) {
+        if (!(e instanceof LockedLineError)) throw e;
+        locked.push(id);
+      }
+    }
+
+    if (locked.length > 0) {
+      return res.status(409).json({ error: `${locked.length} locked line${locked.length > 1 ? "s were" : " was"} not changed. Unlock a line to edit it; the others were saved.`, locked, saved });
     }
 
     if (notFound.length > 0) {
