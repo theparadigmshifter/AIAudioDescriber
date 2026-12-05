@@ -27,12 +27,14 @@ if [[ -n "$others" ]]; then
   exit 1
 fi
 
-rule() { # id prefix
+rule() { # id prefix [days]
   printf '{"ID":"%s","Status":"Enabled","Filter":{"Prefix":"%s"},"Expiration":{"Days":%s},"NoncurrentVersionExpiration":{"NoncurrentDays":1},"AbortIncompleteMultipartUpload":{"DaysAfterInitiation":7}}' \
-    "$1" "$2" "$DAYS"
+    "$1" "$2" "${3:-$DAYS}"
 }
-config="{\"Rules\":[$(rule aiad-expire-uploads uploads/),$(rule aiad-expire-thumbnails thumbnails/)]}"
+# transcripts/ holds only the transcription service's working files, which the
+# app deletes itself; the 1-day rule catches any left behind by a restart.
+config="{\"Rules\":[$(rule aiad-expire-uploads uploads/),$(rule aiad-expire-thumbnails thumbnails/),$(rule aiad-expire-transcripts transcripts/ 1)]}"
 
-say "Setting: videos (uploads/) and thumbnails (thumbnails/) deleted $DAYS days after upload"
+say "Setting: videos (uploads/) and thumbnails (thumbnails/) deleted $DAYS days after upload; transcription leftovers after 1 day"
 aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-configuration "$config"
 bash "$0" show

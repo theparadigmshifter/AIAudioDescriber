@@ -448,8 +448,16 @@ programme alongside the quality gain on the golden set.
     and under the editor's player in the last 7 days, then "Video removed"
     (no playback link is offered). One setting, `MEDIA_RETENTION` in
     `shared/constants.ts`, matched by the script's default.
-18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
-    on the new model's timings, since every gap depends on them.
+18. **done** Replace `whisper-1` before its shutdown date (26 Feb 2027):
+    the library's Transcribe step now uses **Amazon Transcribe** (automatic
+    language detection, speaker labels, word timings to 0.01 s, private
+    bucket read via the app's role). It also replaces a placeholder: before
+    this, that step saved four made-up lines. OpenAI's `gpt-transcribe` was
+    tested and rejected (no timestamps). Lines split at speaker changes and
+    pauses (`TRANSCRIPT_SPLIT` in `shared/amazon-transcribe.ts`). whisper-1
+    remains only as the laptop fallback without a bucket, and in the older
+    `/api/transcribe/whisper` route. Still to do: re-test gap detection on
+    the new timings with a golden run (ask first).
 19. **new** Saved deliverables in the cloud: every export and project zip is
     also stored in the existing S3 bucket under the project's folder, private,
     with a "Deliverables" list in the app and short-lived download links.
