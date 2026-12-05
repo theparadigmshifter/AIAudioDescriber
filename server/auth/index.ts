@@ -1,0 +1,142 @@
+/**
+ * Sign-in for the owner and invited testers. No public sign-up.
+ *
+ * - Every /api route and every served media file (/uploads, /thumbnails)
+ *   needs a signed-in session, except the sign-in routes themselves.
+ * - Session cookie: httpOnly, SameSite=Lax, Secure in production.
+ * - Repeated failed sign-ins are slowed down (per address and per name).
+ * - The owner's account is created at start-up from AIAD_OWNER_USERNAME and
+ *   AIAD_OWNER_PASSWORD if it does not exist yet; testers are added with
+ *   `npm run user:add` (once projects live in the database, roadmap item 16).
+ */
+import type { Express, NextFunction, Request, Response } from "express";
+import session from "express-session";
+import createMemoryStore from "memorystore";
+import { randomBytes } from "crypto";
+import type { IStorage } from "../storage";
+import { hashPassword, passwordProblem, verifyPassword } from "./passwords";
+
+declare module "express-session" {
+  interface SessionData {
+    userId?: number;
+    username?: string;
+  }
+}
+
+/** Paths anyone may call: the sign-in routes. Everything else under /api needs a session. */
+const OPEN_API = new Set(["/api/auth/login", "/api/auth/logout", "/api/auth/me"]);
+/** Served file folders that need a session. */
+const PROTECTED_FILES = ["/uploads", "/thumbnails"];
+
+export const LOGIN_LIMIT = { attempts: 5, windowMs: 15 * 60 * 1000 };
+const SESSION_DAYS = 7;
+
+let dummy: Promise<string> | null = null;
+const dummyHash = () => (dummy ??= hashPassword(randomBytes(16).toString("hex")));
+
+/** Counts failed sign-ins per key; blocks a key after LOGIN_LIMIT.attempts within the window. */
+export class LoginThrottle {
+  private fails = new Map<string, { count: number; first: number }>();
+  constructor(private limit = LOGIN_LIMIT, private now = () => Date.now()) {}
+  blocked(key: string): number {
+    const f = this.fails.get(key);
+    if (!f) return 0;
+    const left = f.first + this.limit.windowMs - this.now();
+    if (left <= 0) { this.fails.delete(key); return 0; }
+    return f.count >= this.limit.attempts ? left : 0;
+  }
+  fail(key: string) {
+    const f = this.fails.get(key);
+    if (!f || f.first + this.limit.windowMs <= this.now()) this.fails.set(key, { count: 1, first: this.now() });
+    else f.count++;
+  }
+  clear(key: string) {
+    this.fails.delete(key);
+  }
+}
+
+export function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const p = req.path;
+  const needs = (p.startsWith("/api/") && !OPEN_API.has(p)) || PROTECTED_FILES.some((f) => p === f || p.startsWith(f + "/"));
+  if (!needs || req.session?.userId) return next();
+  res.status(401).json({ error: "Please sign in." });
+}
+
+function sessionSecret(): string {
+  const s = process.env.SESSION_SECRET;
+  if (s && s.length >= 32) return s;
+  if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET must be set (at least 32 characters) in production.");
+  // Development: a new secret each start, so sessions end when the server restarts.
+  return randomBytes(32).toString("hex");
+}
+
+/** Creates the owner's account from the environment if it does not exist yet. */
+export async function ensureOwner(storage: IStorage): Promise<void> {
+  const username = process.env.AIAD_OWNER_USERNAME?.trim();
+  const password = process.env.AIAD_OWNER_PASSWORD;
+  if (!username || !password) return;
+  if (await storage.getUserByUsername(username)) return;
+  const problem = passwordProblem(password);
+  if (problem) throw new Error(`AIAD_OWNER_PASSWORD: ${problem}`);
+  await storage.createUser({ username, password: await hashPassword(password) });
+  console.log(`Created the owner's account "${username}".`);
+}
+
+/** Session, the sign-in routes and the guard. Call before any route or static folder. */
+export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: LoginThrottle } = {}) {
+  const production = process.env.NODE_ENV === "production";
+  const MemoryStore = createMemoryStore(session);
+  if (production) app.set("trust proxy", 1); // behind AWS's load balancer, for Secure cookies
+
+  app.use(session({
+    name: "aiad.sid",
+    secret: sessionSecret(),
+    resave: false,
+    saveUninitialized: false,
+    rolling: true,
+    store: new MemoryStore({ checkPeriod: 60 * 60 * 1000 }), // moves to Postgres with roadmap item 16
+    cookie: { httpOnly: true, sameSite: "lax", secure: production, maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000 },
+  }));
+
+  const throttle = opts.throttle ?? new LoginThrottle();
+
+  app.post("/api/auth/login", async (req, res) => {
+    const username = typeof req.body?.username === "string" ? req.body.username.trim() : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    const keys = [`ip:${req.ip}`, `user:${username.toLowerCase()}`];
+    const wait = Math.max(...keys.map((k) => throttle.blocked(k)));
+    if (wait > 0) {
+      res.set("Retry-After", String(Math.ceil(wait / 1000)));
+      return res.status(429).json({ error: `Too many attempts. Try again in ${Math.ceil(wait / 60000)} minutes.` });
+    }
+    const user = username && password ? await storage.getUserByUsername(username) : undefined;
+    // An unknown name still costs one hash check, so timing does not reveal which names exist.
+    const ok = await verifyPassword(password, user?.password ?? (await dummyHash()));
+    if (!user || !ok) {
+      keys.forEach((k) => throttle.fail(k));
+      return res.status(401).json({ error: "Wrong name or password." });
+    }
+    keys.forEach((k) => throttle.clear(k));
+    // New session id on sign-in, so an id set before sign-in cannot be reused.
+    req.session.regenerate((err) => {
+      if (err) return res.status(500).json({ error: "Could not sign in." });
+      req.session.userId = user.id;
+      req.session.username = user.username;
+      res.json({ username: user.username });
+    });
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy(() => {
+      res.clearCookie("aiad.sid");
+      res.json({ ok: true });
+    });
+  });
+
+  app.get("/api/auth/me", (req, res) => {
+    if (!req.session.userId) return res.status(401).json({ error: "Please sign in." });
+    res.json({ username: req.session.username });
+  });
+
+  app.use(requireAuth);
+}

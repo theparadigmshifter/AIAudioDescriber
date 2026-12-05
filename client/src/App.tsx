@@ -8,6 +8,7 @@ import Home from "@/pages/home";
 import EnhancedScriptEditor from "@/pages/enhanced-script-editor";
 import EnhancedScriptEditorV2 from "@/pages/enhanced-script-editor-v2";
 import NotFound from "@/pages/not-found";
+import { AuthGate } from "@/components/auth-gate";
 
 function Router() {
   return (
@@ -25,7 +26,9 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Router />
+        <AuthGate>
+          <Router />
+        </AuthGate>
       </TooltipProvider>
     </QueryClientProvider>
   );

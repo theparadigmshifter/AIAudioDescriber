@@ -210,7 +210,10 @@ router.get('/ocr/thumbnail/:fileId/:filename', (req, res) => {
   try {
     const fileId = req.params.fileId;
     const filename = req.params.filename;
-    
+    // Only a numeric project id and a plain image name: no folders, no "..".
+    if (!/^\d+$/.test(fileId) || !/^[\w.-]+\.(jpe?g|png|webp)$/i.test(filename) || filename.includes("..")) {
+      return res.status(400).json({ error: 'Invalid thumbnail name' });
+    }
     const thumbnailPath = path.join('ocr', fileId, filename);
     
     if (!fs.existsSync(thumbnailPath)) {

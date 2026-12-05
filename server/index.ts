@@ -1,12 +1,17 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { ensureOwner, setupAuth } from "./auth";
+import { storage } from "./storage";
 
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// Serve static thumbnails and uploads
+// Sign-in first: every /api route and the media folders below need a session.
+setupAuth(app, storage);
+
+// Serve static thumbnails and uploads (signed-in only, see setupAuth)
 app.use('/thumbnails', express.static('thumbnails'));
 app.use('/uploads', express.static('uploads'));
 
@@ -22,6 +27,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  await ensureOwner(storage);
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

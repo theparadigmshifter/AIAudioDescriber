@@ -313,6 +313,19 @@ programme alongside the quality gain on the golden set.
 15. ✅ Drop `aws-sdk` v2 (removed with the route above; 26 packages fewer).
     The S3 client now falls back to the SDK's default credentials (an IAM
     role when hosted on AWS) when no keys are set.
+15b. ✅ **new** Sign-in (Dec 5, 2026; owner plus a few invited testers, no
+    public sign-up). Every /api route and the /uploads and /thumbnails
+    folders need a session; passwords stored only as scrypt hashes (Node's
+    built-in, no new library); session cookie httpOnly, SameSite=Lax,
+    Secure in production; new session id on sign-in; 5 failed attempts per
+    address or name lock sign-in for 15 minutes; an unknown name takes as
+    long as a wrong password. The owner's account comes from
+    `AIAD_OWNER_USERNAME` / `AIAD_OWNER_PASSWORD` (12+ characters) at
+    start-up. Testers get accounts with `npm run user:add` once item 16
+    lands (accounts in memory vanish on restart until then). Sessions use
+    memory until item 16 too (`SESSION_SECRET`, 32+ characters, required in
+    production). Also fixed: the OCR thumbnail route accepted `..` in its
+    path (could read any server file). 7 tests, plus a real browser run.
 16. Wire storage to Postgres (confirmed: in-memory is live today).
 17. Lifecycle rule on the bucket.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection

@@ -1,6 +1,13 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+/** Query key for the signed-in user ({ username } or null). */
+export const ME_KEY = ["/api/auth/me"];
+
 async function throwIfResNotOk(res: Response) {
+  // The session ended (signed out elsewhere, or expired): show the sign-in page.
+  if (res.status === 401 && !new URL(res.url, location.href).pathname.startsWith("/api/auth/")) {
+    queryClient.setQueryData(ME_KEY, null);
+  }
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
     throw new Error(`${res.status}: ${text}`);
