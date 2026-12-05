@@ -170,17 +170,27 @@ programme alongside the quality gain on the golden set.
    and an estimated cost. Replaces the fake generator with canned sentences.
 7. ✅ One model setting (`server/config/ai-models.ts`) instead of 17
    hand-typed model names. **Claude is an option:** set
-   `AI_DESCRIPTION_PROVIDER=anthropic` (default Claude Opus 5.5, effort
-   "medium"; Sonnet 5.5 or Haiku 5.5 by setting `AI_CLAUDE_MODEL`). Claude
-   calls have Anthropic's server-side fallback on, so a rare safety decline
-   on a violent scene retries on another Claude model instead of failing.
+   `AI_DESCRIPTION_PROVIDER=anthropic`. **Owner decision (Dec 2026): Claude
+   is the default describer, Haiku 5.5 by default** (about $0.10 per
+   programme hour), with a per-project **"Best quality (Opus)"** switch in
+   the editor header (Opus 5.5, about $3 per programme hour). OpenAI stays
+   selectable with `AI_DESCRIPTION_PROVIDER=openai`. Opus calls have
+   Anthropic's server-side fallback on, so a rare safety decline on a
+   violent scene retries on another Claude model instead of failing (Haiku
+   has no fallback).
    Transcription stays on OpenAI (Claude does not transcribe audio).
 7b. ✅ **moved up from Phase 3** Free scratch voice with Kokoro: a
    **Listen** button on every description line (plays the unsaved edit if
    there is one) and a voice list with Kokoro's 28 US and UK voices. It
-   measures the audio against the gap; a line that overruns is re-read once
-   up to 15% faster, then reported ("over by 0.6 s, cut about 9
-   characters"). Text is never changed. Rendered lines are cached, so an
+   measures the audio against the gap. A line that overruns is (1) re-read
+   once up to 15% faster by the voice, then (2) time-stretched with the
+   pitch kept (ffmpeg `atempo`; `rubberband` selectable for comparison),
+   capped at 25% faster in total. If it still overruns it is reported
+   ("over by 0.6 s, cut about 9 characters") and a **Shorter** button asks
+   Claude for a shorter version. The suggestion is shown next to the line;
+   "Use this" puts it in the edit box and the writer saves it. Text is
+   never changed on its own. Finding: Kokoro's own "25% faster" only
+   shortens a line by about 13%; the stretch gives the exact amount. Rendered lines are cached, so an
    unchanged line is never rendered twice. This is the first piece of the
    Phase 3 voice module: ElevenLabs and booth recordings plug into the same
    interface. Runs on our server via `kokoro-js` (CPU only; `.npmrc` skips
@@ -195,16 +205,23 @@ programme alongside the quality gain on the golden set.
 10. **new** A small "golden set": 3–5 short clips you have described
     professionally. Every model or prompt change is scored against them
     before it ships. This is how quality stops being a matter of opinion.
-11. **new** "Download project" button: one zip per AD project with
-    everything useful — `.ad.srt`, `.full.srt`, the script as JSON, a
-    readable descriptive transcript, and (once Phase 3 exists) the rendered
-    description audio and mixed track. No cloud cost and no new
-    credentials; built from the saved script.
-12. **new** "Children's content" switch per project. When it is on, strong
-    language in a description is an error instead of a note. (The rule is
-    already built in Phase 1; this adds the switch.)
-13. Connect the professional rule set (`server/services/ad-validation.ts`)
-    to the editor's checks, alongside the Netflix checker.
+11. ✅ "Download project" button: one zip per AD project with
+    everything useful — `.ad.srt`, `.full.srt`, the script as JSON (times
+    in milliseconds, for re-opening later), a readable descriptive
+    transcript and a README with a quick count. Still to come: the
+    rendered description audio and mixed track (Phase 3). No cloud cost
+    and no new credentials; built from the saved script. Uses Node's
+    built-in compression, so no new library.
+12. ✅ "Children's content" switch per project, in the editor header. When
+    on, strong language in a description is an error (and fails the
+    check), and AI drafts are written with children's-content wording.
+13. ✅ The professional rule set now shows in the editor's check, next to
+    the Netflix results: subjective wording, repeating the dialogue,
+    passive voice, strong language, very short gaps. Timing and present
+    tense are left to the Netflix check so nothing is reported twice.
+    Fixed on the way: "subjective" matched inside words ("lawful") and
+    was an error; "repeats the dialogue" fired on any three common words
+    ("at the door"). Both are now whole-word warnings, four words minimum.
 
 ### Phase 2 — Close the security gap (unchanged)
 

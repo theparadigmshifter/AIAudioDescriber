@@ -73,6 +73,27 @@ export function findStrongLanguage(text: string): string[] {
   return Array.from(found);
 }
 
+const SUBJECTIVE = ["beautiful", "ugly", "amazing", "terrible", "wonderful", "awful", "gorgeous", "hideous", "fantastic", "horrible", "lovely", "disgusting"];
+
+/** Judgement words (whole words only, so "lawful" is not "awful"). */
+export function findSubjectiveWords(text: string): string[] {
+  return Array.from(new Set(words(text).filter((w) => SUBJECTIVE.includes(w))));
+}
+
+/**
+ * The first run of `minWords` or more consecutive words that also appears in
+ * the dialogue, or null. Whole words, case and punctuation ignored.
+ */
+export function findRepeatedPhrase(text: string, dialogue: string[], minWords = 4): string | null {
+  const ad = words(text);
+  const spoken = ` ${dialogue.map((d) => words(d).join(" ")).join(" | ")} `;
+  for (let i = 0; i + minWords <= ad.length; i++) {
+    const phrase = ad.slice(i, i + minWords).join(" ");
+    if (spoken.includes(` ${phrase} `)) return phrase;
+  }
+  return null;
+}
+
 /** Adverb-heavy phrases with a stronger single verb to suggest. */
 const WEAK_TO_STRONG: Array<[RegExp, string, string]> = [
   [/\bwalks quickly\b/i, "walks quickly", "strides"],

@@ -18,6 +18,10 @@ export const files = pgTable("files", {
   thumbnailMap: jsonb("thumbnail_map"), // Map of speaker thumbnails
   hasCustomTranscript: boolean("has_custom_transcript").default(false),
   metadata: jsonb("metadata"),
+  // Who the programme is for: "general" or "children". Children's content
+  // turns strong language in a description into an error.
+  audience: text("audience").notNull().default("general"),
+  aiTier: text("ai_tier").notNull().default("fast"), // "fast" (Haiku) or "best" (Opus)
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

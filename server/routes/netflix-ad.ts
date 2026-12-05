@@ -5,6 +5,8 @@ import { Router, Request, Response } from "express";
 import { EnhancedADGenerator, type EnhancedADRequest } from "../services/enhanced-ad-generator";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS } from "../services/netflix-ad-standards";
 import { storage } from "../storage";
+import { editorChecks } from "../services/ad-validation";
+import { getOrCreateScript } from "../services/script-store";
 
 const router = Router();
 const adGenerator = new EnhancedADGenerator();
@@ -115,9 +117,29 @@ router.post('/netflix-ad/validate', async (req: Request, res: Response) => {
       NETFLIX_AD_STANDARDS
     );
 
-    // Overall assessment
-    const overallScore = Math.min(complianceValidation.complianceScore, 
-      timingValidation.isWithinTiming ? 100 : 60);
+    // Professional rules, using the project's audience and the dialogue
+    // around this line when the editor says which line it is.
+    let audience: 'general' | 'children' = 'general';
+    let dialogue: string[] = [];
+    const fileId = Number(req.body.fileId);
+    const segmentId = Number(req.body.segmentId);
+    if (Number.isInteger(fileId)) {
+      const file = await storage.getFile(fileId);
+      if (file?.audience === 'children') audience = 'children';
+      const rows = Number.isInteger(segmentId) ? await getOrCreateScript(fileId) : null;
+      const idx = rows ? rows.findIndex(r => r.id === segmentId) : -1;
+      if (rows && idx >= 0) {
+        const near = [...rows.slice(Math.max(0, idx - 3), idx), ...rows.slice(idx + 1, idx + 4)];
+        dialogue = near.filter(r => r.type === 'dialog').map(r => r.originalText);
+      }
+    }
+    const professional = editorChecks(description, duration, { audience, dialogue });
+
+    // Overall assessment: timing or a professional error caps the score.
+    const proError = professional.some(p => p.type === 'error');
+    const overallScore = Math.min(complianceValidation.complianceScore,
+      timingValidation.isWithinTiming ? 100 : 60,
+      proError ? 60 : 100);
 
     res.json({
       success: true,
@@ -127,12 +149,18 @@ router.post('/netflix-ad/validate', async (req: Request, res: Response) => {
           isNetflixCompliant: overallScore >= 80,
           grade: overallScore >= 90 ? 'A' : overallScore >= 80 ? 'B' : overallScore >= 70 ? 'C' : 'F'
         },
+        audience,
         content: complianceValidation,
         timing: timingValidation,
+        professional,
         recommendations: [
           ...complianceValidation.issues.map(issue => ({ type: 'error', message: issue })),
           ...complianceValidation.suggestions.map(suggestion => ({ type: 'suggestion', message: suggestion })),
-          !timingValidation.isWithinTiming ? { type: 'error', message: timingValidation.recommendation } : null
+          !timingValidation.isWithinTiming ? { type: 'error', message: timingValidation.recommendation } : null,
+          ...professional.map(p => ({
+            type: p.type === 'warning' ? 'suggestion' : p.type,
+            message: p.suggestion ? `${p.message}. ${p.suggestion}.` : p.message,
+          })),
         ].filter(Boolean)
       }
     });

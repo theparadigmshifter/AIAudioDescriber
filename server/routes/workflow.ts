@@ -1,11 +1,54 @@
 import { Router } from "express";
 import { IStorage } from "../storage";
 import { buildSrt, toEditorSegment } from "@shared/script";
+import { buildProjectZip, buildScriptJson } from "../services/project-package";
+import { suggestShorter } from "../services/shorten";
+import { AI_MODELS } from "../config/ai-models";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 import { DraftError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
 
 export function createWorkflowRoutes(storage: IStorage) {
   const router = Router();
+
+  // Who the programme is for: "general" or "children" (per project).
+  router.put('/files/:fileId/audience', async (req, res) => {
+    const fileId = parseInt(req.params.fileId);
+    const { audience } = req.body ?? {};
+    if (audience !== 'general' && audience !== 'children') {
+      return res.status(400).json({ error: 'audience must be "general" or "children"' });
+    }
+    if (!(await storage.getFile(fileId))) return res.status(404).json({ error: 'File not found' });
+    const file = await storage.updateFile(fileId, { audience });
+    res.json({ success: true, audience: file.audience });
+  });
+
+  // Which Claude model writes this project's drafts: "fast" (Haiku) or "best" (Opus).
+  router.put('/files/:fileId/ai-tier', async (req, res) => {
+    const fileId = parseInt(req.params.fileId);
+    const { aiTier } = req.body ?? {};
+    if (aiTier !== 'fast' && aiTier !== 'best') {
+      return res.status(400).json({ error: 'aiTier must be "fast" or "best"' });
+    }
+    if (!(await storage.getFile(fileId))) return res.status(404).json({ error: 'File not found' });
+    const file = await storage.updateFile(fileId, { aiTier });
+    res.json({ success: true, aiTier: file.aiTier, model: AI_MODELS.claudeFor(file.aiTier) });
+  });
+
+  // Suggest a shorter version of a description line. Returns a suggestion
+  // only; nothing is saved. Body: { text?, charsToCut? }.
+  router.post('/script/:fileId/segments/:segmentId/shorten', async (req, res) => {
+    try {
+      const charsToCut = Number(req.body?.charsToCut);
+      const result = await suggestShorter(parseInt(req.params.fileId), parseInt(req.params.segmentId), {
+        text: typeof req.body?.text === 'string' ? req.body.text : undefined,
+        charsToCut: Number.isFinite(charsToCut) && charsToCut > 0 ? charsToCut : undefined,
+      });
+      res.json({ success: true, ...result });
+    } catch (error) {
+      const status = error instanceof DraftError ? error.status : 500;
+      res.status(status).json({ error: error instanceof Error ? error.message : 'Could not suggest a shorter version' });
+    }
+  });
 
   // Draft every EMPTY description slot from the video frames and save the
   // drafts. Slots that already have text are never touched.
@@ -83,21 +126,33 @@ export function createWorkflowRoutes(storage: IStorage) {
       if (format === 'srt' || format === 'srt-full') {
         res.json({ content: buildSrt(rows, format === 'srt' ? 'ad' : 'full') });
       } else if (format === 'json') {
-        const metadata = (file.metadata ?? {}) as { duration?: number };
-        res.json({
-          fileName: file.filename,
-          duration: metadata.duration ?? (rows.length ? rows[rows.length - 1].endMs / 1000 : 0),
-          segments: rows.map(toEditorSegment),
-          speakers: file.speakerSegments || [],
-          exportedAt: new Date().toISOString(),
-          format: 'json'
-        });
+        res.json(buildScriptJson(file, rows));
       } else {
         res.status(400).json({ error: 'Unsupported export format. Use "srt", "srt-full" or "json".' });
       }
     } catch (error) {
       console.error('[EXPORT] Error exporting script:', error);
       res.status(500).json({ error: 'Failed to export script' });
+    }
+  });
+
+  // "Download project": both SRTs, a readable transcript and the script JSON
+  // in one zip. Built on request from the saved script; nothing is stored.
+  router.get('/script/:fileId/package', async (req, res) => {
+    try {
+      const fileId = parseInt(req.params.fileId);
+      const file = await storage.getFile(fileId);
+      const rows = await getOrCreateScript(fileId);
+      if (!file || rows === null) {
+        return res.status(404).json({ error: 'File not found' });
+      }
+      const { name, zip } = buildProjectZip(file, rows);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+      res.send(zip);
+    } catch (error) {
+      console.error('[PACKAGE] Error building project zip:', error);
+      res.status(500).json({ error: 'Failed to build project download' });
     }
   });
 

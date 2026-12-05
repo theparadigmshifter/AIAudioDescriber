@@ -5,6 +5,7 @@ import { renderLine, getEngine } from "../services/tts";
 import { SilentEngine } from "../services/tts/engines";
 import type { RenderOptions, VoiceEngine } from "../services/tts/types";
 import { pcm16Wav, wavDurationMs } from "../services/tts/wav";
+import { stretchWav } from "../services/tts/stretch";
 
 beforeEach(() => {
   process.env.TTS_CACHE_DIR = mkdtempSync(join(tmpdir(), "tts-"));
@@ -43,13 +44,40 @@ test("slight overrun: re-rendered once a little faster, and then fits", async ()
   expect(r.fits).toBe(true);
 });
 
-test("big overrun: speed-up is capped and the cut is reported, text untouched", async () => {
+test("moderate overrun: voice speed-up, then a pitch-safe stretch makes it fit", async () => {
+  const e = new FixedEngine(3400);
+  const r = await renderLine("A longer line.", { gapMs: 3000, engine: e }); // 2800 ms available
+  expect(e.calls.map((c) => c.speed)).toEqual([1, 1.15]);
+  expect(r.stretch).toBeGreaterThan(1);
+  expect(r.speed * r.stretch).toBeLessThanOrEqual(1.25 + 0.001);
+  expect(r.durationMs).toBeLessThanOrEqual(2800);
+  expect(r.fits).toBe(true);
+});
+
+test("big overrun: total speed-up capped at 25%, and the cut is reported, text untouched", async () => {
   const e = new FixedEngine(5000);
   const r = await renderLine("A very long line.", { gapMs: 3000, engine: e });
   expect(e.calls.map((c) => c.speed)).toEqual([1, 1.15]);
+  expect(r.speed * r.stretch).toBeCloseTo(1.25, 2);
+  expect(Math.abs(r.durationMs - 4000)).toBeLessThan(30); // 5 s played 25% faster
   expect(r.fits).toBe(false);
-  expect(r.overByMs).toBe(Math.round(5000 / 1.15) - 2800);
+  expect(r.overByMs).toBe(r.durationMs - 2800);
   expect(r.charsToCut).toBe(Math.ceil((r.overByMs / 1000) * 15));
+});
+
+test("stretching keeps the pitch: a 440 Hz tone is still 440 Hz", async () => {
+  const rate = 24_000;
+  const tone = new Float32Array(rate).map((_, i) => 0.5 * Math.sin((2 * Math.PI * 440 * i) / rate));
+  const out = await stretchWav(pcm16Wav(tone, rate), 1.2);
+  expect(Math.abs(wavDurationMs(out) - 1000 / 1.2)).toBeLessThan(30);
+  // Count rising zero crossings in the middle half to measure the pitch.
+  const n = (out.length - 44) / 2;
+  let crossings = 0;
+  for (let i = Math.floor(n / 4) + 1; i < Math.floor((3 * n) / 4); i++) {
+    if (out.readInt16LE(44 + (i - 1) * 2) < 0 && out.readInt16LE(44 + i * 2) >= 0) crossings++;
+  }
+  const hz = crossings / ((n / 2) / rate);
+  expect(Math.abs(hz - 440)).toBeLessThan(5);
 });
 
 test("an unchanged line is never rendered twice", async () => {

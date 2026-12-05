@@ -1,5 +1,5 @@
 import { checkFit, countChars, isUsableGap, trimToFit } from "@shared/timing";
-import { findPassiveWithAgent, findPastTense, findStrongLanguage } from "./language-checks";
+import { findPassiveWithAgent, findPastTense, findRepeatedPhrase, findStrongLanguage, findSubjectiveWords } from "./language-checks";
 // Professional Audio Description Validation Service
 // Following Netflix/Amazon industry standards
 
@@ -84,53 +84,38 @@ const validationRules: ValidationRule[] = [
     }
   },
 
-  // Content Quality Standards
+  // Objective language. Netflix v2.5: "stay objective unless content demands
+  // subjectivity", so this is a warning for the writer, not an error.
   {
     name: 'Objective Description Language',
-    severity: 'error',
+    severity: 'warning',
     check: (ad) => {
-      const subjectiveWords = [
-        'beautiful', 'ugly', 'amazing', 'terrible', 'wonderful', 'awful',
-        'gorgeous', 'hideous', 'fantastic', 'horrible', 'lovely', 'disgusting'
-      ];
-      
-      const foundSubjective = subjectiveWords.find(word => 
-        ad.text.toLowerCase().includes(word)
-      );
-      
-      if (foundSubjective) {
+      const found = findSubjectiveWords(ad.text);
+      if (found.length > 0) {
         return {
           isValid: false,
-          message: `Contains subjective language: "${foundSubjective}"`,
-          suggestion: 'Use objective, neutral descriptive language only'
+          message: `Subjective wording: ${found.map(w => `"${w}"`).join(', ')}`,
+          suggestion: 'Describe what makes it so (e.g. "sunlit, with tall arched windows") unless the content calls for the judgement'
         };
       }
       return { isValid: true };
     }
   },
 
-  // Dialogue Redundancy Prevention
+  // Repeating the dialogue. Four or more words in a row, whole words only, so
+  // everyday phrases like "at the door" do not trigger it.
   {
     name: 'Dialogue Duplication Check',
-    severity: 'error',
-    check: (ad, gap, context) => {
-      if (!context?.dialogueSegments) return { isValid: true };
-      
-      const adWords = ad.text.toLowerCase().split(/\s+/);
-      const dialogueText = context.dialogueSegments
-        .map(seg => seg.text.toLowerCase())
-        .join(' ');
-      
-      // Check for significant word overlap (more than 3 consecutive words)
-      for (let i = 0; i <= adWords.length - 3; i++) {
-        const phrase = adWords.slice(i, i + 3).join(' ');
-        if (dialogueText.includes(phrase)) {
-          return {
-            isValid: false,
-            message: `Duplicates dialogue content: "${phrase}"`,
-            suggestion: 'Focus on visual elements not covered in dialogue'
-          };
-        }
+    severity: 'warning',
+    check: (ad, _gap, context) => {
+      if (!context?.dialogueSegments?.length) return { isValid: true };
+      const phrase = findRepeatedPhrase(ad.text, context.dialogueSegments.map(seg => String(seg.text ?? '')));
+      if (phrase) {
+        return {
+          isValid: false,
+          message: `Repeats the dialogue: "${phrase}"`,
+          suggestion: 'Describe what the viewer cannot hear; the dialogue already says this'
+        };
       }
       return { isValid: true };
     }
@@ -350,6 +335,44 @@ export class AudioDescriptionValidator {
 
 // Export default validator instance
 export const defaultADValidator = new AudioDescriptionValidator();
+
+/**
+ * Rules the editor shows next to the Netflix check. Timing and present tense
+ * are left out because the Netflix check already reports them.
+ */
+const EDITOR_RULES = validationRules.filter(
+  r => r.name !== 'Gap Duration Compliance' && r.name !== 'Present Tense Usage'
+);
+
+export interface EditorCheck {
+  type: 'error' | 'warning' | 'info';
+  rule: string;
+  message: string;
+  suggestion?: string;
+}
+
+/** Professional rules for one description in the editor. Reports only; never edits text. */
+export function editorChecks(
+  text: string,
+  gapSeconds: number,
+  opts: { audience?: 'general' | 'children'; dialogue?: string[] } = {}
+): EditorCheck[] {
+  const ad: AudioDescription = { text, startTime: 0, endTime: gapSeconds, duration: gapSeconds, characterCount: countChars(text) };
+  const gap: DialogueGap = { startTime: 0, endTime: gapSeconds, duration: gapSeconds, type: 'natural' };
+  const context: ValidationContext = {
+    allDescriptions: [ad],
+    dialogueSegments: (opts.dialogue ?? []).map(t => ({ text: t })),
+    audience: opts.audience ?? 'general',
+  };
+  const out: EditorCheck[] = [];
+  for (const rule of EDITOR_RULES) {
+    const r = rule.check(ad, gap, context);
+    if (!r.isValid) {
+      out.push({ type: r.severity ?? rule.severity, rule: rule.name, message: r.message ?? rule.name, suggestion: r.suggestion });
+    }
+  }
+  return out;
+}
 
 // Utility function for quick validation
 export function validateAudioDescription(

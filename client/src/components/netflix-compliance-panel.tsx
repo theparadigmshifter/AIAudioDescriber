@@ -11,6 +11,9 @@ import { AD_TIMING } from "@shared/constants";
 interface NetflixComplianceProps {
   description: string;
   duration: number;
+  /** When given, the check also uses the project's audience and the dialogue around this line. */
+  fileId?: number;
+  segmentId?: number | string;
   onValidationComplete?: (result: ValidationResult) => void;
 }
 
@@ -41,7 +44,7 @@ interface ValidationResult {
   }>;
 }
 
-export function NetflixCompliancePanel({ description, duration, onValidationComplete }: NetflixComplianceProps) {
+export function NetflixCompliancePanel({ description, duration, fileId, segmentId, onValidationComplete }: NetflixComplianceProps) {
   const [validation, setValidation] = useState<ValidationResult | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [showStandards, setShowStandards] = useState(false);
@@ -54,6 +57,8 @@ export function NetflixCompliancePanel({ description, duration, onValidationComp
         body: JSON.stringify({
           description,
           duration,
+          fileId,
+          segmentId,
           context: { genre: 'general' }
         }),
         headers: {
