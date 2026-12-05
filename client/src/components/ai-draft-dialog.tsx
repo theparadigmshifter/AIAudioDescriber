@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { friendlyError } from "@shared/friendly-error";
 import { useQueryClient } from "@tanstack/react-query";
 import { Wand2, RefreshCw, AlertTriangle, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,8 @@ export function AiDraftDialog({ fileId, segment, onClose }: {
       setDraft(out.draft);
       setText(out.draft.text);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not draft");
+      console.error(e);
+      setError(friendlyError(e, "Could not draft"));
     } finally {
       setLoading(false);
     }

@@ -6,6 +6,7 @@
  * AI spending under the writer's control.
  */
 import { useEffect, useState } from "react";
+import { friendlyError } from "@shared/friendly-error";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -301,7 +302,7 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
       onOpenChange(false);
       if (andApprove) onApproved();
     } catch (e) {
-      toast({ title: "Could not save the cast", description: e instanceof Error ? e.message : "", variant: "destructive" });
+      toast({ title: "Could not save the cast", description: friendlyError(e), variant: "destructive" });
     } finally {
       setSaving(false);
     }
