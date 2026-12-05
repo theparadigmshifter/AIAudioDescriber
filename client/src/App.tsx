@@ -10,6 +10,7 @@ import EnhancedScriptEditorV2 from "@/pages/enhanced-script-editor-v2";
 import NotFound from "@/pages/not-found";
 import Testers from "@/pages/testers";
 import { AuthGate } from "@/components/auth-gate";
+import { UpdateNotice } from "@/components/update-notice";
 
 function Router() {
   return (
@@ -28,6 +29,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
+        <UpdateNotice />
         {/* The four-colour brand stripe across the top of every page */}
         <div className="brand-stripe h-1.5 w-full" aria-hidden="true" />
         <AuthGate>
