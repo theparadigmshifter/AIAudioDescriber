@@ -5,6 +5,12 @@
 import type { ScriptSegment } from "@shared/schema";
 import { buildScriptFromTranscript, type TranscriptLine } from "@shared/script";
 import { storage } from "../storage";
+import { asLineStatus, editBlockedReason, statusAfterEdit, type LineFields } from "@shared/line-review";
+
+/** An edit to a locked line: refused until someone clicks "Unlock to edit". */
+export class LockedLineError extends Error {
+  constructor(public segmentId: number, message: string) { super(message); this.name = "LockedLineError"; }
+}
 
 function thumbnailLookup(thumbnailMap: unknown) {
   const map = (thumbnailMap && typeof thumbnailMap === "object" ? thumbnailMap : {}) as Record<string, string>;
@@ -70,5 +76,15 @@ export async function saveSegmentEdit(fileId: number, segmentId: number, edit: S
   if (typeof edit.emotion === "string") updates.emotion = edit.emotion;
   if (edit.speaker === null || typeof edit.speaker === "string") updates.speaker = edit.speaker;
   if (edit.voice === null || typeof edit.voice === "string") updates.voice = edit.voice;
+
+  if (segment.type === "ad") {
+    const current: LineFields = { description: segment.description, voice: segment.voice, emotion: segment.emotion };
+    const asked: Partial<LineFields> = { description: updates.description, voice: updates.voice, emotion: updates.emotion };
+    const status = asLineStatus(segment.reviewStatus);
+    const blocked = editBlockedReason(status, current, asked);
+    if (blocked) throw new LockedLineError(segmentId, blocked);
+    const next = statusAfterEdit(status, current, asked);
+    if (next !== status) Object.assign(updates, { reviewStatus: next, statusAt: new Date() });
+  }
   return storage.updateScriptSegment(segmentId, updates);
 }

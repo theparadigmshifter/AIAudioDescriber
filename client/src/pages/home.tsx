@@ -4,7 +4,7 @@ import { MediaDropzone } from "@/components/media-dropzone-clean";
 import { SettingsPreviewPanel } from "@/components/settings-preview-panel";
 import { LibraryView } from "@/components/library-view";
 import { IntroTour } from "@/components/intro-tour";
-import { Settings, Radio } from "lucide-react";
+import { Settings } from "lucide-react";
 import { useState } from "react";
 
 export default function Home() {
@@ -17,16 +17,8 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-20">
             <div className="flex items-center space-x-3">
-              {/* Brand mark: the four brand colours around the broadcast icon */}
-              <div
-                className="w-11 h-11 rounded-full p-[3px]"
-                style={{ background: "conic-gradient(#8dc640 0 25%, #ffb414 0 50%, #e45325 0 75%, #23bde0 0)" }}
-                aria-hidden="true"
-              >
-                <div className="w-full h-full rounded-full bg-white flex items-center justify-center">
-                  <Radio className="w-5 h-5 text-brand-blue-strong" />
-                </div>
-              </div>
+              {/* Brand mark: the cue in the gap */}
+              <img src="/brand/narratecue-mark.svg" alt="" aria-hidden="true" className="w-11 h-11" />
               <div>
                 <h1 className="text-2xl font-medium text-brand-ink tracking-tight">{BRAND.NAME}</h1>
                 <p className="text-xs text-gray-600">Audio description, drafted with AI and approved by you</p>

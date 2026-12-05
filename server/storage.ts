@@ -2,7 +2,7 @@ import type { Character } from "@shared/characters";
 import { databaseUrl, getDb } from "./db";
 import { DbStorage } from "./db-storage";
 import { afterTranscriptChange } from "./storage-rules";
-import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment, type PronunciationRow, type VoiceTake, type InsertVoiceTake } from "@shared/schema";
+import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment, type PronunciationRow, type VoiceTake, type InsertVoiceTake, type SegmentComment } from "@shared/schema";
 
 export interface IStorage {
   // User methods
@@ -50,6 +50,15 @@ export interface IStorage {
   getTake(id: number): Promise<VoiceTake | undefined>;
   /** Newest first. */
   listTakes(segmentId: number, limit?: number): Promise<VoiceTake[]>;
+
+  // Review comments on lines
+  /** Oldest first. */
+  listComments(segmentId: number): Promise<SegmentComment[]>;
+  addComment(comment: { fileId: number; segmentId: number; userId: number | null; body: string }): Promise<SegmentComment>;
+  getComment(id: number): Promise<SegmentComment | undefined>;
+  setCommentResolved(id: number, resolved: boolean): Promise<SegmentComment | undefined>;
+  /** Unresolved comments per line of one project: { segmentId: count }. */
+  countOpenComments(fileId: number): Promise<Record<number, number>>;
 }
 
 /** Data kept in memory: development and tests only (lost on restart). */
@@ -282,6 +291,10 @@ export class MemStorage implements IStorage {
       thumbnail: null,
       description: "",
       voice: null,
+      reviewStatus: "draft",
+      lockedTakeId: null,
+      statusBy: null,
+      statusAt: null,
       ...insertSegment,
       id,
       createdAt: new Date(),
@@ -341,6 +354,32 @@ export class MemStorage implements IStorage {
   }
   async listTakes(segmentId: number, limit = 20): Promise<VoiceTake[]> {
     return Array.from(this.takes.values()).filter((t) => t.segmentId === segmentId).sort((a, b) => b.id - a.id).slice(0, limit);
+  }
+
+  private comments = new Map<number, SegmentComment>();
+  private nextCommentId = 1;
+  async listComments(segmentId: number): Promise<SegmentComment[]> {
+    return Array.from(this.comments.values()).filter((c) => c.segmentId === segmentId).sort((a, b) => a.id - b.id);
+  }
+  async addComment(c: { fileId: number; segmentId: number; userId: number | null; body: string }): Promise<SegmentComment> {
+    const row: SegmentComment = { ...c, id: this.nextCommentId++, resolvedAt: null, createdAt: new Date() };
+    this.comments.set(row.id, row);
+    return row;
+  }
+  async getComment(id: number): Promise<SegmentComment | undefined> {
+    return this.comments.get(id);
+  }
+  async setCommentResolved(id: number, resolved: boolean): Promise<SegmentComment | undefined> {
+    const row = this.comments.get(id);
+    if (!row) return undefined;
+    const next = { ...row, resolvedAt: resolved ? new Date() : null };
+    this.comments.set(id, next);
+    return next;
+  }
+  async countOpenComments(fileId: number): Promise<Record<number, number>> {
+    const out: Record<number, number> = {};
+    for (const c of Array.from(this.comments.values())) if (c.fileId === fileId && !c.resolvedAt) out[c.segmentId] = (out[c.segmentId] ?? 0) + 1;
+    return out;
   }
 
   async deleteScriptSegments(fileId: number): Promise<void> {

@@ -20,7 +20,7 @@ maybe("DbStorage (Postgres)", () => {
     await migrateDatabase(url);
   });
   beforeEach(async () => {
-    await getDb(url).execute(sql`TRUNCATE files, script_segments, users, processing_configs, user_sessions, pronunciations, voice_takes RESTART IDENTITY CASCADE`);
+    await getDb(url).execute(sql`TRUNCATE files, script_segments, users, processing_configs, user_sessions, pronunciations, voice_takes, segment_comments RESTART IDENTITY CASCADE`);
   });
   afterAll(async () => {
     await closeDatabase();
@@ -167,5 +167,24 @@ maybe("DbStorage (Postgres)", () => {
     const second = await storage.createTake({ ...t, baseSpeedMilli: 950 });
     expect((await storage.listTakes(seg.id)).map((x) => x.id)).toEqual([second.id, second.id - 1]);
     expect((await storage.getTake(second.id))?.baseSpeedMilli).toBe(950);
+  });
+
+  it("keeps line review: status, locked take and comments", async () => {
+    const f = await storage.createFile(file());
+    const seg = await storage.createScriptSegment(line(f.id, 0, { description: "She waves." }));
+    expect(seg.reviewStatus).toBe("draft");
+    const take = await storage.createTake({
+      fileId: f.id, segmentId: seg.id, userId: null, text: "She waves.", spokenText: "She waves.", engine: "silent", voice: "v",
+      baseSpeedMilli: 1000, speedMilli: 1000, durationMs: 900, availableMs: 650, fits: false,
+    });
+    const locked = await storage.updateScriptSegment(seg.id, { reviewStatus: "locked", lockedTakeId: take.id });
+    expect(locked).toMatchObject({ reviewStatus: "locked", lockedTakeId: take.id });
+
+    const c1 = await storage.addComment({ fileId: f.id, segmentId: seg.id, userId: null, body: "Who waves?" });
+    await storage.addComment({ fileId: f.id, segmentId: seg.id, userId: null, body: "Name her." });
+    expect(await storage.countOpenComments(f.id)).toEqual({ [seg.id]: 2 });
+    await storage.setCommentResolved(c1.id, true);
+    expect(await storage.countOpenComments(f.id)).toEqual({ [seg.id]: 1 });
+    expect((await storage.listComments(seg.id)).map((c) => c.resolvedAt !== null)).toEqual([true, false]);
   });
 });

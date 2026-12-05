@@ -7,7 +7,7 @@ import { suggestShorter } from "../services/shorten";
 import { getCharacters, saveCharacters, lineCounts, descriptionsBeforeCast, keepDescription } from "../services/character-store";
 import { approve, getReadiness } from "../services/readiness";
 import { AI_MODELS } from "../config/ai-models";
-import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
+import { getOrCreateScript, saveSegmentEdit, LockedLineError } from "../services/script-store";
 import { DraftError, DraftStageError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
 
 export function createWorkflowRoutes(storage: IStorage) {
@@ -166,6 +166,7 @@ export function createWorkflowRoutes(storage: IStorage) {
 
       res.json({ success: true, message: 'Segment updated successfully', segment: toEditorSegment(updated) });
     } catch (error) {
+      if (error instanceof LockedLineError) return res.status(409).json({ error: error.message, locked: true });
       console.error('[SEGMENT UPDATE] Error updating segment:', error);
       res.status(500).json({ error: 'Failed to update segment' });
     }

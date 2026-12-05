@@ -3,10 +3,10 @@
  * but kept across restarts. Times stay in integer milliseconds; description
  * text is stored exactly as written.
  */
-import { and, asc, desc, eq, getTableColumns, isNull, type Table } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, isNull, type Table } from "drizzle-orm";
 import {
-  files, processingConfigs, pronunciations, scriptSegments, users, voiceTakes,
-  type InsertVoiceTake, type PronunciationRow, type VoiceTake,
+  files, processingConfigs, pronunciations, scriptSegments, segmentComments, users, voiceTakes,
+  type InsertVoiceTake, type SegmentComment, type PronunciationRow, type VoiceTake,
   type File, type InsertFile, type InsertProcessingConfig, type InsertScriptSegment, type InsertUser,
   type ProcessingConfig, type ScriptSegment, type User,
 } from "@shared/schema";
@@ -154,5 +154,27 @@ export class DbStorage implements IStorage {
   }
   async listTakes(segmentId: number, limit = 20): Promise<VoiceTake[]> {
     return this.db().select().from(voiceTakes).where(eq(voiceTakes.segmentId, segmentId)).orderBy(desc(voiceTakes.id)).limit(limit);
+  }
+
+  // Review comments
+  async listComments(segmentId: number): Promise<SegmentComment[]> {
+    return this.db().select().from(segmentComments).where(eq(segmentComments.segmentId, segmentId)).orderBy(asc(segmentComments.id));
+  }
+  async addComment(c: { fileId: number; segmentId: number; userId: number | null; body: string }): Promise<SegmentComment> {
+    const [row] = await this.db().insert(segmentComments).values(c).returning();
+    return row;
+  }
+  async getComment(id: number): Promise<SegmentComment | undefined> {
+    const [row] = await this.db().select().from(segmentComments).where(eq(segmentComments.id, id));
+    return row;
+  }
+  async setCommentResolved(id: number, resolved: boolean): Promise<SegmentComment | undefined> {
+    const [row] = await this.db().update(segmentComments).set({ resolvedAt: resolved ? new Date() : null }).where(eq(segmentComments.id, id)).returning();
+    return row;
+  }
+  async countOpenComments(fileId: number): Promise<Record<number, number>> {
+    const rows = await this.db().select({ segmentId: segmentComments.segmentId, n: count() }).from(segmentComments)
+      .where(and(eq(segmentComments.fileId, fileId), isNull(segmentComments.resolvedAt))).groupBy(segmentComments.segmentId);
+    return Object.fromEntries(rows.map((r) => [r.segmentId, Number(r.n)]));
   }
 }
