@@ -12,6 +12,7 @@
     "test": "jest"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@aws-sdk/client-s3": "^3.850.0",
     "@aws-sdk/s3-request-presigner": "^3.850.0",
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
@@ -68,6 +69,7 @@
     "framer-motion": "^11.13.1",
     "input-otp": "^1.4.2",
     "jest": "^30.0.5",
+    "kokoro-js": "^1.2.1",
     "lucide-react": "^0.453.0",
     "memorystore": "^1.6.7",
     "multer": "^2.0.2",

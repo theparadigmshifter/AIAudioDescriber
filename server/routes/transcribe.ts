@@ -1,3 +1,4 @@
+import { AI_MODELS } from "../config/ai-models";
 import { Router } from "express";
 import multer from "multer";
 import fs from "fs";
@@ -26,8 +27,7 @@ async function generateADForGap(gap: any, segments: any[], ocrContext: string = 
     }
 
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-      messages: [
+      model: AI_MODELS.chat,      messages: [
         {
           role: "system",
           content: "You are a professional audio description writer following Netflix/Amazon standards. Only describe visual, non-verbal elements. Avoid describing what characters say."

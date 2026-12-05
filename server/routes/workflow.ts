@@ -2,64 +2,40 @@ import { Router } from "express";
 import { IStorage } from "../storage";
 import { buildSrt, toEditorSegment } from "@shared/script";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
+import { DraftError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
 
 export function createWorkflowRoutes(storage: IStorage) {
   const router = Router();
 
-  // Generate AD segments based on workflow mode
+  // Draft every EMPTY description slot from the video frames and save the
+  // drafts. Slots that already have text are never touched.
   router.post('/script/:fileId/generate-ad', async (req, res) => {
+    const fileId = parseInt(req.params.fileId);
     try {
-      const fileId = parseInt(req.params.fileId);
-      const { mode, style = 'concise' } = req.body;
-
-      const file = storage.getFile(fileId);
-      if (!file) {
-        return res.status(404).json({ error: 'File not found' });
-      }
-
-      console.log(`[AD GENERATION] Generating AD for file ${fileId} in ${mode} mode`);
-
-      // In semi-auto mode: Generate AD descriptions only
-      // In full-auto mode: Generate AD descriptions + assign voices
-      
-      const generatedSegments = [];
-      
-      // Mock generation for gaps between dialog
-      if (file.transcript && file.transcript.length > 1) {
-        for (let i = 0; i < file.transcript.length - 1; i++) {
-          const currentSegment = file.transcript[i];
-          const nextSegment = file.transcript[i + 1];
-          const gapStart = currentSegment.end || (currentSegment.start + 2);
-          const gapEnd = nextSegment.start;
-          const gapDuration = gapEnd - gapStart;
-          
-          if (gapDuration >= 2) { // 2 second minimum gap
-            const description = generateADDescription(currentSegment, nextSegment, style);
-            const voice = mode === 'full-auto' ? 'calm-female' : undefined;
-            
-            generatedSegments.push({
-              id: `ad_${Date.now()}_${i}`,
-              startTime: gapStart,
-              endTime: gapEnd,
-              type: 'ad',
-              description,
-              voice,
-              duration: gapDuration
-            });
-          }
-        }
-      }
-
-      res.json({ 
-        success: true, 
-        message: `Generated ${generatedSegments.length} AD segments in ${mode} mode`,
-        segments: generatedSegments,
-        mode,
-        style
+      const result = await draftEmptySlots(fileId);
+      res.json({
+        success: true,
+        message: `Drafted ${result.drafted} descriptions` +
+          (result.skippedWithText ? `; left ${result.skippedWithText} with existing text untouched` : '') +
+          (result.failed.length ? `; ${result.failed.length} failed` : ''),
+        ...result,
       });
     } catch (error) {
-      console.error('[AD GENERATION] Error generating AD segments:', error);
-      res.status(500).json({ error: 'Failed to generate AD segments' });
+      if (error instanceof DraftError) return res.status(error.status).json({ error: error.message });
+      console.error('[AD GENERATION] Error:', error);
+      res.status(500).json({ error: 'Failed to generate descriptions' });
+    }
+  });
+
+  // A draft for one description slot. Returned for the writer to accept; not saved.
+  router.post('/script/:fileId/segments/:segmentId/draft', async (req, res) => {
+    try {
+      const draft = await draftForSlot(parseInt(req.params.fileId), parseInt(req.params.segmentId));
+      res.json({ success: true, draft });
+    } catch (error) {
+      if (error instanceof DraftError) return res.status(error.status).json({ error: error.message });
+      console.error('[AD DRAFT] Error:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to draft description' });
     }
   });
 
@@ -126,27 +102,4 @@ export function createWorkflowRoutes(storage: IStorage) {
   });
 
   return router;
-}
-
-// Generate contextual AD descriptions
-function generateADDescription(currentSegment: any, nextSegment: any, style: string): string {
-  const descriptions = {
-    concise: [
-      "Character moves to new position.",
-      "Scene transitions with visual elements.",
-      "Background activity continues.",
-      "Character reacts to dialogue.",
-      "Setting details become visible."
-    ],
-    detailed: [
-      "The character adjusts their position, moving closer to the center of the frame.",
-      "A smooth transition reveals new details in the background setting.",
-      "Subtle facial expressions convey the character's internal reaction.",
-      "The camera angle shifts to emphasize the emotional tension.",
-      "Environmental sounds complement the visual storytelling."
-    ]
-  };
-
-  const styleDescriptions = descriptions[style as keyof typeof descriptions] || descriptions.concise;
-  return styleDescriptions[Math.floor(Math.random() * styleDescriptions.length)];
 }

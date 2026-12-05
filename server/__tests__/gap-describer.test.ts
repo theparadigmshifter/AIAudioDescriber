@@ -1,0 +1,114 @@
+jest.mock("openai");
+jest.mock("@anthropic-ai/sdk");
+
+import { storage } from "../storage";
+import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
+import { draftEmptySlots, draftForSlot, DraftError } from "../services/gap-describer";
+import type { DescribeRequest, Describer } from "../services/describers";
+import type { GapFrame } from "../services/frames";
+
+const fakeFrames = async (_src: string, startMs: number, endMs: number): Promise<GapFrame[]> => [
+  { ms: startMs - 500, role: "before", jpeg: Buffer.from("a") },
+  { ms: Math.round((startMs + endMs) / 2), role: "inside", jpeg: Buffer.from("b") },
+  { ms: endMs + 500, role: "after", jpeg: Buffer.from("c") },
+];
+
+function fakeDescriber(reply: string) {
+  const calls: DescribeRequest[] = [];
+  const describer: Describer = {
+    async describe(req) {
+      calls.push(req);
+      return { text: reply, provider: "openai", model: "gpt-4o", inputTokens: 1000, outputTokens: 20 };
+    },
+  };
+  return { describer, calls };
+}
+
+const deps = (d: Describer) => ({ describer: d, resolveSource: async () => "local.mp4", grabFrames: fakeFrames });
+
+async function newFile() {
+  const file = await storage.createFile({
+    filename: "t.mp4", originalName: "t.mp4", fileName: "t.mp4", size: 1, mimeType: "video/mp4",
+    s3Key: "uploads/t.mp4", s3Url: null, status: "transcribed", processingProgress: 100,
+    transcript: [
+      { start: 0, end: 2, text: "Where were you?", speaker: "ANNA" },
+      { start: 6, end: 8, text: "Out.", speaker: "BEN" },
+    ],
+    metadata: { duration: 12 },
+  } as any);
+  const rows = (await getOrCreateScript(file.id))!;
+  const slots = rows.filter((r) => r.type === "ad");
+  return { file, rows, slots };
+}
+
+describe("draftForSlot", () => {
+  test("sends frames with labels, the dialogue around the gap, and the length limit", async () => {
+    const { file, slots } = await newFile();
+    const middle = slots.find((s) => s.startMs === 2000)!;
+    const { describer, calls } = fakeDescriber("Ben drops his keys on the table.");
+    const d = await draftForSlot(file.id, middle.id, deps(describer));
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].frames.map((f) => f.label)).toEqual([
+      expect.stringContaining("BEFORE"),
+      expect.stringContaining("inside the gap"),
+      expect.stringContaining("AFTER"),
+    ]);
+    expect(calls[0].text).toContain("ANNA: Where were you?");
+    expect(calls[0].text).toContain("BEN: Out.");
+    expect(calls[0].system).toContain("Netflix");
+    expect(calls[0].system).toContain("at most 57 characters"); // 4 s gap: (4000-200)*15/1000
+    expect(d.text).toBe("Ben drops his keys on the table.");
+    expect(d.fit.fits).toBe(true);
+    expect(d.usage.costUsd).toBeCloseTo((1000 * 2.5 + 20 * 10) / 1e6);
+  });
+
+  test("returns a too-long draft unchanged, flagged as over", async () => {
+    const { file, slots } = await newFile();
+    const middle = slots.find((s) => s.startMs === 2000)!;
+    const long = "Ben walks slowly through the crowded kitchen, drops his keys, and stares out of the window at the rain.";
+    const d = await draftForSlot(file.id, middle.id, deps(fakeDescriber(long).describer));
+    expect(d.text).toBe(long);
+    expect(d.fit.fits).toBe(false);
+    expect(d.fit.overBy).toBeGreaterThan(0);
+  });
+
+  test("refuses dialogue rows and unknown ids", async () => {
+    const { file, rows } = await newFile();
+    const dialog = rows.find((r) => r.type === "dialog")!;
+    await expect(draftForSlot(file.id, dialog.id, deps(fakeDescriber("x").describer))).rejects.toBeInstanceOf(DraftError);
+    await expect(draftForSlot(file.id, 999999, deps(fakeDescriber("x").describer))).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("draftEmptySlots", () => {
+  test("fills empty slots and never touches written ones", async () => {
+    const { file, slots } = await newFile();
+    const written = slots[0];
+    await saveSegmentEdit(file.id, written.id, { description: "Anna waits by the door." });
+
+    const { describer, calls } = fakeDescriber("A drafted line.");
+    const result = await draftEmptySlots(file.id, deps(describer));
+
+    expect(result.skippedWithText).toBe(1);
+    expect(result.drafted).toBe(slots.length - 1);
+    expect(calls).toHaveLength(slots.length - 1);
+    const after = (await getOrCreateScript(file.id))!;
+    expect(after.find((r) => r.id === written.id)!.description).toBe("Anna waits by the door.");
+    expect(after.filter((r) => r.type === "ad" && r.id !== written.id).every((r) => r.description === "A drafted line.")).toBe(true);
+  });
+
+  test("one failing slot does not stop the rest", async () => {
+    const { file, slots } = await newFile();
+    let n = 0;
+    const flaky: Describer = {
+      async describe() {
+        if (n++ === 0) throw new Error("network blip");
+        return { text: "Fine.", provider: "anthropic", model: "claude-opus-5-5", inputTokens: 10, outputTokens: 2 };
+      },
+    };
+    const result = await draftEmptySlots(file.id, deps(flaky));
+    expect(result.failed).toHaveLength(1);
+    expect(result.drafted).toBe(slots.length - 1);
+  });
+});

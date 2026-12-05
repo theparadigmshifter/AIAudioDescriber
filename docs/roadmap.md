@@ -159,11 +159,34 @@ Audio-only generation was originally a deliberate cost saving. Sending
 frames costs more per description, so this phase measures cost per
 programme alongside the quality gain on the golden set.
 
-6. **new** Send real frames for each gap to the description call: several
-   frames across the gap plus one either side, not one thumbnail. Keep the
-   transcript around the gap as context.
-7. **new** One model setting in config instead of ~20 hard-coded `gpt-4o`
-   strings, so a model can be swapped or compared in one place.
+6. ✅ Real frames for each gap: about one per second inside the gap (3–8),
+   a frame at every camera cut (research treats the shot, not the frame, as
+   the unit), and one either side for context. Frames are 512 px JPEGs read
+   straight from the private S3 object over a presigned link; only the bytes
+   around each moment are downloaded. The dialogue around the gap and the
+   last two descriptions go with them. "Generate AD" now drafts only EMPTY
+   slots and never touches text already there; one slot can also be
+   drafted on its own and is returned, not saved. Every call logs tokens
+   and an estimated cost. Replaces the fake generator with canned sentences.
+7. ✅ One model setting (`server/config/ai-models.ts`) instead of 17
+   hand-typed model names. **Claude is an option:** set
+   `AI_DESCRIPTION_PROVIDER=anthropic` (default Claude Opus 5.5, effort
+   "medium"; Sonnet 5.5 or Haiku 5.5 by setting `AI_CLAUDE_MODEL`). Claude
+   calls have Anthropic's server-side fallback on, so a rare safety decline
+   on a violent scene retries on another Claude model instead of failing.
+   Transcription stays on OpenAI (Claude does not transcribe audio).
+7b. ✅ **moved up from Phase 3** Free scratch voice with Kokoro: a
+   **Listen** button on every description line (plays the unsaved edit if
+   there is one) and a voice list with Kokoro's 28 US and UK voices. It
+   measures the audio against the gap; a line that overruns is re-read once
+   up to 15% faster, then reported ("over by 0.6 s, cut about 9
+   characters"). Text is never changed. Rendered lines are cached, so an
+   unchanged line is never rendered twice. This is the first piece of the
+   Phase 3 voice module: ElevenLabs and booth recordings plug into the same
+   interface. Runs on our server via `kokoro-js` (CPU only; `.npmrc` skips
+   the GPU add-ons). The ~90 MB model downloads from Hugging Face on first
+   use, so the server needs to reach huggingface.co. kokoro-js pronounces
+   with English rules only, so Spanish needs another engine later.
 8. **new** Character bank: the writer confirms names and a one-line visual
    note per character once per programme; every description call gets it.
 9. **new** Evaluate one alternative that takes whole video natively (e.g.
@@ -200,9 +223,36 @@ programme alongside the quality gain on the golden set.
 
 ### Phase 3 — Voice and mix (unchanged scope, sharper spec)
 
-20. `services/tts.ts`, provider-agnostic. ElevenLabs first: render with
-    timestamps, measure, re-render at adjusted speed (within ~0.7–1.2) once,
-    then report overrun to the editor with the measured number.
+20. `services/tts.ts`, provider-agnostic: every voice option takes the
+    same input (text, voice, gap length) and returns the same thing (a WAV
+    plus its measured length). The writer picks the voice engine per
+    project. Three engines, plus one for automated tests:
+    - **Free scratch voice: Kokoro** (open model, Apache 2.0 licence,
+      runs on our own server, no account, no per-use cost). The default
+      while testing, and good enough for a guide track or a client
+      preview. First use downloads the model once (a few hundred MB).
+      Piper is the lighter fallback if Kokoro is too slow on the host;
+      check its licence first (sources disagree, the current repo says GPL).
+    - **ElevenLabs** for delivery. Use the "with timestamps" call so the
+      app gets an exact spoken length back. Key added through the secure
+      credential form, never in code. Voice list read from your account.
+    - **Booth recording**: upload a WAV per line; it is treated exactly
+      like a rendered line (the brief's rule), so mix and export do not
+      care where it came from.
+    - **Silent test voice**: silence of the estimated length, so tests
+      never call a paid service.
+    Overrun handling: measure what came back; if it overruns, re-render
+    once a little faster (within ~0.9–1.15× so it stays natural), else
+    report "over by 0.4 s, cut about 6 characters" to the editor. Text is
+    never changed by the app.
+    Cost guards: renders are cached by text + voice + engine + speed, so
+    re-exporting or re-rendering an unchanged line never pays twice; before
+    a paid batch render the app shows the character count and an estimated
+    cost from a rate in config, and asks. (Check the live ElevenLabs API
+    price before setting that rate; published figures disagree.)
+    Optional extra: a "preview" button that reads a line with the browser's
+    built-in voice. Instant and free, but it cannot make a file, so it is a
+    listening aid only.
 21. Overrun warnings in the editor.
 22. `services/mix.ts`: centre-channel-only duck, dip chosen per description
     within −6 to −12 dB from the programme's local loudness; loudness check
@@ -227,6 +277,32 @@ programme alongside the quality gain on the golden set.
     measured Spanish speaking rate (the 15 cps constant is English).
 30. **new** "AI-assisted, human-reviewed" sign-off recorded per programme,
     shown on exports. Users and procurement both ask for this.
+
+### Showcase — a demo that wows people who are not localization experts
+
+Owner's idea (Dec 5, 2026). Best built after Phase 3 (real voice and mix),
+but a first cut can use the free Kokoro voice from Phase 1.5.
+
+31. **new** A polished UI pass across the app (the editor first), so it
+    looks like a product, not a prototype.
+32. **new** Demo library: 3–4 short clips, each with a finished AD version
+    made by the app. **Rights:** use only clips we may publicly show with an
+    added voice track. Blender's open movies are the obvious candidates
+    (Spring: CC BY 4.0; Sintel, Tears of Steel: CC BY 3.0), credit kept.
+    Caution: the Tears of Steel *soundtrack* is CC BY-ND (no derivatives),
+    and mixing narration over it may count as a derivative. Check each
+    film's music licence, or use a clip whose music allows it. Client work
+    and your golden-set clips stay private unless the rights holder agrees.
+33. **new** Side-by-side player: watch the original, then the described
+    version, with a one-click A/B switch at the same moment, and the
+    description text appearing on screen as it is spoken.
+34. **new** Guided walkthrough built into the demo, pre-made for each clip:
+    "Next" steps through upload → transcript → gaps found → what the AI
+    sees (the actual frames) → draft → timing check → voice → final mix,
+    each with a one-paragraph plain-language explanation of what is
+    happening and why it matters for blind and low-vision viewers. Every
+    step is pre-computed, so the demo costs nothing to run and never fails
+    live in front of an audience.
 
 ### Ideas parked (worth knowing, not worth building yet)
 

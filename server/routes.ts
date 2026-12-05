@@ -328,6 +328,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register workflow routes
   const { createWorkflowRoutes } = await import("./routes/workflow.js");
   app.use("/api", createWorkflowRoutes(storage));
+
+  // Listening to description lines (free scratch voice)
+  const { voiceRouter } = await import("./routes/voice.js");
+  app.use("/api", voiceRouter);
   
   // Register library routes
   registerLibraryRoutes(app, storage);

@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
@@ -213,6 +213,52 @@ export default function EnhancedScriptEditorV2() {
     }
   };
 
+  // Voices offered by the server's voice engine (free Kokoro by default)
+  const { data: voiceData } = useQuery<{ engine: string; defaultVoice: string; voices: { id: string; label: string }[] }>({
+    queryKey: ['/api/voices'],
+  });
+
+  // Listen to a description line. Uses the unsaved edit if there is one.
+  const [listeningId, setListeningId] = useState<string | number | null>(null);
+  const listenToSegment = async (segment: ScriptSegment) => {
+    setListeningId(segment.id);
+    try {
+      const edited = (segmentTexts as Record<string, string | undefined>)[String(segment.id)];
+      const response = await fetch(`/api/script/${fileId}/segments/${segment.id}/listen`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(edited !== undefined ? { text: edited } : {}),
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.error || 'Could not render this line');
+      }
+      const h = (name: string) => response.headers.get(name) || '';
+      const audioUrl = URL.createObjectURL(await response.blob());
+      const audio = new Audio(audioUrl);
+      audio.onended = () => URL.revokeObjectURL(audioUrl);
+      await audio.play();
+
+      const secs = (ms: string) => (Number(ms) / 1000).toFixed(1);
+      const faster = Number(h('X-Speed')) > 1 ? ` (read ${Math.round((Number(h('X-Speed')) - 1) * 100)}% faster)` : '';
+      toast(h('X-Fits') === 'true'
+        ? { title: 'Fits the gap', description: `${secs(h('X-Duration-Ms'))} s of ${secs(h('X-Available-Ms'))} s available${faster}.` }
+        : {
+            title: 'Too long for the gap',
+            description: `Over by ${secs(h('X-Over-By-Ms'))} s${faster}. Cut about ${h('X-Chars-To-Cut')} characters.`,
+            variant: 'destructive',
+          });
+    } catch (error) {
+      toast({
+        title: 'Could not play this line',
+        description: error instanceof Error ? error.message : 'Unknown error',
+        variant: 'destructive',
+      });
+    } finally {
+      setListeningId(null);
+    }
+  };
+
   // Voice change handler
   const handleVoiceChange = async (segmentId: number | string, voice: string) => {
     try {
@@ -242,11 +288,19 @@ export default function EnhancedScriptEditorV2() {
         style: 'concise'
       });
 
+      const result = await response.json();
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
-      
+
+      const over = result.overLength?.length
+        ? ` ${result.overLength.length} drafts are too long for their gap and are flagged.`
+        : '';
+      const cost = typeof result.estimatedCostUsd === 'number'
+        ? ` Estimated AI cost: $${result.estimatedCostUsd.toFixed(3)}.`
+        : '';
       toast({
-        title: "AD Generation Complete",
-        description: `Generated audio descriptions in ${workflowMode} mode.`,
+        title: result.failed?.length ? "Drafts done, with some failures" : "Drafts ready to review",
+        description: `${result.message}.${over}${cost}`,
+        variant: result.failed?.length && !result.drafted ? "destructive" : undefined,
       });
     } catch (error) {
       toast({
@@ -539,6 +593,16 @@ export default function EnhancedScriptEditorV2() {
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                onClick={() => listenToSegment(segment)}
+                                disabled={listeningId === segment.id}
+                                className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
+                              >
+                                <Volume2 className="h-3 w-3 mr-1" />
+                                {listeningId === segment.id ? 'Rendering…' : 'Listen'}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => openNetflixCompliance(segment)}
                                 className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 h-7 text-red-600"
                               >
@@ -575,19 +639,20 @@ export default function EnhancedScriptEditorV2() {
                                 <div className="flex items-center space-x-2">
                                   <Mic className="h-4 w-4 text-gray-500" />
                                   <Select 
-                                    value={segment.voice || 'calm-female'} 
+                                    value={
+                                      voiceData?.voices.some(v => v.id === segment.voice)
+                                        ? segment.voice!
+                                        : voiceData?.defaultVoice ?? ''
+                                    }
                                     onValueChange={(voice) => handleVoiceChange(segment.id, voice)}
                                   >
-                                    <SelectTrigger className="w-40 h-8 text-xs">
-                                      <SelectValue />
+                                    <SelectTrigger className="w-48 h-8 text-xs">
+                                      <SelectValue placeholder="Voice" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                      <SelectItem value="calm-female">Calm Female</SelectItem>
-                                      <SelectItem value="neutral-male">Neutral Male</SelectItem>
-                                      <SelectItem value="dramatic-narrator">Dramatic Narrator</SelectItem>
-                                      <SelectItem value="professional-female">Professional Female</SelectItem>
-                                      <SelectItem value="warm-male">Warm Male</SelectItem>
-                                      <SelectItem value="authoritative-narrator">Authoritative Narrator</SelectItem>
+                                      {(voiceData?.voices ?? []).map(v => (
+                                        <SelectItem key={v.id} value={v.id}>{v.label}</SelectItem>
+                                      ))}
                                     </SelectContent>
                                   </Select>
                                 </div>

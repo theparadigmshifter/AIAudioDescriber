@@ -1,0 +1,90 @@
+/**
+ * Renders one description line to audio and checks it against its gap.
+ *
+ * - The text is never changed. If the audio overruns the gap, the line is
+ *   rendered once more, a little faster (at most VOICE.MAX_SPEEDUP). If it
+ *   still overruns, the result says by how much and roughly how many
+ *   characters to cut, for the writer to decide.
+ * - Rendered lines are cached on disk by engine + voice + speed + text, so
+ *   an unchanged line is never rendered (or, on a paid engine, paid) twice.
+ */
+import { createHash } from "crypto";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+import { AD_TIMING } from "@shared/constants";
+import { VOICE } from "../../config/voice";
+import { KokoroEngine, SilentEngine } from "./engines";
+import type { RenderedAudio, VoiceEngine } from "./types";
+import { wavDurationMs } from "./wav";
+
+export type { VoiceEngine, VoiceInfo, RenderedAudio } from "./types";
+
+const engines: Record<string, VoiceEngine> = {};
+export function getEngine(id = VOICE.engine): VoiceEngine {
+  if (!engines[id]) {
+    if (id === "kokoro") engines[id] = new KokoroEngine();
+    else if (id === "silent") engines[id] = new SilentEngine();
+    else throw new Error(`Unknown voice engine "${id}"`);
+  }
+  return engines[id];
+}
+
+function cacheDir(): string {
+  const dir = VOICE.cacheDir || join(tmpdir(), "aiad-tts-cache");
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+async function renderCached(engine: VoiceEngine, text: string, voice: string, speed: number): Promise<RenderedAudio & { cached: boolean }> {
+  const key = createHash("sha256").update(JSON.stringify([engine.id, voice, speed.toFixed(2), text])).digest("hex");
+  const path = join(cacheDir(), `${key}.wav`);
+  if (existsSync(path)) {
+    const wav = readFileSync(path);
+    return { wav, durationMs: wavDurationMs(wav), cached: true };
+  }
+  const out = await engine.render(text, { voice, speed });
+  writeFileSync(path, out.wav);
+  return { ...out, cached: false };
+}
+
+export interface LineAudio extends RenderedAudio {
+  engine: string;
+  voice: string;
+  speed: number;
+  /** Time the line may take: gap minus the safety buffer. Null if no gap given. */
+  availableMs: number | null;
+  fits: boolean;
+  overByMs: number;
+  /** Rough number of characters to cut if it still overruns (at the app's speaking rate). */
+  charsToCut: number;
+  cached: boolean;
+}
+
+export async function renderLine(
+  text: string,
+  opts: { gapMs?: number; voice?: string | null; engine?: VoiceEngine } = {},
+): Promise<LineAudio> {
+  const engine = opts.engine ?? getEngine();
+  const voice = opts.voice && engine.voices().some((v) => v.id === opts.voice) ? opts.voice : engine.defaultVoice;
+  const availableMs = opts.gapMs === undefined ? null : Math.max(0, Math.round(opts.gapMs - AD_TIMING.BUFFER_SECONDS * 1000));
+
+  let speed = 1;
+  let out = await renderCached(engine, text, voice, speed);
+  if (availableMs !== null && out.durationMs > availableMs && availableMs > 0) {
+    speed = Math.min(VOICE.MAX_SPEEDUP, Math.ceil((out.durationMs / availableMs) * 100) / 100);
+    out = await renderCached(engine, text, voice, speed);
+  }
+
+  const overByMs = availableMs === null ? 0 : Math.max(0, out.durationMs - availableMs);
+  return {
+    ...out,
+    engine: engine.id,
+    voice,
+    speed,
+    availableMs,
+    fits: overByMs === 0,
+    overByMs,
+    charsToCut: Math.ceil((overByMs / 1000) * AD_TIMING.CHARS_PER_SECOND),
+  };
+}

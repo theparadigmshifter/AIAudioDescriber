@@ -1,3 +1,4 @@
+import { AI_MODELS } from "../config/ai-models";
 import OpenAI from 'openai';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -69,9 +70,8 @@ export class TranscriptAnalysisService {
         .map(seg => `[${this.formatTime(seg.start)}-${this.formatTime(seg.end)}] ${seg.speaker || 'UNKNOWN'}: ${seg.text}`)
         .join('\n');
 
-      // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: AI_MODELS.chat,
         messages: [
           {
             role: "system",
@@ -224,9 +224,8 @@ Please provide comprehensive analysis for professional audio description product
         .map(seg => `${seg.speaker}: ${seg.text}`)
         .join('\n');
 
-      // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: AI_MODELS.chat,
         messages: [
           {
             role: "system",
@@ -282,9 +281,8 @@ Dialogue at ${this.formatTime(timestamp)}: "${segmentText}"
 
 Provide enhanced context for audio description writing that captures the visual and emotional elements fitting this scene analysis.`;
 
-      // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: AI_MODELS.chat,
         messages: [
           {
             role: "system",

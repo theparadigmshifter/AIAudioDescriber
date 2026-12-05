@@ -1,3 +1,4 @@
+import { AI_MODELS } from "../config/ai-models";
 // Enhanced Audio Description Generator with Netflix Standards Implementation
 import OpenAI from "openai";
 import { isUsableGap, promptLengthLimit } from "@shared/timing";
@@ -66,7 +67,7 @@ export class EnhancedADGenerator {
       const systemPrompt = this.createNetflixSystemPrompt(netflixContext, request);
       
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: AI_MODELS.chat,
         messages: [
           {
             role: "system",
@@ -247,7 +248,7 @@ Netflix standards: Present tense, third-person, plot-relevant, strong verbs.`;
 
     try {
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: AI_MODELS.chat,
         messages: [{ role: "user", content: prompt }],
         max_tokens: 150,
         temperature: 0.5
