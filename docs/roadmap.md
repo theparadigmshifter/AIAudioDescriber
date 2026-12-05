@@ -372,10 +372,11 @@ programme alongside the quality gain on the golden set.
       every page from replit.com. Removed a duplicate, unreachable
       upload-script route.
     - Library updates within their version lines: 74 audit warnings (3
-      critical) down to 32 (none critical). **Owner decision pending:** the
-      8 remaining "high" need major upgrades: `drizzle-orm` 0.39 to 0.45
-      (fixes SQL injection through table/column names; our names are fixed in
-      code, so not reachable today, but worth doing next), `zod` and `openai`
+      critical) down to 32 (none critical). Then (owner approved) `drizzle-orm`
+      0.39 to 0.45.4 and `drizzle-kit` 0.31 (fixes SQL injection through
+      table/column names): migrations unchanged, all tests and the restart
+      check pass; `drizzle-zod` stays on 0.7 because 0.8 needs zod 4. Still
+      pending (majors, ask first): `zod` and `openai`
       majors (memory exhaustion on huge inputs), `tar` (install-time only),
       and `sharp` via the voice model (image handling we do not feed untrusted
       images to; no fix published yet).
