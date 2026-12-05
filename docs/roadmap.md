@@ -137,8 +137,14 @@ Phases 0–4 come from the brief. New items are marked **new**.
    SRT exports added.
 4. ✅ `applyNetflixPostProcessing` deleted, with a test that model text
    reaches the writer unchanged.
-5. Fix the past-tense check; auto-fixes stay suggestions only; profanity rule
-   to info, error only for children's content.
+5. ✅ Language checks match whole known words only (red, bed, hundred,
+   grand, hello, class no longer trigger), shared by the Netflix checker and
+   the professional rules. Auto-fixes are suggestions only, with no "...".
+   Strong language is a note, and an error only for children's content.
+
+Open decision: the professional rules (`server/services/ad-validation.ts`)
+are not connected to anything in the app yet. Wire them into the editor's
+checks, or leave them out?
 
 Found along the way, left for later:
 - 125 type errors already in the code (144 at the start of Phase 1). Fixed
