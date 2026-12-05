@@ -345,9 +345,31 @@ programme alongside the quality gain on the golden set.
     built-in voice. Instant and free, but it cannot make a file, so it is a
     listening aid only.
 21. Overrun warnings in the editor.
-22. `services/mix.ts`: centre-channel-only duck, dip chosen per description
-    within −6 to −12 dB from the programme's local loudness; loudness check
-    against −23 LUFS / −1 dBTP on the output.
+22. `services/mix.ts`: **the owner's hand-mix chain, rebuilt in ffmpeg**
+    (spec from the owner, Dec 5, 2026; every stage exists in the ffmpeg we
+    ship: `stereotools`, `equalizer`/`highpass`, `acompressor`, `deesser`,
+    `sidechaincompress`, `loudnorm`, `alimiter`):
+    - **Sources:** mono or stereo only (proxies almost never carry 5.1+).
+      The whole programme is ducked, not one channel.
+    - **Programme:** a touch of mid/side processing to open space in the
+      middle for the voice.
+    - **AD voice bus:** sits dead centre. EQ for a warm, close, "storyteller"
+      sound; high-pass and plosive control; de-esser; compression so it
+      holds one steady level through the whole programme.
+    - **Ducking by side-chain compression** keyed from the voice bus, on the
+      programme and on music & effects when they come as separate tracks,
+      so the voice is always clean. Owner's settings: threshold −24 dB,
+      ratio under 3:1, attack 33 ms, release 999 ms. (ffmpeg takes the
+      threshold as a linear level: −24 dB = 0.063.) This replaces the
+      fixed −6 to −12 dB dip; depth now follows how loud the voice is.
+    - **Fades:** 133 ms in and out (see open question below).
+    - **Master bus:** programme + voice into a final bus for a loudness
+      pass and limiter, so the bounce meets delivery levels (−23 LUFS
+      integrated / −1 dBTP by default; per-client targets later).
+    - **Open question for the owner:** do the 133 ms fades go on the edges of
+      each voice clip, or replace the compressor's 33/999 ms timing as the
+      duck's fade down and back up?
+    - Preview first in `npm run golden:render`, by ear, before the app uses it.
 23. Export: described track as WAV matching the source channel layout
     (48 kHz/24-bit), plus WAV-and-marker list for Pro Tools.
 24. **new** Export WebVTT description track (`kind="descriptions"`) — nearly
@@ -380,14 +402,19 @@ programme alongside the quality gain on the golden set.
     (its official data is a paid AWS Data Exchange feed); TMDB's API is free
     only for non-commercial use, commercial use needs a written agreement;
     OMDb has a small free tier (1,000 calls a day) built on IMDb ids;
-    Wikipedia and Wikidata are free (CC BY-SA, cite them). Owner decisions:
-    which sources, and whether client titles may be searched at all
-    (unreleased work must never be sent out).
+    Wikipedia and Wikidata are free (CC BY-SA, cite them).
+    **Owner decision (Dec 5): Wikipedia and TMDB.** TMDB is free for
+    testing (non-commercial); before paying clients use it, a commercial
+    licence is needed (one secondary source says $149/month under $1M
+    revenue; get the real quote from TMDB). Still open: whether client
+    titles may be searched at all (unreleased work must never be sent out).
 36. **new** (owner idea, Dec 5) **Consolidation pass** for beta tests that
     draft with several models: one more model call reads every version of
     a line (and the brief, cast and Netflix rules) and writes a final line
     that keeps the best observations, still within the gap's character
-    limit. The source versions stay on record next to the final line and
+    limit. **It writes to the timing** (owner, Dec 5): each final line is
+    sized to its gap, as a word and character budget from the one
+    speaking-rate constant, so it fits before any speed-up. The source versions stay on record next to the final line and
     the writer approves it; nothing is rewritten silently. Score it in the
     golden set as one more "model" to see whether it beats the best single
     model.
@@ -424,6 +451,9 @@ but a first cut can use the free Kokoro voice from Phase 1.5.
   it works; it is a player feature, not a production-tool feature.
 - User-chosen description detail levels (brief / standard / rich).
 - Automatic CRITIC-style character-accuracy scoring on the golden set.
+- Ducking as editable automation (gain envelopes) in the Pro Tools
+  export (owner, Dec 5: later). Side-chain ducking in the mix engine
+  (item 22) may make it unnecessary.
 - AD for Atmos / 7.1.2 deliveries (VO on separate beds per Netflix archival
   spec) — only when a client asks.
 - Watch S.4322 and the AVMSD revision for quality rules that may become
