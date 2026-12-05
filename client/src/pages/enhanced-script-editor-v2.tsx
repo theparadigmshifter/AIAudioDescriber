@@ -1282,6 +1282,7 @@ export default function EnhancedScriptEditorV2() {
           description: selectedSegmentForAI.description ?? '',
         } : null}
         onClose={() => setShowAISuggestions(false)}
+        onUsed={(id) => handleCancel(id)}
       />
 
       {/* Netflix Compliance Panel (Esc or clicking outside closes it) */}
