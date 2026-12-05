@@ -175,10 +175,18 @@ programme alongside the quality gain on the golden set.
    calls have Anthropic's server-side fallback on, so a rare safety decline
    on a violent scene retries on another Claude model instead of failing.
    Transcription stays on OpenAI (Claude does not transcribe audio).
-7b. **moved up from Phase 3** Free scratch voice with Kokoro: hear a line
-   or the whole script at no cost while testing. Runs on our server via the
-   `kokoro-js` package. Note: kokoro-js pronounces with English rules only,
-   so Spanish needs another engine later (Phase 4, Spanish item).
+7b. ✅ **moved up from Phase 3** Free scratch voice with Kokoro: a
+   **Listen** button on every description line (plays the unsaved edit if
+   there is one) and a voice list with Kokoro's 28 US and UK voices. It
+   measures the audio against the gap; a line that overruns is re-read once
+   up to 15% faster, then reported ("over by 0.6 s, cut about 9
+   characters"). Text is never changed. Rendered lines are cached, so an
+   unchanged line is never rendered twice. This is the first piece of the
+   Phase 3 voice module: ElevenLabs and booth recordings plug into the same
+   interface. Runs on our server via `kokoro-js` (CPU only; `.npmrc` skips
+   the GPU add-ons). The ~90 MB model downloads from Hugging Face on first
+   use, so the server needs to reach huggingface.co. kokoro-js pronounces
+   with English rules only, so Spanish needs another engine later.
 8. **new** Character bank: the writer confirms names and a one-line visual
    note per character once per programme; every description call gets it.
 9. **new** Evaluate one alternative that takes whole video natively (e.g.
