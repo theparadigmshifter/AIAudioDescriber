@@ -38,12 +38,12 @@ export const AI_MODELS = {
   },
   /**
    * Gemini model for the whole-video comparison (roadmap item 9). Golden set
-   * only; not wired into the app. Default: Gemini 4 Hydrogen, Google's
-   * everyday model (the one its video docs use; has a free tier). Owner's
-   * choice; see the prices below.
+   * only; not wired into the app. Owner's choice (Dec 5, 2026): Gemini 3.8
+   * Flash, at its introductory price until Dec 31, 2026. Revisit then: from
+   * Jan 1 it costs the same as Gemini 4 Hydrogen. See the prices below.
    */
   get gemini(): string {
-    return process.env.AI_GEMINI_MODEL || "gemini-4-hydrogen";
+    return process.env.AI_GEMINI_MODEL || "gemini-3.8-flash";
   },
   /** Seconds of film either side of a gap in the "window" variant. */
   get geminiWindowSeconds(): number {

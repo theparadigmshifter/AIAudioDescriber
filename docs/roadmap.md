@@ -219,8 +219,8 @@ programme alongside the quality gain on the golden set.
    checked against its docs the same day; uploads once, asks per gap;
    whole-film, ±20 s window and "agentic" variants; requests not stored by
    Google; text kept exactly as written; failed or cut-short answers are
-   errors, never drafts). Default model Gemini 4 Hydrogen ($1.50 / $7.50 per
-   million tokens). `npm run golden -- --models gemini` prices it first:
+   errors, never drafts). Model: Gemini 3.8 Flash (owner's choice; $0.75 / $3.75 per million
+   tokens until Dec 31, 2026, then $1.50 / $7.50: revisit then). `npm run golden -- --models gemini` prices it first:
    about $5.50 whole film and $1.40 window for Elephants Dream. Not wired
    into the app. Owner has added `GEMINI_API_KEY` and allowed Google's hosts;
    next is the run.

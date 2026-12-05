@@ -43,7 +43,7 @@ window), `gemini-whole`, `gemini-window` or `gemini-agentic`:
 
 Gemini needs `GEMINI_API_KEY` and network access to
 `generativelanguage.googleapis.com`. The model is `AI_GEMINI_MODEL`
-(default `gemini-4-hydrogen`). Requests are sent with `store: false`, so
+(default `gemini-3.8-flash`, owner's choice; its introductory price ends Dec 31, 2026). Requests are sent with `store: false`, so
 Google does not keep them; the uploaded clip is deleted at the end of the run.
 Prices in `server/config/ai-models.ts` were checked on Google's page on
 Dec 5, 2026.
