@@ -28,6 +28,10 @@ export const AI_MODELS = {
   get claudeBest(): string {
     return process.env.AI_CLAUDE_BEST_MODEL || "claude-opus-5-5";
   },
+  /** Golden-set judge: a third model, so neither Haiku nor Opus grades its own work. */
+  get judge(): string {
+    return process.env.AI_JUDGE_MODEL || "claude-sonnet-5-5";
+  },
   /** The Claude model for a project's setting. */
   claudeFor(tier: ClaudeTier | string | null | undefined): string {
     return tier === "best" ? this.claudeBest : this.claude;

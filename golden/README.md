@@ -1,0 +1,51 @@
+# Golden set
+
+Short clips with a trusted reference description. Every model or prompt
+change is scored against them before it ships, so quality is measured,
+not guessed.
+
+## What's here
+
+| Clip | Reference | Licence |
+|---|---|---|
+| Elephants Dream (2006, 11 min) | `elephants-dream/reference.ad.vtt` by Silvia Pfeiffer | Film CC BY 2.5, description CC BY 4.0 |
+
+The Elephants Dream description is a careful amateur one (written from the
+plot, with a few style slips and some lines longer than their time slot).
+It is a good first yardstick, not the last word. **Professional scripts
+from our own work are the real benchmark.**
+
+Videos are not stored in the repository (too big). The scoring tool
+downloads them to `golden/.cache/` and checks each file's fingerprint.
+
+## Running it
+
+```
+npm run golden                      # dry run: what would be drafted, and estimated cost
+npm run golden -- --yes             # draft with Haiku and Opus, and score
+npm run golden -- --yes --limit 5   # just the first 5 description gaps (cheap trial)
+npm run golden -- --yes --judge     # also have a third model rate closeness to the reference
+```
+
+Nothing is spent without `--yes`. Needs `ANTHROPIC_API_KEY`; the first run
+also uses OpenAI (Whisper, a few cents) to transcribe the clip's dialogue,
+and keeps the transcript in `golden/.cache/`.
+
+Results are written to `golden/results/` as a readable report and a JSON
+file.
+
+## What is scored, per description gap
+
+- **Fits:** within the character limit for the gap (15 characters per second, minus the buffer).
+- **Style:** Netflix-rule errors and warnings from the same checks the editor uses.
+- **Overlap:** how many of the reference's key words the draft also uses (free, rough).
+- **Judge (optional):** a third Claude model rates each draft 1–5 for accuracy and
+  usefulness next to the reference. Costs a little more.
+- **Cost:** tokens and estimated dollars.
+
+## Adding your own clip
+
+1. Put the reference description in `golden/<clip-id>/reference.ad.srt` (SRT or WebVTT).
+2. Add an entry to `manifest.json` with the video link (or a local path), its
+   fingerprint, credits, cast, and any cues to skip (titles, credits).
+3. Run `npm run golden` to check it is read correctly.
