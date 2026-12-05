@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
@@ -18,6 +18,9 @@ import { LineStatusMenu, CommentsButton, CommentsDialog, useLineReview } from "@
 import { asLineStatus } from "@shared/line-review";
 import { pronunciationsIn } from "@shared/pronunciation";
 import { ToolbarScroller } from "@/components/toolbar-scroller";
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
+import type { ImperativePanelHandle } from "react-resizable-panels";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -44,6 +47,9 @@ function loadRoll(): Roll {
   }
 }
 import { MediaExpiryNotice } from "@/components/media-expiry-notice";
+
+/** Starting split between the script and the video, in percent of the window. */
+const EDITOR_LAYOUT = { scriptPct: 72 } as const;
 import type { MediaStatus } from "@shared/media-retention";
 
 interface ScriptSegment {
@@ -91,6 +97,7 @@ export default function EnhancedScriptEditorV2() {
   const [currentSegmentIndex, setCurrentSegmentIndex] = useState(0);
   const [segmentTexts, setSegmentTexts] = useState<Record<number, string>>({});
   const [autoScroll, setAutoScroll] = useState(true);
+  const videoPanelRef = useRef<ImperativePanelHandle>(null);
   const [showAISuggestions, setShowAISuggestions] = useState(false);
   const [selectedSegmentForAI, setSelectedSegmentForAI] = useState<ScriptSegment | null>(null);
   // The Cast window (names, pictures, merging). Opened from the toolbar, the approvals bar, or the Library (?cast=1).
@@ -744,26 +751,6 @@ export default function EnhancedScriptEditorV2() {
                 Cast
               </Button>
               
-              {/* Children's content: strong language in a description becomes an error */}
-              <label className="flex items-center space-x-2 text-sm mr-2 cursor-pointer" title="When on, strong language in a description is an error, and AI drafts use children's-content wording.">
-                <Switch
-                  checked={(fileData as { audience?: string } | undefined)?.audience === 'children'}
-                  onCheckedChange={setChildrensContent}
-                  aria-label="Children's content"
-                />
-                <span>Children's content</span>
-              </label>
-
-              {/* AI model: Haiku (fast, default) or Opus (best quality) */}
-              <label className="flex items-center space-x-2 text-sm mr-2 cursor-pointer" title="Off: Claude Haiku, fast and low-cost. On: Claude Opus, richer descriptions at about 30× the cost.">
-                <Switch
-                  checked={(fileData as { aiTier?: string } | undefined)?.aiTier === 'best'}
-                  onCheckedChange={setBestQuality}
-                  aria-label="Best quality (Opus)"
-                />
-                <span>Best quality (Opus)</span>
-              </label>
-
               {/* Export Button */}
               <div className="flex items-center">
                 <Button
@@ -775,41 +762,64 @@ export default function EnhancedScriptEditorV2() {
                   <Download className="h-4 w-4 mr-1.5" />
                   Download project
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => exportScript('srt')}
-                  className="text-sm mr-1"
-                >
-                  <Download className="h-4 w-4 mr-1.5" />
-                  SRT (AD only)
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => exportScript('srt-full')}
-                  className="text-sm mr-1"
-                >
-                  SRT (with dialogue)
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => exportScript('json')}
-                  className="text-sm"
-                >
-                  JSON
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="text-sm mr-2">
+                      More exports
+                      <ChevronDown className="h-3 w-3 ml-1" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => exportScript('srt')}>SRT (descriptions only)</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => exportScript('srt-full')}>SRT (with dialogue)</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => exportScript('json')}>JSON</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
               
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setAutoScroll(!autoScroll)}
-                className={`text-sm ${autoScroll ? 'bg-blue-50 border-blue-200 text-blue-700' : ''}`}
-              >
-                Auto-scroll: {autoScroll ? 'ON' : 'OFF'}
-              </Button>
+              {/* Settings live in a menu so the toolbar fits narrow windows */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="text-sm">
+                    <Settings className="h-4 w-4 mr-1.5" aria-hidden="true" />
+                    Settings
+                    <ChevronDown className="h-3 w-3 ml-1" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72">
+                  <DropdownMenuCheckboxItem
+                    checked={(fileData as { audience?: string } | undefined)?.audience === 'children'}
+                    onCheckedChange={(v) => setChildrensContent(!!v)}
+                    onSelect={(e) => e.preventDefault()}
+                  >
+                    <div>
+                      <div>Children's content</div>
+                      <div className="text-xs text-gray-500">Strong language becomes an error; AI drafts use children's wording.</div>
+                    </div>
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={(fileData as { aiTier?: string } | undefined)?.aiTier === 'best'}
+                    onCheckedChange={(v) => setBestQuality(!!v)}
+                    onSelect={(e) => e.preventDefault()}
+                  >
+                    <div>
+                      <div>Best quality (Opus)</div>
+                      <div className="text-xs text-gray-500">Off: Haiku, fast and low-cost. On: Opus, richer drafts at about 30× the cost.</div>
+                    </div>
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={autoScroll}
+                    onCheckedChange={(v) => setAutoScroll(!!v)}
+                    onSelect={(e) => e.preventDefault()}
+                  >
+                    <div>
+                      <div>Auto-scroll</div>
+                      <div className="text-xs text-gray-500">The script follows the line playing now.</div>
+                    </div>
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
               
               <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
                 <Save className="h-4 w-4 mr-1.5" />
@@ -821,9 +831,10 @@ export default function EnhancedScriptEditorV2() {
       </div>
 
       {/* Main Layout - Two Columns */}
-      <div className="flex h-[calc(100vh-3.5rem)]">
-        {/* Left Column - Script Editor (75%) */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Script on the left, video on the right; drag the bar between them to resize.
+          The size is remembered in this browser; double-click the bar to reset it. */}
+      <ResizablePanelGroup direction="horizontal" autoSaveId="narratecue-editor-layout" className="!h-[calc(100vh-3.5rem)]">
+        <ResizablePanel id="script" order={1} defaultSize={EDITOR_LAYOUT.scriptPct} minSize={40} className="flex flex-col overflow-hidden">
           {/* Script Content */}
           <div className="flex-1 overflow-hidden">
             <div 
@@ -899,8 +910,8 @@ export default function EnhancedScriptEditorV2() {
                   }`}>
                     <CardContent className="p-4">
                       {/* Segment Header */}
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center space-x-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div className="flex flex-wrap items-center gap-2">
                           {/* Speaker Name - Clean Design */}
                           <Badge 
                             variant={segment.type === 'dialog' ? 'default' : segment.type === 'ad' ? 'secondary' : 'outline'}
@@ -934,8 +945,8 @@ export default function EnhancedScriptEditorV2() {
                           )}
                         </div>
                         
-                        {/* Actions */}
-                        <div className="flex items-center space-x-2">
+                        {/* Actions: wrap to a second row in narrow windows instead of being cut off */}
+                        <div className="flex flex-wrap items-center gap-1">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -1175,10 +1186,17 @@ export default function EnhancedScriptEditorV2() {
               ))}
             </div>
           </div>
-        </div>
-        
-        {/* Right Column - Fixed Video Player (25%) */}
-        <div className="w-1/4 border-l border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex flex-col">
+        </ResizablePanel>
+
+        <ResizableHandle
+          withHandle
+          className="w-1.5 bg-gray-200 hover:bg-blue-300 focus-visible:bg-blue-400 dark:bg-gray-700 transition-colors"
+          aria-label="Resize the video panel. Use the arrow keys, or double-click to reset."
+          title="Drag to resize the video. Double-click to reset."
+          onDoubleClick={() => videoPanelRef.current?.resize(100 - EDITOR_LAYOUT.scriptPct)}
+        />
+
+        <ResizablePanel id="video" order={2} ref={videoPanelRef} defaultSize={100 - EDITOR_LAYOUT.scriptPct} minSize={18} maxSize={60} className="bg-white dark:bg-gray-900 flex flex-col overflow-y-auto">
           {/* Video Player - Fixed Position */}
           <div className="flex-shrink-0 p-4">
             <Card className="overflow-hidden shadow-lg">
@@ -1330,8 +1348,8 @@ export default function EnhancedScriptEditorV2() {
               )}
             </div>
           </div>
-        </div>
-      </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
 
       <CommentsDialog
         fileId={fileId}
