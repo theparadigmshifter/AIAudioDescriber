@@ -348,6 +348,38 @@ programme alongside the quality gain on the golden set.
     and `.neon` (from `neon init`, git-ignored). Cloud sessions cannot reach
     the Neon database (Postgres traffic does not pass the web proxy), so
     tests here use a throwaway local Postgres.
+16b. ✅ **new** Hardening (Step F, Dec 5, 2026).
+    - Browser security headers (Helmet). In production, a content policy:
+      code, styles and pictures only from the app, media only from the app or
+      the private bucket, no framing by other sites, HTTPS-only for a year.
+      Checked in a real browser on the production build: page works, nothing
+      blocked.
+    - Server failures reach users as a plain message plus a short reference;
+      the real error goes to the server log under that reference (on in
+      production; `AIAD_SHOW_ERRORS=1` shows details while testing). Unknown
+      `/api` addresses answer 404 instead of the web page. Errors no longer
+      crash-rethrow.
+    - Uploads: media identified from its first bytes (MP4, MOV, AVI, MP3, WAV,
+      OGG, M4A), not the name or the browser's type; scripts must be plain
+      UTF-8 text, 5 MB at most; one upload handler with size/count limits on
+      all four upload routes. **Fixed a real hole:** saved file names were
+      built from the sender's file name, so a crafted name like
+      `../../server/x` could write outside the uploads folder; names are now
+      cleaned. The stored type is the detected one.
+    - The page's own file check used made-up types (`video/mov`,
+      `audio/mp3`) and so refused real MOV and MP3 files; now uses the types
+      browsers report. Removed a leftover Replit banner script that loaded on
+      every page from replit.com. Removed a duplicate, unreachable
+      upload-script route.
+    - Library updates within their version lines: 74 audit warnings (3
+      critical) down to 32 (none critical). **Owner decision pending:** the
+      8 remaining "high" need major upgrades: `drizzle-orm` 0.39 to 0.45
+      (fixes SQL injection through table/column names; our names are fixed in
+      code, so not reachable today, but worth doing next), `zod` and `openai`
+      majors (memory exhaustion on huge inputs), `tar` (install-time only),
+      and `sharp` via the voice model (image handling we do not feed untrusted
+      images to; no fix published yet).
+    - 39 tests (`server/__tests__/security.test.ts`).
 17. Lifecycle rule on the bucket.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.

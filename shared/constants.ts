@@ -1,8 +1,10 @@
 // Shared constants for the application
 export const FILE_CONSTRAINTS = {
   MAX_SIZE: 500 * 1024 * 1024, // 500MB
-  SUPPORTED_AUDIO: ['audio/mp3', 'audio/wav', 'audio/ogg'],
-  SUPPORTED_VIDEO: ['video/mp4', 'video/mov', 'video/avi'],
+  // What browsers actually report (audio/mpeg, video/quicktime, ...) plus older
+  // spellings. The server checks the file's real contents anyway (server/security/uploads.ts).
+  SUPPORTED_AUDIO: ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/vnd.wave', 'audio/ogg'],
+  SUPPORTED_VIDEO: ['video/mp4', 'video/quicktime', 'video/mov', 'video/x-msvideo', 'video/avi', 'video/msvideo'],
   SUPPORTED_SCRIPT: ['text/plain', 'application/x-subrip'],
 } as const;
 

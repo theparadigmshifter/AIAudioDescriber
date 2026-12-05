@@ -2,7 +2,7 @@ import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertFileSchema, insertProcessingConfigSchema } from "@shared/schema";
-import { uploadFile, deleteFile as deleteS3File, testS3Connection, validateFileType, validateFileSize } from "./services/s3";
+import { uploadFile, deleteFile as deleteS3File, testS3Connection } from "./services/s3";
 import { validateFile, formatFileSize } from "@shared/utils";
 import { testOpenAIConnection } from "./services/openai";
 import { MediaProcessorService } from "./services/media-processor";
@@ -19,7 +19,7 @@ import ocrRoutes from "./routes/ocr";
 import analysisRoutes from "./routes/analysis";
 import { netflixADRouter } from "./routes/netflix-ad";
 
-import multer from "multer";
+import { uploader, checkMediaFile, safeFileName, discardUpload } from "./security/uploads";
 import path from "path";
 import fs from "fs";
 
@@ -27,10 +27,7 @@ interface MulterRequest extends Request {
   file?: Express.Multer.File;
 }
 
-const upload = multer({ 
-  dest: 'uploads/',
-  limits: { fileSize: 500 * 1024 * 1024 } // 500MB
-});
+const upload = uploader();
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Add middleware
@@ -65,7 +62,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   ]), async (req: any, res) => {
     try {
       console.log("Upload request received");
-      console.log("Request file:", req.file ? `${req.file.originalname} (${req.file.size} bytes)` : "No file");
       
       const files = req.files as { [fieldname: string]: Express.Multer.File[] };
       const file = files?.file?.[0];
@@ -76,29 +72,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      const { originalname, mimetype, size, path: tempPath } = file;
+      const { originalname, size, path: tempPath } = file;
+      discardUpload(scriptFile); // this route takes media only; scripts go to /upload-script
 
-      // Validate file type
-      if (!validateFileType(mimetype)) {
-        fs.unlinkSync(tempPath); // Clean up temp file
-        return res.status(400).json({ 
-          error: "Invalid file type. Only video (MP4, MOV) and audio (MP3, WAV, OGG) files are allowed." 
-        });
+      // Check what the file really is from its first bytes; the browser's type and name can be faked.
+      const check = checkMediaFile(tempPath);
+      if (!check.ok) {
+        discardUpload(file);
+        return res.status(400).json({ error: check.error });
       }
-
-      // Validate file size
-      if (!validateFileSize(size)) {
-        fs.unlinkSync(tempPath); // Clean up temp file
-        return res.status(400).json({ 
-          error: "File size too large. Maximum size is 500MB." 
-        });
-      }
+      const mimetype = check.kind.mime;
+      const cleanName = safeFileName(originalname);
 
       // Upload to S3
-      const uploadResult = await uploadFile(tempPath, originalname, mimetype);
+      const uploadResult = await uploadFile(tempPath, cleanName, mimetype);
 
       // Copy file to uploads directory for local video playback
-      const localFileName = `${Date.now()}-${originalname}`;
+      const localFileName = `${Date.now()}-${cleanName}`;
       const localFilePath = path.join('uploads', localFileName);
       
       // Ensure uploads directory exists
@@ -115,8 +105,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Save file record to storage
       const fileData = {
-        name: path.parse(originalname).name,
-        originalName: originalname,
+        filename: cleanName,
+        originalName: cleanName,
         fileName: localFileName, // Add local filename for video playback
         size,
         mimeType: mimetype,
