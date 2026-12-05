@@ -197,6 +197,14 @@ programme alongside the quality gain on the golden set.
    the GPU add-ons). The ~90 MB model downloads from Hugging Face on first
    use, so the server needs to reach huggingface.co. kokoro-js pronounces
    with English rules only, so Spanish needs another engine later.
+   ✅ Dec 5, 2026 (owner's idea): **silence trim** on every rendered line,
+   before any speed-up or stretch, like Pro Tools' Strip Silence on the
+   clip edges only (pauses inside a line are kept). Settings in
+   `server/config/voice.ts` (`TRIM`: threshold −50 dBFS peak, 30 ms kept
+   before the first sound, 80 ms after the last). Kokoro pads every line
+   with ~0.3 s at each end; on the 5-cue Elephants Dream render this took
+   the lines from 5 overruns (speed-ups up to 25%) to all 15 fitting at
+   natural speed. Audio is copied bit for bit, never re-quantised.
 8. ✅ Character bank: a **Cast** window per project with name, a one-line
    look and "name from" (when the programme first gives the name; before
    that the AI describes the person instead, per the Netflix naming rules).
@@ -360,6 +368,29 @@ programme alongside the quality gain on the golden set.
     measured Spanish speaking rate (the 15 cps constant is English).
 30. **new** "AI-assisted, human-reviewed" sign-off recorded per programme,
     shown on exports. Users and procurement both ask for this.
+
+35. **new** (owner idea, Dec 5) **Content research brief.** On ingest, once
+    the original is transcribed, and only when the user gave no original
+    SRT or transcript: search the web for the title and write a short brief
+    (premise, characters and how to tell them apart, setting, tone, names'
+    spellings) that the describers read alongside the frames, much like
+    the Cast window does today. Every source is cited in the brief, and the
+    writer sees and can edit it before drafting (approvals rule, item 8b).
+    Things to know first: IMDb has no free public API and forbids scraping
+    (its official data is a paid AWS Data Exchange feed); TMDB's API is free
+    only for non-commercial use, commercial use needs a written agreement;
+    OMDb has a small free tier (1,000 calls a day) built on IMDb ids;
+    Wikipedia and Wikidata are free (CC BY-SA, cite them). Owner decisions:
+    which sources, and whether client titles may be searched at all
+    (unreleased work must never be sent out).
+36. **new** (owner idea, Dec 5) **Consolidation pass** for beta tests that
+    draft with several models: one more model call reads every version of
+    a line (and the brief, cast and Netflix rules) and writes a final line
+    that keeps the best observations, still within the gap's character
+    limit. The source versions stay on record next to the final line and
+    the writer approves it; nothing is rewritten silently. Score it in the
+    golden set as one more "model" to see whether it beats the best single
+    model.
 
 ### Showcase — a demo that wows people who are not localization experts
 
