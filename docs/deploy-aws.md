@@ -126,6 +126,7 @@ shows as failed; `bash deploy/aws/why.sh` says why.
 | `bash deploy/aws/logs.sh 1h` | The app's log lines from the last hour |
 | `bash deploy/aws/why.sh` | Why the app won't start (stop reason, events, last logs) |
 | `bash deploy/aws/media-retention.sh` | Videos and thumbnails are deleted 90 days after upload (`show` lists the rule; another number changes it) |
+| `bash deploy/aws/custom-domain.sh app.yourstudio.com` | Put the app on your own address (see below); safe to re-run |
 | `bash deploy/aws/stop.sh` | Pause between test sessions (saves ~$35/month) |
 | `bash deploy/aws/start.sh` | Start again (2–4 min) |
 
@@ -157,6 +158,32 @@ uploaded. You see everyone's, each card marked "By <name>". Projects from
 before this change are yours. Removing a tester moves their projects to you,
 so no work is lost. Only you can change the shared Settings.
 
+## Your own web address (custom domain)
+
+Optional: `app.yourstudio.com` instead of the long `…on.aws` address, which
+keeps working too. Costs only the domain itself (~$10–13/year for a `.com`);
+the certificate (the padlock) is free and renews itself.
+
+1. **Buy a domain** at a registrar. Cloudflare Registrar sells at cost
+   (~$10.50/year for `.com`) if you let Cloudflare hold the domain's DNS
+   settings; Porkbun is about $1/year more and lets you keep them anywhere.
+2. **Run set-up again** once (it lets automatic releases keep the domain
+   attached), from a fresh ZIP: `bash deploy/aws/setup.sh <connection ARN>`.
+3. **In CloudShell:**
+
+```bash
+bash deploy/aws/custom-domain.sh app.yourstudio.com
+```
+
+   It prints two records. Add both at your registrar under **DNS**, type
+   `CNAME`. On Cloudflare, set **Proxy status** to **DNS only** (grey cloud).
+   Keep the first record forever: the certificate renews with it.
+4. **Wait 5–30 minutes**, then run the same line again. It attaches the
+   domain and ends with `health check: ok. Your app is at https://…`.
+
+`status.sh` shows both addresses. Every release checks the domain is still
+attached and re-attaches it if not.
+
 ## Good to know
 
 - **Media and thumbnails are safe across updates.** Uploads and speaker
@@ -168,8 +195,8 @@ so no work is lost. Only you can change the shared Settings.
   days after it was uploaded (counted from the upload, not from the last
   edit). The project, its transcript and its description script stay in the
   database; only the video and pictures go. Export what you need before then.
-- **The address changes only if the service is deleted.** A custom domain can
-  be added later.
+- **The `…on.aws` address changes only if the service is deleted.** Your own
+  domain (above) would then need `custom-domain.sh` run again.
 - **Pausing**: `stop.sh` sets the copies to 0. The load balancer still costs
   ~$1/day. To remove everything, delete the service in the ECS console (Express
   Mode deletes its load balancer too), then the ECR repository and CodeBuild project.

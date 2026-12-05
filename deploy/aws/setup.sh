@@ -86,7 +86,12 @@ aws iam put-role-policy --role-name "$BUILD_ROLE" --policy-name build-image --po
      \"Resource\":[\"$(role_arn "$EXEC_ROLE")\",\"$(role_arn "$TASK_ROLE")\"]},
     {\"Effect\":\"Allow\",\"Action\":\"secretsmanager:DescribeSecret\",\"Resource\":\"$SECRET_ARN\"},
     {\"Effect\":\"Allow\",\"Action\":[\"logs:FilterLogEvents\",\"logs:DescribeLogGroups\",\"logs:DescribeLogStreams\"],
-     \"Resource\":\"arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:${LOG_GROUP}:*\"}]}"
+     \"Resource\":\"arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:${LOG_GROUP}:*\"},
+    {\"Sid\":\"KeepYourDomainAttached\",\"Effect\":\"Allow\",\"Action\":\"ssm:GetParameter\",
+     \"Resource\":\"arn:aws:ssm:${AWS_REGION}:${ACCOUNT_ID}:parameter/${APP}/custom-domain\"},
+    {\"Effect\":\"Allow\",\"Action\":[\"acm:ListCertificates\",\"elasticloadbalancing:DescribeLoadBalancers\",
+       \"elasticloadbalancing:DescribeListeners\",\"elasticloadbalancing:DescribeRules\",\"elasticloadbalancing:DescribeListenerCertificates\",
+       \"elasticloadbalancing:AddListenerCertificates\",\"elasticloadbalancing:ModifyRule\"],\"Resource\":\"*\"}]}"
 
 say "Waiting 15 s for the new roles to take effect"
 sleep 15
