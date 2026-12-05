@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { friendlyError } from "@shared/friendly-error";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
 import { MediaExpiryNotice } from "@/components/media-expiry-notice";
+import { LibraryCast } from "@/components/cast-and-approvals";
 import type { MediaStatus } from "@shared/media-retention";
 
 interface LibraryFile {
@@ -34,6 +35,12 @@ export function LibraryView() {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingScript, setUploadingScript] = useState<number | null>(null);
+  // The Cast window opens here, over the Library; closing or saving it stays on this page.
+  const [castFor, setCastFor] = useState<number | null>(null);
+  const closeCast = useCallback(() => {
+    setCastFor(null);
+    queryClient.invalidateQueries({ queryKey: ['/api/files'] }); // speaker count on the card
+  }, [queryClient]);
   /** A script whose times need the video's start timecode (asked for, then sent again). */
   const [askTimecode, setAskTimecode] = useState<{ fileId: number; scriptFile: File; message: string } | null>(null);
   const [timecode, setTimecode] = useState("");
@@ -305,12 +312,10 @@ export function LibraryView() {
 
                 <div className="grid grid-cols-2 gap-2">
                   {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
-                    <Link href={`/enhanced-script-editor/${file.id}?cast=1`}>
-                      <Button size="sm" variant="outline" className="w-full">
-                        <Users className="w-4 h-4 mr-1" />
-                        Cast
-                      </Button>
-                    </Link>
+                    <Button size="sm" variant="outline" className="w-full" onClick={() => setCastFor(file.id)}>
+                      <Users className="w-4 h-4 mr-1" />
+                      Cast
+                    </Button>
                   )}
 
                   <Button 
@@ -380,6 +385,7 @@ export function LibraryView() {
         className="hidden"
       />
 
+      {castFor !== null && <LibraryCast key={castFor} fileId={castFor} onDone={closeCast} />}
     </div>
   );
 }
