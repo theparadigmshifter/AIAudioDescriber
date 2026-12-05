@@ -71,3 +71,15 @@ export const MEDIA_RETENTION = {
   DAYS: 90,
   WARN_DAYS: 7,
 } as const;
+
+/**
+ * Previewing one line in the editor: how much programme plays before and
+ * after it (the "pre-roll" and "post-roll"). These are the defaults; each
+ * user can change them in the editor (kept in their browser).
+ */
+export const PREVIEW_ROLL = {
+  PRE_MS: 2000,
+  POST_MS: 1000,
+  /** The most either may be set to. */
+  MAX_MS: 10000,
+} as const;

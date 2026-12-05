@@ -50,7 +50,9 @@ export async function saveCharacters(fileId: number, input: unknown): Promise<Sa
   }
 
   // Any change to the cast withdraws its approval: the writer approves the new list.
-  const changed = JSON.stringify(before) !== JSON.stringify(checked.characters);
+  // Choosing a picture is only a memory aid, so it alone doesn't.
+  const withoutPictures = (list: Character[]) => JSON.stringify(list.map(({ pictureMs: _p, ...c }) => c));
+  const changed = withoutPictures(before) !== withoutPictures(checked.characters);
   await storage.updateFile(fileId, changed ? { characters: checked.characters, castApprovedAt: null } : { characters: checked.characters });
   return { ok: true, characters: checked.characters, relabelledLines, approvalWithdrawn: changed };
 }

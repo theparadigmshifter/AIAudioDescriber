@@ -20,6 +20,12 @@ interface Character {
   note: string;
   speakerLabel: string | null;
   nameFromMs: number | null;
+  pictureMs?: number | null;
+}
+
+interface SpeakerFrame {
+  atMs: number;
+  url: string;
 }
 
 export interface Readiness {
@@ -97,8 +103,48 @@ export function ApprovalsBar({ fileId }: { fileId: string | number }) {
   );
 }
 
+/** The chosen picture large, the choices small underneath. */
+function SpeakerPictures({ frames, loading, chosenMs, name, onChoose }: {
+  frames: SpeakerFrame[];
+  loading: boolean;
+  chosenMs: number | null;
+  name: string;
+  onChoose: (ms: number) => void;
+}) {
+  if (loading) return <div className="h-[84px] rounded bg-gray-100 animate-pulse" aria-label="Loading pictures" />;
+  if (!frames.length) return <div className="h-[84px] rounded bg-gray-100 text-[11px] text-gray-500 flex items-center justify-center text-center p-1">No picture (no spoken lines)</div>;
+  const chosen = frames.find((f) => f.atMs === chosenMs) ?? frames[0];
+  return (
+    <div>
+      <img src={chosen.url} alt={`${name} at ${formatClock(chosen.atMs)}`} className="w-[150px] h-[84px] object-cover rounded border" />
+      {frames.length > 1 && (
+        <div className="flex gap-1 mt-1" role="group" aria-label={`Choose a picture of ${name}`}>
+          {frames.map((f) => (
+            <button
+              key={f.atMs}
+              type="button"
+              onClick={() => onChoose(f.atMs)}
+              aria-pressed={f.atMs === chosen.atMs}
+              title={`Picture from ${formatClock(f.atMs)}`}
+              className={`rounded overflow-hidden border-2 ${f.atMs === chosen.atMs ? "border-brand-blue" : "border-transparent opacity-70 hover:opacity-100"}`}
+            >
+              <img src={f.url} alt={`From ${formatClock(f.atMs)}`} className="w-[46px] h-[26px] object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CastDialog({ fileId, open, onOpenChange }: { fileId: string | number; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { data } = useQuery<{ characters: Character[] }>({ queryKey: [`/api/files/${fileId}/characters`], enabled: open });
+  // Pictures from moments each person speaks (made the first time, a few seconds).
+  const { data: frameData, isLoading: framesLoading } = useQuery<{ frames: Record<string, SpeakerFrame[]> }>({
+    queryKey: [`/api/files/${fileId}/speaker-frames`],
+    enabled: open,
+    staleTime: Infinity,
+  });
   const [rows, setRows] = useState<Array<Character & { from: string }>>([]);
   const [saving, setSaving] = useState(false);
   const queryClient = useQueryClient();
@@ -119,7 +165,7 @@ function CastDialog({ fileId, open, onOpenChange }: { fileId: string | number; o
         toast({ title: `${r.name || "A character"}: "name from" isn't a time`, description: "Use m:ss, e.g. 1:05, or leave it empty.", variant: "destructive" });
         return;
       }
-      characters.push({ id: r.id, name: r.name, note: r.note, speakerLabel: r.speakerLabel, nameFromMs });
+      characters.push({ id: r.id, name: r.name, note: r.note, speakerLabel: r.speakerLabel, nameFromMs, pictureMs: r.pictureMs ?? null });
     }
     setSaving(true);
     try {
@@ -150,22 +196,30 @@ function CastDialog({ fileId, open, onOpenChange }: { fileId: string | number; o
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>Cast</DialogTitle>
           <DialogDescription>
             Names and a one-line look for each character. Every AI draft uses this list. "Name from" is when the programme
             first gives the name: before that, the AI describes the person instead (Netflix rule). Leave it empty to use the
-            name from the start. Renaming a speaker also updates their dialogue lines.
+            name from the start. Renaming a speaker also updates their dialogue lines. The pictures come from moments that person speaks;
+            pick the one that shows them.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2 max-h-[55vh] overflow-y-auto">
-          <div className="grid grid-cols-[1fr_2fr_90px_32px] gap-2 text-xs font-medium text-gray-500">
-            <span>Name</span><span>Looks (one line)</span><span>Name from</span><span />
+          <div className="grid grid-cols-[150px_1fr_2fr_90px_32px] gap-2 text-xs font-medium text-gray-500">
+            <span>Picture</span><span>Name</span><span>Looks (one line)</span><span>Name from</span><span />
           </div>
           {rows.map((r, i) => (
-            <div key={r.id} className="grid grid-cols-[1fr_2fr_90px_32px] gap-2 items-center">
+            <div key={r.id} className="grid grid-cols-[150px_1fr_2fr_90px_32px] gap-2 items-center">
+              <SpeakerPictures
+                frames={frameData?.frames?.[r.id] ?? []}
+                loading={framesLoading}
+                chosenMs={r.pictureMs ?? null}
+                name={r.name || "this character"}
+                onChoose={(ms) => update(i, { pictureMs: ms })}
+              />
               <div>
                 <Input value={r.name} maxLength={60} onChange={(e) => update(i, { name: e.target.value })} aria-label="Name" />
                 {r.speakerLabel && r.speakerLabel !== r.name && <div className="text-[11px] text-gray-500 mt-0.5">transcript: {r.speakerLabel}</div>}

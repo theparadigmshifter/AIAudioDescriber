@@ -1,3 +1,4 @@
+import { speakerFrames } from '../services/speaker-frames';
 import { Router } from "express";
 import { IStorage } from "../storage";
 import { buildSrt, toEditorSegment } from "@shared/script";
@@ -29,6 +30,17 @@ export function createWorkflowRoutes(storage: IStorage) {
     const characters = await getCharacters(parseInt(req.params.fileId));
     if (characters === null) return res.status(404).json({ error: 'File not found' });
     res.json({ characters });
+  });
+  // A few pictures of each cast member, from moments they speak (made on first ask).
+  router.get('/files/:fileId/speaker-frames', async (req, res) => {
+    try {
+      const frames = await speakerFrames(parseInt(req.params.fileId));
+      if (frames === null) return res.status(404).json({ error: 'File not found' });
+      res.json({ frames });
+    } catch (error) {
+      console.error('[speaker-frames]', error);
+      res.status(500).json({ error: 'Could not make the speaker pictures' });
+    }
   });
   // Replace the whole cast list. Renamed characters also relabel their dialogue lines.
   router.put('/files/:fileId/characters', async (req, res) => {

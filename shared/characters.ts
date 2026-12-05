@@ -26,6 +26,8 @@ export interface Character {
   speakerLabel: string | null;
   /** From when the name may be used; null = from the start. */
   nameFromMs: number | null;
+  /** The picture the writer chose to recognise them by: the moment (ms) it was taken from. */
+  pictureMs?: number | null;
 }
 
 export const CHARACTER_LIMITS = { NAME: 60, NOTE: 200, COUNT: 100 } as const;
@@ -65,9 +67,15 @@ export function validateCharacters(input: unknown): { ok: true; characters: Char
       nameFromMs = ms;
     }
     const speakerLabel = typeof c.speakerLabel === "string" && c.speakerLabel.trim() ? c.speakerLabel.trim() : null;
+    let pictureMs: number | null = null;
+    if (c.pictureMs !== null && c.pictureMs !== undefined) {
+      const ms = Number(c.pictureMs);
+      if (!Number.isInteger(ms) || ms < 0) return { ok: false, error: `${name}: picture must be a time in whole milliseconds` };
+      pictureMs = ms;
+    }
     ids.add(id);
     names.add(name.toLowerCase());
-    out.push({ id, name, note, speakerLabel, nameFromMs });
+    out.push({ id, name, note, speakerLabel, nameFromMs, ...(pictureMs !== null ? { pictureMs } : {}) });
   }
   return { ok: true, characters: out };
 }
