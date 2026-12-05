@@ -9,7 +9,6 @@ import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileT
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
-import { SpeakerDetectionDialog } from "./speaker-detection-dialog";
 import { MediaExpiryNotice } from "@/components/media-expiry-notice";
 import type { MediaStatus } from "@shared/media-retention";
 
@@ -18,7 +17,6 @@ interface LibraryFile {
   filename: string;
   status: string;
   transcript?: Array<{ start: number; end: number; text: string; speaker?: string }>;
-  speakerSegments?: Array<{ speaker: string; label: string; thumbnail?: string; segments: number }>;
   thumbnailMap?: Record<string, string>;
   hasCustomTranscript: boolean;
   mimeType: string;
@@ -34,10 +32,6 @@ export function LibraryView() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [speakerDetectionDialog, setSpeakerDetectionDialog] = useState<{
-    isOpen: boolean;
-    fileId: number | null;
-  }>({ isOpen: false, fileId: null });
   const [uploadingScript, setUploadingScript] = useState<number | null>(null);
 
   const { data: files = [], isLoading } = useQuery<LibraryFile[]>({
@@ -55,18 +49,6 @@ export function LibraryView() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/files'] }),
     onError: (error: Error) => toast({ title: "Transcription didn't start", description: error.message, variant: "destructive" }),
   });
-
-  const openSpeakerDetection = (fileId: number) => {
-    setSpeakerDetectionDialog({ isOpen: true, fileId });
-  };
-
-  const closeSpeakerDetection = () => {
-    setSpeakerDetectionDialog({ isOpen: false, fileId: null });
-  };
-
-  const handleSpeakerDetectionComplete = () => {
-    queryClient.invalidateQueries({ queryKey: ['/api/files'] });
-  };
 
   const deleteFileMutation = useMutation({
     mutationFn: async (fileId: number) => {
@@ -169,7 +151,8 @@ export function LibraryView() {
       uploaded: { label: "Uploaded", variant: "secondary" as const },
       transcribing: { label: "Transcribing", variant: "default" as const },
       transcribed: { label: "Transcribed", variant: "outline" as const },
-      speakers_detected: { label: "Speakers Ready", variant: "default" as const },
+      speakers_detected: { label: "Transcribed", variant: "outline" as const },
+      speakers_validated: { label: "Transcribed", variant: "outline" as const },
       completed: { label: "Complete", variant: "default" as const },
       failed: { label: "Failed", variant: "destructive" as const },
     };
@@ -258,39 +241,16 @@ export function LibraryView() {
                 </div>
               </div>
 
-              {/* Speaker Info */}
-              {file.speakerSegments && file.speakerSegments.length > 0 && (
-                <div className="flex items-center space-x-2">
-                  <Users className="w-4 h-4 text-gray-400" />
-                  <span className="text-sm text-gray-600">
-                    {file.speakerSegments.length} speaker{file.speakerSegments.length !== 1 ? 's' : ''} detected
-                  </span>
-                </div>
-              )}
-
-              {/* Speaker Thumbnails */}
-              {file.speakerSegments && file.speakerSegments.length > 0 && (
-                <div className="flex space-x-2">
-                  {file.speakerSegments.map((speaker, index) => (
-                    <div key={`${speaker.speaker}-${index}`} className="flex flex-col items-center space-y-1">
-                      {speaker.thumbnail ? (
-                        <img 
-                          src={speaker.thumbnail} 
-                          alt={speaker.label}
-                          className="w-8 h-8 rounded-full object-cover border"
-                        />
-                      ) : (
-                        <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
-                          <span className="text-xs font-medium">{index + 1}</span>
-                        </div>
-                      )}
-                      <span className="text-xs text-gray-500 truncate max-w-[50px]" title={speaker.label}>
-                        {speaker.label || `Speaker ${index + 1}`}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {/* Speakers: the distinct voices Amazon Transcribe heard (named in the editor's Cast window). */}
+              {(() => {
+                const n = new Set((file.transcript ?? []).map((l) => l.speaker).filter(Boolean)).size;
+                return n > 0 ? (
+                  <div className="flex items-center space-x-2">
+                    <Users className="w-4 h-4 text-gray-400" aria-hidden="true" />
+                    <span className="text-sm text-gray-600">{n} speaker{n !== 1 ? 's' : ''}</span>
+                  </div>
+                ) : null;
+              })()}
 
               {/* Action Buttons */}
               <div className="space-y-2">
@@ -329,18 +289,15 @@ export function LibraryView() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  {/* Show Detect Speakers for files without speaker detection or for re-detection */}
-                  {file.status === 'transcribed' && (
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={() => openSpeakerDetection(file.id)}
-                    >
-                      <Users className="w-4 h-4 mr-1" />
-                      {(!file.speakerSegments || file.speakerSegments.length === 0) ? 'Detect Speakers' : 'Re-detect Speakers'}
-                    </Button>
+                  {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
+                    <Link href={`/enhanced-script-editor/${file.id}?cast=1`}>
+                      <Button size="sm" variant="outline" className="w-full">
+                        <Users className="w-4 h-4 mr-1" />
+                        Cast
+                      </Button>
+                    </Link>
                   )}
-                  
+
                   <Button 
                     size="sm" 
                     variant="outline"
@@ -378,15 +335,6 @@ export function LibraryView() {
         className="hidden"
       />
 
-      {/* Speaker Detection Dialog */}
-      {speakerDetectionDialog.fileId && (
-        <SpeakerDetectionDialog
-          fileId={speakerDetectionDialog.fileId}
-          isOpen={speakerDetectionDialog.isOpen}
-          onClose={closeSpeakerDetection}
-          onComplete={handleSpeakerDetectionComplete}
-        />
-      )}
     </div>
   );
 }

@@ -747,7 +747,7 @@ export default function EnhancedScriptEditorV2() {
                 WebkitScrollbar: { display: 'none' }
               }}
             >
-              <ApprovalsBar fileId={fileId!} />
+              <ApprovalsBar fileId={fileId!} videoSrc={videoSrc} />
               {scriptData.segments.map((segment, index) => (
                 <div
                   key={segment.id}
