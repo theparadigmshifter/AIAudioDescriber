@@ -4,6 +4,8 @@ AI audio description platform. See docs/migration-brief.md for full context.
 
 ## Non-negotiables
 - ONE speaking-rate constant, in shared/constants.ts. Never hardcode a rate.
+  (Owner approved Dec 5, 2026: translation, when built, adds ONE per-language
+  rate table in the same file. Still never a rate anywhere else.)
 - Times are stored in milliseconds, never whole seconds.
 - Never silently rewrite model- or human-authored description text.
 - Netflix AD Style Guide v2.5 (server/services/netflix-ad-standards.ts) is

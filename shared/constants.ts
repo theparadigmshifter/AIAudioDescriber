@@ -51,6 +51,12 @@ export const AD_TIMING = {
   /** Shortest gap that can hold a description at all. */
   MIN_GAP_SECONDS: 0.5,
   /**
+   * Gaps shorter than this hold only a word or two (1.5 s is about 19
+   * characters). The editor folds them away unless they already have text;
+   * the writer can still open one. Decided Dec 5, 2026; owner may tune it.
+   */
+  SHORT_GAP_SECONDS: 1.5,
+  /**
    * Rough characters per English word, used ONLY to phrase prompt limits in
    * words for the model. Never use it to validate length.
    */

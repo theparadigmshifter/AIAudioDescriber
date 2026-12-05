@@ -1,4 +1,5 @@
 import { useCallback, useState, useRef } from "react";
+import { friendlyError } from "@shared/friendly-error";
 import { useDropzone } from "react-dropzone";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -110,10 +111,10 @@ export function MediaDropzone() {
       }, 2000);
     },
     onError: (error: Error) => {
-      setUploadProgress({ stage: 'error', progress: 0, message: error.message });
+      setUploadProgress({ stage: 'error', progress: 0, message: friendlyError(error) });
       toast({
         title: "Upload failed",
-        description: error.message,
+        description: friendlyError(error),
         variant: "destructive",
       });
     },
@@ -156,7 +157,7 @@ export function MediaDropzone() {
     } catch (error) {
       toast({
         title: "Invalid media file",
-        description: error instanceof Error ? error.message : "Could not process media file",
+        description: friendlyError(error, "Could not process media file"),
         variant: "destructive",
       });
     }

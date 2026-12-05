@@ -20,6 +20,11 @@ export function isUsableGap(gapSeconds: number): boolean {
   return Number.isFinite(gapSeconds) && toMs(gapSeconds) >= MIN_GAP_MS;
 }
 
+/** True if a gap only holds a word or two (the editor folds these away). */
+export function isShortGap(gapSeconds: number): boolean {
+  return !Number.isFinite(gapSeconds) || toMs(gapSeconds) < Math.round(AD_TIMING.SHORT_GAP_SECONDS * 1000);
+}
+
 /** Seconds available for narration in a gap, after the safety buffer. */
 export function availableSeconds(gapSeconds: number): number {
   if (!isUsableGap(gapSeconds)) return 0;

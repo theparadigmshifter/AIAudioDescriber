@@ -149,7 +149,9 @@ full of toggles. Nothing says "step 3 of 6: write descriptions".
 ## Suggested order
 1. Quick wins (a day): focus the text box on open; disable Listen when
    empty; Esc closes pop-ups; plain-language errors; grey out tiny gaps;
-   one name everywhere.
+   one name everywhere. **Done Dec 5, 2026, except the name (owner's
+   choice pending).** Short gaps (under 1.5 s, `AD_TIMING.SHORT_GAP_SECONDS`)
+   are folded and skipped by Draft all.
 2. **Render all voices + Review & mix page + audio/video export** (the
    missing end of the journey; roadmap 20–24).
 3. A welcoming Library: project cards with progress, a step guide, a

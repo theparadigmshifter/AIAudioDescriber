@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { friendlyError } from "@shared/friendly-error";
 import { useParams, Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +15,8 @@ import { AiDraftDialog } from "@/components/ai-draft-dialog";
 import { ToolbarScroller } from "@/components/toolbar-scroller";
 import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { isShortGap, maxCharsForGap } from "@shared/timing";
 import { ApprovalsBar, useReadiness } from "@/components/cast-and-approvals";
 import { REVIEW } from "@shared/review";
 import { PREVIEW_ROLL } from "@shared/constants";
@@ -84,6 +87,8 @@ export default function EnhancedScriptEditorV2() {
   // The Cast window (names, pictures, merging). Opened from the toolbar, the approvals bar, or the Library (?cast=1).
   const [castOpen, setCastOpen] = useState(() => new URLSearchParams(window.location.search).get("cast") === "1");
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
+  /** Short gaps the writer chose to open (they are folded by default). */
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
   const [drafting, setDrafting] = useState(false);
   /** Draft all: how far along it is (one description per request, so it can show progress and be stopped). */
@@ -221,7 +226,8 @@ export default function EnhancedScriptEditorV2() {
     } catch (error) {
       stop();
       preview.current = null;
-      toast({ title: 'Could not preview this line', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' });
+      console.error(error);
+      toast({ title: 'Could not preview this line', description: friendlyError(error), variant: 'destructive' });
     }
   };
 
@@ -395,7 +401,8 @@ export default function EnhancedScriptEditorV2() {
       const data = await r.json();
       setShorter(prev => ({ ...prev, [String(segment.id)]: data }));
     } catch (error) {
-      toast({ title: 'Could not suggest a shorter version', description: error instanceof Error ? error.message : '', variant: 'destructive' });
+      console.error(error);
+      toast({ title: 'Could not suggest a shorter version', description: friendlyError(error), variant: 'destructive' });
     } finally {
       setShorteningId(null);
     }
@@ -451,7 +458,7 @@ export default function EnhancedScriptEditorV2() {
     } catch (error) {
       toast({
         title: 'Could not play this line',
-        description: error instanceof Error ? error.message : 'Unknown error',
+        description: friendlyError(error),
         variant: 'destructive',
       });
     } finally {
@@ -483,10 +490,11 @@ export default function EnhancedScriptEditorV2() {
   // outlived the web server's time limit), and the bar shows how far along it is.
   const generateADSegments = async () => {
     const ids = (scriptData?.segments ?? [])
-      .filter((s) => s.type === 'ad' && !s.description?.trim())
+      // Short gaps are folded away and left for the writer; they hold a word or two at most.
+      .filter((s) => s.type === 'ad' && !s.description?.trim() && !isShortGap(s.endTime - s.startTime))
       .map((s) => Number(s.id));
     if (!ids.length) {
-      toast({ title: 'Nothing to draft', description: 'Every description already has text.' });
+      toast({ title: 'Nothing to draft', description: 'Every description already has text (short gaps are left for you to write).' });
       return;
     }
     setDrafting(true);
@@ -507,16 +515,16 @@ export default function EnhancedScriptEditorV2() {
           if (!res.ok) {
             // Not ready (cast or script approval) stops everything; anything else is this slot only.
             if (res.status === 409) throw Object.assign(new Error(out.blockers?.join(' ') || out.error || 'AI drafting is locked'), { stopAll: true });
-            errors.push(out.error || `The server answered ${res.status}`);
+            errors.push(friendlyError(out.error || `The server answered ${res.status}`));
           } else {
             drafted += out.drafted ?? 0;
             overLength += out.overLength?.length ?? 0;
-            if (out.failed?.length) errors.push(...out.failed.map((f: { error: string }) => f.error));
+            if (out.failed?.length) errors.push(...out.failed.map((f: { error: string }) => friendlyError(f.error)));
             if (typeof out.estimatedCostUsd === 'number') cost += out.estimatedCostUsd; else if (out.drafted) costKnown = false;
           }
         } catch (e) {
           if ((e as { stopAll?: boolean }).stopAll) throw e;
-          errors.push(e instanceof Error ? e.message : 'Network error');
+          errors.push(friendlyError(e));
         }
         done++;
         setDraftProgress({ done, total: ids.length, failed: errors.length });
@@ -536,7 +544,7 @@ export default function EnhancedScriptEditorV2() {
     } catch (error) {
       toast({
         title: 'AI drafting is locked',
-        description: error instanceof Error ? error.message : 'Could not draft descriptions.',
+        description: friendlyError(error, 'Could not draft descriptions.'),
         variant: 'destructive',
       });
     } finally {
@@ -812,6 +820,33 @@ export default function EnhancedScriptEditorV2() {
                 </div>
               )}
               {scriptData.segments.map((segment, index) => (
+                segment.type === 'ad'
+                && isShortGap(segment.endTime - segment.startTime)
+                && !(segment.description || segment.text)
+                && !editingSegments.has(Number(segment.id))
+                && !unfolded.has(String(segment.id)) ? (
+                <div
+                  key={segment.id}
+                  data-segment-index={index}
+                  className="flex items-center justify-between rounded-md border border-dashed border-gray-300 dark:border-gray-700 px-4 py-1.5 text-xs text-gray-500"
+                >
+                  <span>
+                    <span className="font-mono">{formatTime(segment.startTime)} → {formatTime(segment.endTime)}</span>
+                    {' · '}Short gap ({(segment.endTime - segment.startTime).toFixed(1)} s): room for about {maxCharsForGap(segment.endTime - segment.startTime)} characters
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 text-xs"
+                    onClick={() => {
+                      setUnfolded(prev => new Set(prev).add(String(segment.id)));
+                      startEditing(segment.id);
+                    }}
+                  >
+                    Write one anyway
+                  </Button>
+                </div>
+                ) : (
                 <div
                   key={segment.id}
                   data-segment-index={index}
@@ -885,7 +920,7 @@ export default function EnhancedScriptEditorV2() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openAISuggestions(segment)}
-                                className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
+                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
                               >
                                 <Wand2 className="h-3 w-3 mr-1" />
                                 AI
@@ -894,8 +929,9 @@ export default function EnhancedScriptEditorV2() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => listenToSegment(segment)}
-                                disabled={listeningId === segment.id}
-                                className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
+                                disabled={listeningId === segment.id || !((segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '').trim()}
+                                title={((segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '').trim() ? 'Hear this line in its voice, and check it fits the gap' : 'Write a description first, then listen to it'}
+                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
                               >
                                 <Volume2 className="h-3 w-3 mr-1" />
                                 {listeningId === segment.id ? 'Rendering…' : 'Listen'}
@@ -917,7 +953,7 @@ export default function EnhancedScriptEditorV2() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openNetflixCompliance(segment)}
-                                className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 h-7 text-red-600"
+                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-2 py-1 h-7 text-red-600"
                               >
                                 Netflix
                               </Button>
@@ -960,6 +996,10 @@ export default function EnhancedScriptEditorV2() {
                                 onChange={(e) => setSegmentTexts(prev => ({ ...prev, [segment.id]: e.target.value }))}
                                 className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-800 dark:text-white text-sm"
                                 rows={3}
+                                autoFocus
+                                onFocus={(e) => { const n = e.currentTarget.value.length; e.currentTarget.setSelectionRange(n, n); }}
+                                onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); handleCancel(segment.id); } }}
+                                aria-label={segment.type === 'ad' ? 'Audio description' : 'Text on screen'}
                                 placeholder={`Enter ${segment.type === 'ad' ? 'audio description' : 'text content'}...`}
                               />
                               
@@ -1018,8 +1058,12 @@ export default function EnhancedScriptEditorV2() {
                           ) : (
                             <div className="space-y-2">
                               <div 
-                                className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                                onClick={() => startEditing(segment.id)}
+                                className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 cursor-text hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`Edit ${segment.type === 'ad' ? 'audio description' : 'text on screen'} at ${formatTime(segment.startTime)}`}
+                                onClick={(e) => { e.stopPropagation(); startEditing(segment.id); }}
+                                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startEditing(segment.id); } }}
                               >
                                 <div className="text-sm text-gray-900 dark:text-white leading-relaxed">
                                   {segment.text || segment.description || (
@@ -1046,6 +1090,7 @@ export default function EnhancedScriptEditorV2() {
                     </CardContent>
                   </Card>
                 </div>
+                )
               ))}
             </div>
           </div>
@@ -1219,34 +1264,24 @@ export default function EnhancedScriptEditorV2() {
         onClose={() => setShowAISuggestions(false)}
       />
 
-      {/* Netflix Compliance Panel */}
-      {showNetflixCompliance && selectedSegmentForCompliance && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden">
-            <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-              <h3 className="text-lg font-semibold">Netflix Compliance Check</h3>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowNetflixCompliance(false)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="p-6">
-              <NetflixCompliancePanel
-                description={selectedSegmentForCompliance.text || selectedSegmentForCompliance.description || ''}
-                duration={selectedSegmentForCompliance.endTime - selectedSegmentForCompliance.startTime}
-                fileId={Number(fileId)}
-                segmentId={selectedSegmentForCompliance.id}
-                onValidationComplete={(result) => {
-                  console.log('Netflix compliance result:', result);
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Netflix Compliance Panel (Esc or clicking outside closes it) */}
+      <Dialog open={showNetflixCompliance && !!selectedSegmentForCompliance} onOpenChange={setShowNetflixCompliance}>
+        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Netflix style check</DialogTitle>
+            <DialogDescription>Checks this description against the Netflix Audio Description Style Guide.</DialogDescription>
+          </DialogHeader>
+          {selectedSegmentForCompliance && (
+            <NetflixCompliancePanel
+              description={selectedSegmentForCompliance.text || selectedSegmentForCompliance.description || ''}
+              duration={selectedSegmentForCompliance.endTime - selectedSegmentForCompliance.startTime}
+              fileId={Number(fileId)}
+              segmentId={selectedSegmentForCompliance.id}
+              onValidationComplete={() => {}}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

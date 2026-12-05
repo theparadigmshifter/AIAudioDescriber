@@ -622,10 +622,11 @@ gives captions and subtitles almost for free.
     approved description gets a translated draft (AI, with the cast,
     glossary and the description's timing), then human review line by
     line, with statuses *draft → translated → reviewed → approved*. Each
-    language gets its own timing check and voice. **Owner decision needed:**
-    the "ONE speaking-rate constant" rule (CLAUDE.md) is English. Other
-    languages need their own rates (Spanish runs longer), e.g. one table
-    in `shared/constants.ts` keyed by language. Ties in with item 29
+    language gets its own timing check and voice. **Owner decided (Dec 5, 2026):**
+    the "ONE speaking-rate constant" rule (CLAUDE.md) stays for English;
+    other languages get their own rates (Spanish runs longer) in ONE
+    table in `shared/constants.ts`, keyed by language. Still one place,
+    never a rate typed anywhere else. Ties in with item 29
     (Spanish, UNE 153020). *From TranslationPro: segment-by-segment
     editing with AI suggestions, review statuses.*
 40. **new** **Translation memory and glossary, done properly.** Every

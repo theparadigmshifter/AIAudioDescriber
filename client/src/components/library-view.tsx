@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { friendlyError } from "@shared/friendly-error";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ export function LibraryView() {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not start transcription');
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/files'] }),
-    onError: (error: Error) => toast({ title: "Transcription didn't start", description: error.message, variant: "destructive" }),
+    onError: (error: Error) => toast({ title: "Transcription didn't start", description: friendlyError(error), variant: "destructive" }),
   });
 
   const deleteFileMutation = useMutation({
@@ -68,7 +69,7 @@ export function LibraryView() {
     onError: (error: Error) => {
       toast({
         title: "Delete failed",
-        description: error.message,
+        description: friendlyError(error),
         variant: "destructive",
       });
     },
@@ -113,7 +114,7 @@ export function LibraryView() {
       }
       toast({
         title: "Script not applied",
-        description: error.message,
+        description: friendlyError(error),
         variant: "destructive",
       });
     },
@@ -231,7 +232,7 @@ export function LibraryView() {
               )}
               {file.status === 'failed' && (
                 <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800" role="alert">
-                  <p>{file.metadata?.transcribeError || 'Transcription failed.'}</p>
+                  <p>Transcription failed. {file.metadata?.transcribeError ? friendlyError(file.metadata.transcribeError) : 'Try again.'}</p>
                   <Button
                     size="sm"
                     variant="outline"
