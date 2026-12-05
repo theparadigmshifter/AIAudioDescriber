@@ -888,6 +888,60 @@ in government ask first); case-study template after the first pilot;
 consistent UTM links so we know which channel works; LinkedIn posts from
 the founder profile drafts (job 8).
 
+### Business playbooks: the employer pitch, and going solo (planned Dec 5, 2026)
+
+**Context.** The owner works at the caption company and will present NarrateCue to its leadership with deck v3 (`docs/marketing/deck/narratecue-partner-deck-v3.pdf`). The private client-list analysis is used **only** for that pitch. ROI model: `docs/marketing/2026-12-05-014-narratecue-roi-projection.md` (agent draft, reviewed). Nothing here is legal advice.
+
+#### Step 0, before either playbook: protect the ownership question
+1. **Read your employment paperwork** (offer letter, handbook, any "inventions" or "confidentiality" agreement). Look for clauses that give the company what you create. Some reach work done on your own time if it relates to the company's business.
+2. **Book one hour with an employment/IP lawyer** before the pitch. Bring the paperwork and the lawyer questions from the ROI file. Ask: "Do I own NarrateCue today, and what must I avoid saying or signing in the meeting?"
+3. **Keep a clean record**, gathered now: NarrateCue was built on your own time, devices and accounts (your own GitHub, AWS and Neon). The commit history is dated evidence. Don't use company equipment, files or paid time for NarrateCue from here on.
+4. **In the meeting, don't sign or agree to anything about ownership on the spot.** "Let me put that in writing and come back to you" is enough.
+
+#### Playbook A: the company likes it
+**Goal:** a paid pilot now, then a deal that pays you for the software and for the post-production, based on measured results.
+
+1. **Pitch** (30 minutes): deck v3 → a live demo of the full chain → ask for the 30-day paid pilot (the slide-12 decision card).
+2. **Pilot (30 days):** run real client work through the chain. A staff writer reviews, and you (the localization team) mix and deliver. Log what the ROI file's pilot plan lists: writer minutes per finished minute, mix minutes per program (with program length), software cost per minute, and client acceptance. This turns the assumptions into facts.
+3. **Deal options, best for you first** (figures are the model's base case; replace them with pilot data):
+   - **B + C, keep ownership (recommended):** a non-exclusive license for the company to use NarrateCue (e.g. $0.60–1.00 per finished minute, $250–500 per month, or 12–20% of AD revenue), **plus** a separate contract for your post-production (e.g. $15 per program or a per-minute rate). In the model this gives the company the best ROI (about 28–38%), and you keep the software.
+   - **A, employee raise plus a bonus tied to AD gross profit:** simplest for them, weakest for you (model ROI about 7% for the company). Only acceptable if they **don't** take ownership, or if they pay separately for it.
+   - **Sale of the software to the company:** only with a lawyer, at a price that reflects the upside, and ideally with a royalty.
+4. **Must-haves in any deal:** you keep the software (or are paid for it); the license is **non-exclusive**, so you can sell outside their client base; a clear end date and exit terms; who owns client deliverables; data and media handling; written in a contract, not a handshake.
+5. **Walk-away line:** they ask you to hand over the software for free "because you're an employee". Pause, see the lawyer, and keep Playbook B ready.
+6. **Their numbers to ask for** (aggregate only): how many caption accounts have prerecorded web or TV video, typical program lengths, and how much AD they already buy or turn away.
+
+#### Playbook B: the company passes
+**Goal:** launch independently within about 90 days, cleanly and without risk to your job.
+
+1. **Close the loop in writing.** A short, friendly email: "Thanks for looking at NarrateCue. I'll keep developing it on my own time." If the lawyer advises, ask them to confirm they claim no rights to it.
+2. **Hard separation:**
+   - Don't contact the company's clients or use its client list. Delete the private analysis.
+   - No company time, equipment, media or brand.
+   - Change the app's colours from the company's to NarrateCue's own palette (the CLAUDE.md brand rule changes then).
+   - Check your paperwork for non-compete and non-solicit terms.
+3. **Weeks 0–2, set up:** an LLC, a business bank account, terms of service and a privacy policy, a pricing page, and a business email on the narratecue.com domain. Apply for AWS Activate credits.
+4. **Weeks 2–6, first customers** (from market research 013):
+   - Offer a free 3-minute sample of the buyer's own video, and a **$100 pilot for 30 minutes**.
+   - Software at about $3 per minute; $2.25 per minute for resellers (post houses).
+   - Your mixing as an optional add-on, per program.
+   - Aim: 10 samples and 3 paid pilots.
+5. **Who to target (public sources only):**
+   - Public bodies facing the **Apr 26, 2027** ADA Title II deadline: transit agencies, public universities, counties and cities. Their procurement portals list video and accessibility bids.
+   - Independent post-production houses, as resellers.
+   - Faith and lifestyle broadcasters found through public directories (e.g. the NRB member directory).
+   - Streaming and FAST channel suppliers whose delivery lists ask for AD.
+6. **Weeks 6–12, grow:**
+   - Content around the deadline countdown (the home page band already does this).
+   - LinkedIn posts with before/after clips.
+   - Conferences: CSUN Assistive Technology (March) and NAB Show (April), just before the deadline.
+   - A reseller program for post houses.
+7. **Compete on what others don't do:** writer control line by line, a Netflix-guide check, the mix-ready package and stems, and the Spanish interface. Watch Synchrogen ($66 per seat per month + $1 per minute) and AI-only tools at $1–3 per minute.
+8. **Keep the day job** until there are about 3 paying customers, or monthly revenue covers the gap. Decide the number in advance.
+
+#### Reused by both playbooks
+The deck (generic, no company name or logo), the ROI model and the pilot plan. A version of the deck that doesn't mention a localization team is a small edit for Playbook B.
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
