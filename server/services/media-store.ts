@@ -1,0 +1,83 @@
+/**
+ * Where a project's media lives. The private S3 bucket is the real copy; the
+ * server's uploads/ folder is only a working copy, because a hosted server's
+ * disk is wiped on every update (roadmap: hosting on ECS Express Mode).
+ *
+ * - storeUpload: puts a new upload in S3 and keeps a working copy.
+ * - localMediaPath: the working copy, fetched back from S3 when it is gone.
+ * - removeMedia: deletes both.
+ *
+ * Without a bucket (development only) media stays on disk and its key starts
+ * with "local/", so nothing tries to make an S3 link for it.
+ */
+import fs from "fs";
+import path from "path";
+import { randomUUID } from "crypto";
+import { deleteFile, downloadToFile, s3Configured, uploadFile } from "./s3";
+import type { MediaKind } from "../security/uploads";
+
+export const UPLOADS_DIR = "uploads";
+const LOCAL_PREFIX = "local/";
+
+/** True when the key names a real object in the bucket. */
+export function inS3(key: string | null | undefined): key is string {
+  return !!key && !key.startsWith(LOCAL_PREFIX);
+}
+
+/** Only a plain file name inside uploads/, never a path elsewhere. */
+function workingCopyPath(fileName: string): string {
+  const base = path.basename(fileName);
+  if (!base || base !== fileName || base.startsWith(".")) throw new Error("Invalid media file name");
+  return path.join(UPLOADS_DIR, base);
+}
+
+/**
+ * Stores a checked upload: moves it into uploads/ under `fileName`, then
+ * copies it to S3. In production a failed S3 copy fails the upload, so no
+ * project points at media that would vanish on the next update.
+ */
+export async function storeUpload(tempPath: string, fileName: string, kind: MediaKind): Promise<{ fileName: string; s3Key: string }> {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  const local = workingCopyPath(fileName);
+  fs.renameSync(tempPath, local);
+
+  if (s3Configured()) {
+    try {
+      const { key } = await uploadFile(local, fileName, kind.mime, `uploads/${randomUUID()}${kind.ext}`);
+      return { fileName, s3Key: key };
+    } catch (e) {
+      if (process.env.NODE_ENV === "production") {
+        fs.rmSync(local, { force: true });
+        throw e;
+      }
+      console.warn("[media] S3 upload failed; keeping this file on disk only (development):", e instanceof Error ? e.message : e);
+    }
+  } else if (process.env.NODE_ENV === "production") {
+    fs.rmSync(local, { force: true });
+    throw new Error("S3_BUCKET_NAME must be set in production (media on the server's disk is lost on every update).");
+  }
+  return { fileName, s3Key: `${LOCAL_PREFIX}${fileName}` };
+}
+
+/** The working copy on disk, fetched from S3 if it is missing. Null if there is none anywhere. */
+export async function localMediaPath(file: { fileName: string | null; s3Key: string | null }): Promise<string | null> {
+  if (!file.fileName) return null;
+  const local = workingCopyPath(file.fileName);
+  if (fs.existsSync(local)) return local;
+  if (!inS3(file.s3Key)) return null;
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  await downloadToFile(file.s3Key, local);
+  return local;
+}
+
+/** Deletes the working copy and the S3 object. A missing copy is not an error. */
+export async function removeMedia(file: { fileName: string | null; s3Key: string | null }): Promise<void> {
+  if (file.fileName) {
+    try {
+      fs.rmSync(workingCopyPath(file.fileName), { force: true });
+    } catch {
+      /* invalid stored name: nothing of ours to delete */
+    }
+  }
+  if (inS3(file.s3Key)) await deleteFile(file.s3Key);
+}

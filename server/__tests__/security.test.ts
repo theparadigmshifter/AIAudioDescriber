@@ -13,6 +13,14 @@ import { MemStorage } from "../storage";
 jest.mock("nanoid", () => ({ nanoid: () => "test-id" }));
 // The speaker service pulls in OCR tooling the upload checks never use.
 jest.mock("../services/speaker-detection", () => ({ SpeakerDetectionService: class {} }));
+// Never touch the real bucket from tests: keep "S3" copies on disk only.
+jest.mock("../services/s3", () => ({
+  s3Configured: () => false,
+  uploadFile: jest.fn(),
+  downloadToFile: jest.fn(),
+  deleteFile: jest.fn(),
+  getFileUrl: jest.fn(),
+}));
 
 const bytes = (...parts: (string | number[])[]) =>
   Buffer.concat(parts.map((p) => (typeof p === "string" ? Buffer.from(p, "latin1") : Buffer.from(p))));

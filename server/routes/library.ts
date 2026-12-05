@@ -1,8 +1,8 @@
 import express, { type Request, Response } from "express";
+import { localMediaPath, removeMedia, storeUpload } from "../services/media-store";
 import { uploader, checkMediaFile, checkScriptFile, safeFileName, discardUpload } from "../security/uploads";
 import path from "path";
 import fs from "fs";
-import { nanoid } from "nanoid";
 import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
 import { SpeakerDetectionService } from "../services/speaker-detection";
@@ -46,9 +46,8 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       const originalName = cleanFilename;
       const timestampedFilename = `${Date.now()}-${cleanFilename}`;
       
-      // Rename file to timestamped version
-      const newPath = path.join('uploads', timestampedFilename);
-      fs.renameSync(file.path, newPath);
+      // Keep it: the private S3 bucket holds the real copy, uploads/ a working copy
+      const stored = await storeUpload(file.path, timestampedFilename, check.kind);
 
       // Create file record
       const fileData = {
@@ -57,8 +56,8 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         fileName: timestampedFilename,
         size: file.size,
         mimeType: check.kind.mime,
-        s3Key: `uploads/${nanoid()}${check.kind.ext}`,
-        s3Url: null, // Will be set if we upload to S3 later
+        s3Key: stored.s3Key,
+        s3Url: null, // links are made fresh on each request (presigned, private)
         status: "uploaded" as const,
         processingProgress: 0,
         transcript: null,
@@ -182,7 +181,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       });
 
       // Get video file path
-      const videoPath = file.fileName ? path.join('uploads', file.fileName) : null;
+      const videoPath = await localMediaPath(file); // fetched back from S3 if the server was updated
       
       // Run speaker detection
       const detectionResult = await speakerDetectionService.detectSpeakers(
@@ -335,13 +334,8 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         return res.status(404).json({ error: "File not found" });
       }
 
-      // Clean up associated files if they exist
-      if (file.fileName) {
-        const filePath = path.join('uploads', file.fileName);
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
-        }
-      }
+      // Delete the media: the working copy and the S3 copy
+      await removeMedia(file);
 
       // Clean up thumbnails
       if (file.thumbnailMap) {

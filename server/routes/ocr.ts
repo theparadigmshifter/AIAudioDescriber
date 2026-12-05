@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { storage } from '../storage';
 import { ocrService } from '../services/ocr-service';
 import path from 'path';
+import { localMediaPath } from "../services/media-store";
 import fs from 'fs';
 
 const router = Router();
@@ -26,11 +27,9 @@ router.post('/ocr/process/:fileId', async (req, res) => {
       return res.status(400).json({ error: 'OCR processing is only available for video files' });
     }
 
-    // Check if file exists locally or in S3
-    let videoPath = '';
-    if (file.fileName && fs.existsSync(path.join('uploads', file.fileName))) {
-      videoPath = path.join('uploads', file.fileName);
-    } else {
+    // The working copy, fetched back from S3 if the server was updated since upload
+    const videoPath = await localMediaPath(file);
+    if (!videoPath) {
       return res.status(400).json({ error: 'Video file not found for OCR processing' });
     }
 

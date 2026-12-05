@@ -3,6 +3,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { v4 as uuidv4 } from "uuid";
 import fs from "fs";
 import path from "path";
+import { pipeline } from "stream/promises";
 
 /**
  * Every object in the bucket is private: nothing is uploaded with a public
@@ -32,47 +33,46 @@ export interface UploadResult {
   size: number;
 }
 
+/** True when a bucket is configured, so media can be kept in S3. */
+export function s3Configured(): boolean {
+  return !!process.env.S3_BUCKET_NAME?.trim();
+}
+
+/**
+ * Uploads a file from disk, streamed (a 500 MB video is not read into memory).
+ * Private, like every object in the bucket. Pass `key` to choose where it goes.
+ */
 export async function uploadFile(
   filePath: string,
   originalName: string,
-  mimeType: string
+  mimeType: string,
+  key = `uploads/${uuidv4()}${path.extname(originalName)}`,
 ): Promise<UploadResult> {
   try {
-    const fileExtension = path.extname(originalName);
-    const key = `uploads/${uuidv4()}${fileExtension}`;
-    const fileBuffer = fs.readFileSync(filePath);
-
-    const command = new PutObjectCommand({
+    const size = fs.statSync(filePath).size;
+    await s3Client.send(new PutObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
-      Body: fileBuffer,
+      Body: fs.createReadStream(filePath),
+      ContentLength: size,
       ContentType: mimeType,
-      Metadata: {
-        originalName,
-        uploadedAt: new Date().toISOString(),
-      },
-    });
-
-    await s3Client.send(command);
-
-    // Generate a presigned URL for access
-    const url = await getSignedUrl(
-      s3Client,
-      new GetObjectCommand({
-        Bucket: BUCKET_NAME,
-        Key: key,
-      }),
-      { expiresIn: 3600 } // 1 hour
-    );
-
-    return {
-      key,
-      url,
-      size: fileBuffer.length,
-    };
+      // S3 metadata must be plain ASCII; names may hold any language.
+      Metadata: { originalName: encodeURIComponent(originalName), uploadedAt: new Date().toISOString() },
+    }));
+    const url = await getSignedUrl(s3Client, new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }), { expiresIn: 3600 });
+    return { key, url, size };
   } catch (error) {
     throw new Error(`Failed to upload file to S3: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
+}
+
+/** Downloads an object to a file on disk (streamed). */
+export async function downloadToFile(key: string, destination: string): Promise<void> {
+  const res = await s3Client.send(new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+  if (!res.Body) throw new Error(`S3 object ${key} has no body`);
+  const partial = `${destination}.part`;
+  await pipeline(res.Body as NodeJS.ReadableStream, fs.createWriteStream(partial));
+  fs.renameSync(partial, destination);
 }
 
 export async function deleteFile(key: string): Promise<void> {

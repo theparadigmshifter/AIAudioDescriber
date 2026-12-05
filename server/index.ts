@@ -15,6 +15,9 @@ app.use(hideServerErrors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
+// Health check for AWS's load balancer (no sign-in, no data, no database call).
+app.get("/ping", (_req, res) => res.type("text/plain").send("ok"));
+
 // Sign-in first: every /api route and the media folders below need a session.
 setupAuth(app, storage);
 

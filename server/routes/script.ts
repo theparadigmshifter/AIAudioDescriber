@@ -2,12 +2,13 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { toEditorSegment } from "@shared/script";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
+import { inS3 } from "../services/media-store";
 import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
 
 const router = Router();
 
 async function playbackUrl(file: { s3Key: string | null; fileName: string | null }): Promise<string> {
-  if (file.s3Key) {
+  if (inS3(file.s3Key)) {
     try {
       return await getFileUrl(file.s3Key, PLAYBACK_LINK_SECONDS);
     } catch (e) {

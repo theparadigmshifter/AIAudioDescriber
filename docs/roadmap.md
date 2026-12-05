@@ -381,6 +381,24 @@ programme alongside the quality gain on the golden set.
       and `sharp` via the voice model (image handling we do not feed untrusted
       images to; no fix published yet).
     - 39 tests (`server/__tests__/security.test.ts`).
+16c. 🟡 **new** Hosting on AWS ECS Express Mode, Ohio (kit ready Dec 5, 2026;
+    first launch waits on the owner's console steps). App Runner closed to new
+    customers in April 2026; Express Mode is its successor (no charge of its
+    own; it sets up the load balancer, HTTPS address, health checks and scaling).
+    One copy, 1 vCPU / 2 GB, ARM; ~$60/month always on, ~$25 if paused
+    between test sessions. Owner guide: `docs/deploy-aws.md`; CloudShell
+    scripts in `deploy/aws/`; image built by CodeBuild from GitHub
+    (`Dockerfile`, `buildspec.yml`) with the voice model baked in.
+    - **Fixed before launch:** uploads stayed on the server's disk only (S3
+      key recorded, nothing uploaded) and would vanish on every deploy. Now
+      `server/services/media-store.ts`: S3 is the real copy, the disk a working
+      copy fetched back when missing; in production a failed S3 copy fails the
+      upload. Deleting a project deletes its S3 object. Checked end to end on
+      the real bucket.
+    - The built server no longer loads Vite (a development tool) at start;
+      `/ping` health check; production install skips the 400 MB GPU download.
+    - Follow-ups: thumbnails to S3 (still disk-only); tester accounts from the
+      app; custom domain.
 17. Lifecycle rule on the bucket.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.
