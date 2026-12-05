@@ -368,7 +368,17 @@ programme alongside the quality gain on the golden set.
     - **Master bus:** programme + voice into a final bus for a loudness
       pass and limiter, so the bounce meets delivery levels (−23 LUFS
       integrated / −1 dBTP by default; per-client targets later).
-    - Preview first in `npm run golden:render`, by ear, before the app uses it.
+    - **Gain staging** (found while testing): programme and voice are
+      brought to a working level (−18 LUFS) before the duck, so the −24 dB
+      threshold means the same on every programme. Without it a quiet film
+      got a quiet voice that barely ducked (0.5 dB in a test).
+    🟡 Engine built Dec 5, 2026: `server/services/mix.ts`, settings in
+    `server/config/mix.ts`, 7 tests (owner's duck settings, harsh-edge
+    fades, stems aligned at 48 kHz/24-bit, ducking depth, delivery
+    loudness, mono, more than 2 channels refused). `npm run golden:render`
+    uses it. On Elephants Dream: about 7 dB of duck under the voice, final
+    mix −22.7 LUFS. Next: tune EQ/de-esser by ear; wire into the app with
+    the Review page (UI step 2).
 23. Export: described track as WAV matching the source channel layout
     (48 kHz/24-bit), plus WAV-and-marker list for Pro Tools.
 24. **new** Export WebVTT description track (`kind="descriptions"`) — nearly
