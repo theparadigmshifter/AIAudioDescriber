@@ -93,7 +93,7 @@ async function icon(name, color, size = 256) {
     text(s, "Price strip heading", "Mixed AD, delivered, per finished minute", { x: 0.7, y: 4.95, w: 6.6, h: 0.35, fontSize: 13, bold: true, color: C.accent5 });
     const prices = [
       ["Traditional AD", "$15–30+", "human writer and narrator", false],
-      ["3Play Media", "$18", "studio mix, the market leader", false],
+      ["3Play Media", "$18", "published studio-mix price", false],
       ["Us, with NarrateCue", "$12", "writer-approved, mixed in house", true],
     ];
     prices.forEach(([who, p, sub, ours], k) => {
@@ -109,7 +109,7 @@ async function icon(name, color, size = 256) {
     text(s, "Countdown unit", "days", { x: x0, y: 4.4, w, h: 0.5, fontSize: 26, bold: true, color: C.text2, align: "center" });
     text(s, "Countdown label", "until April 26, 2027: the first ADA Title II deadline for web video", { x: x0 + 0.4, y: 5.05, w: w - 0.8, h: 0.9, fontSize: 16, color: C.text1, align: "center" });
     text(s, "Countdown date", "Counted from December 5, 2026", { x: x0 + 0.4, y: 6.1, w: w - 0.8, h: 0.4, fontSize: 11, color: C.text1, align: "center", italic: true });
-    s.addNotes(NOTES[0] + "\n\nPrices: mixed audio description per finished minute. Traditional human-voiced AD commonly runs fifteen to thirty dollars a minute and more (ACB AD Project; Cooper Hewitt toolkit). 3Play Media lists eighteen dollars for its studio mix and nine for a pro script with a synthetic voice (3Play price list, checked Dec 5, 2026). Software-only tools such as Synchrogen charge about three to five dollars per finished minute, but the client does the writing review and mixing; our twelve dollars includes writer approval and the mix. Our prices are suggestions to test in the pilot.\n\nSource: DOJ ADA Title II compliance guide (checked Dec 5, 2026): https://www.ada.gov/resources/small-entity-compliance-guide/");
+    s.addNotes(NOTES[0] + "\n\nPrices: mixed audio description per finished minute. Traditional human-voiced AD commonly runs fifteen to thirty dollars a minute and more (ACB AD Project; Cooper Hewitt toolkit). 3Play Media publishes eighteen dollars for its studio mix and nine for a pro script with a synthetic voice (3Play price list, checked Dec 5, 2026). Lower-priced options exist: Synchrogen quotes about three to five dollars per finished minute in the US for a human-reviewed script, with mixing quoted separately (to verify before the meeting), and 3Play has AI-only tiers from about a dollar and a quarter. Our twelve dollars includes writer approval and a standard mix, delivered by a team the client already works with. Our prices are suggestions to test in the pilot.\n\nSource: DOJ ADA Title II compliance guide (checked Dec 5, 2026): https://www.ada.gov/resources/small-entity-compliance-guide/");
   }
 
   // 2. What AD is
@@ -164,11 +164,11 @@ async function icon(name, color, size = 256) {
   // 3. Built on captions
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Why audio description" });
-    T(s, "Start with the captions you already make", "Your timed caption file tells NarrateCue exactly where the gaps are");
+    T(s, "Start with the captions you already make", "Our timed caption file tells NarrateCue exactly where the gaps are");
     const steps = [
-      ["LuCaptions", "Your captions", "SRT or a Premiere text transcript (.txt), or automatic transcription"],
+      ["LuCaptions", "Our captions", "SRT or a Premiere text transcript (.txt), or automatic transcription"],
       ["LuWandSparkles", "AI looks at the picture", "Reads the frames around each gap and drafts to the Netflix style guide, timed to fit"],
-      ["LuUserCheck", "Your writer approves", "Edit, listen back and approve every line"],
+      ["LuUserCheck", "Our writer approves", "Edit, listen back and approve every line"],
       ["LuAudioLines", "Mix-ready voice-over", "Full-length track, one file per line, and a cue sheet"],
     ];
     for (let i = 0; i < 4; i++) {
@@ -181,7 +181,7 @@ async function icon(name, color, size = 256) {
     card(s, "Takeaway", 0.6, 5.6, 12.1, 0.95, C.background2);
     text(s, "Takeaway text", [
       { text: "No new intake process. ", options: { bold: true, color: C.accent1 } },
-      { text: "The same files your caption team delivers become the starting point for description." },
+      { text: "The same files our caption team delivers become the starting point for description." },
     ], { x: 0.9, y: 5.6, w: 11.5, h: 0.95, fontSize: 18, valign: "middle" });
     s.addNotes(NOTES[2] + "\n\n" + "Where does description work take the most time for you today: writing, timing, recording or finishing? We would use that answer to choose pilot clips and decide who reviews them. Timed captions already mark when people speak, so the gaps are known before anyone writes a word.");
   }
@@ -192,7 +192,7 @@ async function icon(name, color, size = 256) {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The opportunity" });
     T(s, "Web and broadcast deadlines are approaching", "Public-sector web video comes first; broadcast keeps expanding");
     const stats = [
-      ["Apr 26, 2027", "ADA Title II web and app deadline for state and local governments serving 50,000+ people", HEX.orange, "LuLandmark"],
+      ["Apr 26, 2027", "ADA Title II web and app deadline for state and local governments with a population of 50,000+", HEX.orange, "LuLandmark"],
       ["Apr 26, 2028", "Same rule for smaller entities and special district governments", HEX.orange, "LuCalendar"],
       ["87.5 hrs", "Described programming per quarter required of covered ABC, CBS, Fox and NBC affiliates", HEX.blue, "LuTv"],
       ["Jan 1, 2027", "FCC description rules expand to TV markets 121–130", HEX.blue, "LuCalendar"],
@@ -275,10 +275,10 @@ async function icon(name, color, size = 256) {
       text(s, `Chain ${i + 1} label`, chain[i][1], { x: x - 0.05, y: 2.8, w: 1.12, h: 0.6, fontSize: 12, bold: true, color: C.text2, align: "center" });
     }
     card(s, "Mix time stat", 0.6, 3.65, 6.5, 2.95, C.text2);
-    text(s, "Mix time number", "~17 min", { x: 0.9, y: 3.8, w: 3.4, h: 1.3, fontSize: 54, bold: true, color: C.accent4, valign: "middle" });
+    text(s, "Mix time number", "~10 min", { x: 0.9, y: 3.8, w: 3.4, h: 1.3, fontSize: 60, bold: true, color: C.accent4, valign: "middle" });
     text(s, "Mix time label", [
       { text: "from captions to a mixed 3-minute program", options: { bold: true, breakLine: true } },
-      { text: "About 9 min of script review in the app (estimate: 3 min per finished minute) plus 8 min to mix by hand in Premiere (measured). With mix templates, the mix could take about half that." },
+      { text: "About 2 min of script review in the app, then 8 min to mix by hand in Premiere. With a polished app and mix templates, we expect about 5 min in all." },
     ], { x: 0.9, y: 5.05, w: 6.0, h: 1.45, fontSize: 15, color: C.background1 });
     text(s, "Mix time side", "First run, Dec 5, 2026 · 3-min test clip", { x: 4.3, y: 4.1, w: 2.6, h: 0.6, fontSize: 13, italic: true, color: C.background2, valign: "middle" });
     // Real screenshot (772 x 840 px)
@@ -286,14 +286,14 @@ async function icon(name, color, size = 256) {
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "Stems screenshot frame", x: 8.1, y: 1.95, w: iw + 0.2, h: ih + 0.2, rectRadius: 0.08, fill: { color: C.background1 }, line: { color: C.background2, width: 1 }, shadow: shadow() });
     s.addImage({ objectName: "Stems screenshot", path: path.join(__dirname, "app-stems-v4.png"), x: 8.2, y: 2.05, w: iw, h: ih, altText: "The NarrateCue editor video with a description shown as a subtitle, the Original only / With AD switch, and the stem player with original and AD lanes, mute, solo, volume and ducking." });
     text(s, "Stems caption", "Preview the mix in the editor: original and AD lanes, ducking, subtitles. (Video frame illustrated.)", { x: 7.3, y: 6.62, w: 5.4, h: 0.3, fontSize: 10, italic: true, color: C.text1, align: "right" });
-    s.addNotes("The whole chain now works. Captions come in, the AI drafts, a writer approves, and NarrateCue exports a voice-over package. That package has one full-length track already placed in time, a file for each line, and a cue sheet. In the first test, a three-minute program took about seventeen minutes from captions to mix: roughly nine minutes of script review in the app, an estimate at three minutes per finished minute, plus eight minutes to mix it by hand in Premiere, and with templates the mix could take about four. In the editor, the team can preview the mix before exporting: the original sound and the AD on separate lanes, with mute, solo, volume, and the original ducked under each description. The screenshot shows the real editor controls; the video frame is an illustration of the lighthouse scene.");
+    s.addNotes("The whole chain now works. Captions come in, the AI drafts, a writer approves, and NarrateCue exports a voice-over package. That package has one full-length track already placed in time, a file for each line, and a cue sheet. In the first test, a three-minute program took about ten minutes from captions to mix: about two minutes of script review in the app, plus eight minutes to mix it by hand in Premiere. With the app fully polished, review should take about a minute, and with mix templates the mix about four. Our cost model still assumes a cautious three minutes of review per finished minute, so these first timings are better than the numbers slides assume; the pilot will measure them on more clips. In the editor, the team can preview the mix before exporting: the original sound and the AD on separate lanes, with mute, solo, volume, and the original ducked under each description. The screenshot shows the real editor controls; the video frame is an illustration of the lighthouse scene.");
   }
 
   // 7. Review tools (real screenshot)
   pres.addSection({ title: "Working together" });
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Working together" });
-    T(s, "Your reviewers control what ships", "Review works like a translation tool: every line has a status and its own comments");
+    T(s, "Our reviewers control what ships", "Review works like a translation tool: every line has a status and its own comments");
     const st = [["Draft", "E5E7EB", C.text1], ["Needs review", "FDE68A", C.text1], ["Approved", "BBF7D0", C.text1], ["Locked", HEX.ink, C.background1]];
     for (let i = 0; i < 4; i++) {
       const x = 0.6 + i * 1.62;
@@ -322,7 +322,7 @@ async function icon(name, color, size = 256) {
   // 8. Two ways to offer it
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Working together" });
-    T(s, "Sold under our name, finished in house", "Same clients, same caption files, one more line on the order");
+    T(s, "Sold under our name, finished in house", "Same clients, same caption files, one more line on the order. A standard mix is included");
     const opts = [
       ["LuPackage", "Our brand", "We quote, bill and deliver under our name. NarrateCue is the internal tool our writers use."],
       ["LuHandshake", "Our localization team", "Writers review every line; the localization team mixes, renders and delivers to each client\u2019s spec."],
@@ -341,12 +341,12 @@ async function icon(name, color, size = 256) {
       { text: "Script and timed text at $6, mixed audio at $12, broadcast spec or rush at $15. Prices to test in the pilot." },
     ], { x: 3.2, y: 5.1, w: 3.2, h: 1.4, fontSize: 13, color: C.background1, valign: "middle" });
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "Post-production card", x: 6.75, y: 4.95, w: 5.95, h: 1.65, rectRadius: 0.12, fill: { color: C.accent1 }, line: { color: C.accent1, width: 0 } });
-    text(s, "Post-production number", "+ Finishing", { x: 7.0, y: 5.05, w: 2.6, h: 1.45, fontSize: 28, bold: true, color: C.background1, valign: "middle" });
+    text(s, "Post-production number", "+ Extras", { x: 7.0, y: 5.05, w: 2.6, h: 1.45, fontSize: 28, bold: true, color: C.background1, valign: "middle" });
     text(s, "Post-production label", [
-      { text: "billed separately, per program or per minute", options: { bold: true, breakLine: true } },
-      { text: "Mixing, rendering and delivery by the localization team, on top of the AD price." },
+      { text: "billed separately when a job needs them", options: { bold: true, breakLine: true } },
+      { text: "Custom delivery specs, video re-renders and extra revision rounds. The $12 price includes a standard mix." },
     ], { x: 9.6, y: 5.1, w: 2.95, h: 1.4, fontSize: 13, color: C.background1, valign: "middle" });
-    s.addNotes("We sell it under our own name, to the clients who already buy our captions. NarrateCue is the internal tool: our writers draft, check and approve every line, and the localization team mixes, renders and delivers to each client's spec. Suggested prices per finished minute: six dollars for a script and timed text, twelve for mixed audio, fifteen for broadcast spec or rush. The first manual mix took about eight minutes. How the work is staffed and run is a separate conversation after the pilot decision.");
+    s.addNotes("We sell it under our own name, to the clients who already buy our captions. NarrateCue is the internal tool: our writers draft, check and approve every line, and the localization team mixes, renders and delivers to each client's spec. Suggested prices per finished minute: six dollars for a script and timed text, twelve for mixed audio with a standard mix included, fifteen for broadcast spec or rush. Extras such as custom delivery specs, video re-renders and extra revision rounds are billed separately. The first manual mix took about eight minutes. How the work is staffed and run is a separate conversation after the pilot decision.");
   }
 
   // 8b. Client prices, margins and markups (v3)
@@ -357,7 +357,7 @@ async function icon(name, color, size = 256) {
     const head = (t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: C.text2 }, fontSize: 14, align: "center" } });
     const cell = (t, o = {}) => ({ text: t, options: { fontSize: 14, color: C.text1, align: "center", ...o } });
     const rows = [
-      [head("What the client buys"), head("Client price"), head("Direct cost"), head("Gross margin"), head("Markup"), head("Market today")],
+      [head("What the client buys"), head("Client price"), head("Direct cost"), head("Gross margin"), head("Price ÷ cost"), head("Market today")],
       [cell("AD script + timed text (SRT, WebVTT)", { align: "left", bold: true, color: C.text2 }), cell("$6", { bold: true, color: C.accent1, fontSize: 18 }), cell("$2.15"), cell("64%", { bold: true }), cell("2.8×"), cell("$9 pro script + synthetic voice¹", { fontSize: 12 })],
       [cell("Mixed AD audio, delivered", { align: "left", bold: true, color: C.text2 }), cell("$12", { bold: true, color: C.accent1, fontSize: 18 }), cell("$2.43"), cell("80%", { bold: true }), cell("4.9×"), cell("$18 studio mix¹; $15–30 traditional²", { fontSize: 12 })],
       [cell("Broadcast spec or rush", { align: "left", bold: true, color: C.text2 }), cell("$15", { bold: true, color: C.accent1, fontSize: 18 }), cell("$2.83"), cell("81%", { bold: true }), cell("5.3×"), cell("$15–75 traditional²", { fontSize: 12 })],
@@ -385,7 +385,7 @@ async function icon(name, color, size = 256) {
     T(s, "Year one: what AD could add", "12 months at the suggested prices, three adoption scenarios from existing caption clients");
     s.addChart(pres.charts.BAR, [
       { name: "Revenue", labels: ["Cautious", "Base", "Upside"], values: [8100, 46725, 139028] },
-      { name: "Gross profit", labels: ["Cautious", "Base", "Upside"], values: [2888, 36223, 128108] },
+      { name: "Gross profit", labels: ["Cautious", "Base", "Upside"], values: [2888, 36223, 109118] },
     ], {
       objectName: "ROI chart", x: 0.6, y: 1.95, w: 7.4, h: 4.6, barDir: "col", barGapWidthPct: 60,
       chartColors: [HEX.blue, HEX.orange], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "$#,##0", dataLabelFontSize: 11, dataLabelFontFace: "+mn-lt",
@@ -407,7 +407,7 @@ async function icon(name, color, size = 256) {
       text(s, `Stat ${i + 1} body`, stats[i][2], { x: 8.5, y: y + 0.98, w: 4.0, h: 0.38, fontSize: 11 });
     }
     text(s, "Footnote", "Planning model, not a forecast. Finished minutes: 900 / 4,450 / 12,525 (cautious loses about $7k after setup). Assumes 100 eligible caption accounts, 2–12% buying AD; the pilot replaces these.", { x: 0.6, y: 6.6, w: 12.1, h: 0.35, fontSize: 9, color: C.text1 });
-    s.addNotes("This is a planning model, not a forecast. It keeps the adoption and cost assumptions from our ROI model and applies the suggested prices: six dollars for a script, twelve for mixed audio. In the base case, about one in eight eligible caption clients buys AD by month twelve, and the year brings about forty-seven thousand dollars in AD revenue and about thirty-six thousand in gross profit. After setup and running costs, that's about thirty-one thousand dollars of profit, roughly two dollars back for every dollar added. The cautious case loses money in year one, which is why we start with a paid pilot: it replaces these assumptions with real timings and real orders.\n\nWorking: revenue = minutes x (mixed share x $12 + script share x $6). Direct costs per scenario as in the ROI model (docs/marketing/2026-12-05-014-narratecue-roi-projection.md). Setup and running costs: $10,000 cautious, $5,000 base, $2,200 upside.");
+    s.addNotes("This is a planning model, not a forecast. It keeps the adoption and cost assumptions from our ROI model and applies the suggested prices: six dollars for a script, twelve for mixed audio. In the base case, about one in eight eligible caption clients buys AD by month twelve, and the year brings about forty-seven thousand dollars in AD revenue and about thirty-six thousand in gross profit. After setup and running costs, that's about thirty-one thousand dollars of profit, roughly two dollars back for every dollar added. The cautious case loses money in year one, which is why we start with a paid pilot: it replaces these assumptions with real timings and real orders.\n\nWorking: revenue = minutes x (mixed share x $12 + script share x $6). Direct costs per scenario as in the ROI model (docs/marketing/2026-12-05-014-narratecue-roi-projection.md). Setup and running costs: $10,000 cautious, $5,000 base, $2,200 upside. Upside direct cost uses the same per-minute costs as the price table ($2.43 mixed, $2.15 script, 85% mixed): about $29,900, so gross profit is about $109,100 and profit about $106,900.");
   }
 
   // 9. Pilot
@@ -447,7 +447,7 @@ async function icon(name, color, size = 256) {
     const gates = [
       ["LuShieldCheck", "Quality gate", "Every line approved by a person; no unresolved major errors or dialogue overlap"],
       ["LuHeadphones", "Listener gate", "A blind or low-vision reviewer can follow the key visual events"],
-      ["LuScale", "Cost check", "Software, writer time and mix time per program, against your current approach"],
+      ["LuScale", "Cost check", "Software, writer time and mix time per program, against our current approach"],
     ];
     for (let i = 0; i < 3; i++) {
       const y = 2.1 + i * 1.55;
@@ -467,11 +467,11 @@ async function icon(name, color, size = 256) {
     const cell = (t, b) => ({ text: t, options: { fontSize: 14, bold: !!b, color: b ? C.text2 : C.text1 } });
     const rows = [
       [head("Risk"), head("How we handle it"), head("Owner")],
-      [cell("Wrong or missing detail", 1), cell("A trained writer checks each line against the picture, then listens through"), cell("Your writer")],
-      [cell("Crowded dialogue", 1), cell("Retime where there’s room; route hard scenes to the manual workflow"), cell("Your writer")],
-      [cell("Media rights and privacy", 1), cell("Start on rights-cleared, non-client clips; agree access, AI providers, retention and deletion first"), cell("Both")],
+      [cell("Wrong or missing detail", 1), cell("A trained writer checks each line against the picture, then listens through"), cell("Our writer")],
+      [cell("Crowded dialogue", 1), cell("Retime where there’s room; route hard scenes to the manual workflow"), cell("Our writer")],
+      [cell("Media rights and privacy", 1), cell("Start on rights-cleared, non-client clips; agree access, AI providers, retention and deletion first"), cell("Pilot owner")],
       [cell("Mix and delivery", 1), cell("Localization team mixes from the voice-over package; checks loudness and delivery spec per client"), cell("Localization team")],
-      [cell("Client expectations", 1), cell("Confirm voice permissions, AI disclosure and delivery specs per job"), cell("Your team")],
+      [cell("Client expectations", 1), cell("Confirm voice permissions, AI disclosure and delivery specs per job"), cell("Our team")],
     ];
     s.addTable(rows, { objectName: "Risk table", x: 0.6, y: 2.05, w: 12.1, colW: [3.0, 7.0, 2.1], rowH: 0.72, border: { type: "solid", pt: 1, color: HEX.mist }, fill: { color: HEX.white }, valign: "middle", margin: [0.06, 0.15, 0.06, 0.15] });
     s.addNotes(NOTES[10] + "\n\n" + "One named support contact on each side during the pilot, with a clear fallback to the manual process if anything stalls. For a mixed sample, the finishing owner listens for clashes with dialogue and important sound, then checks the mix in the intended player. Human narration remains an option when a job calls for it.");
