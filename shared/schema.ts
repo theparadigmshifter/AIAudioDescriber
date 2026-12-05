@@ -1,10 +1,13 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb, json, varchar, index } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, json, varchar, index, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { Character } from "./characters";
 
 export const files = pgTable("files", {
   id: serial("id").primaryKey(),
+  // Who uploaded it. Only they (and the app's owner) can open it. Null means
+  // the owner's: projects from before projects were private, or from a removed tester.
+  ownerId: integer("owner_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   filename: text("filename").notNull(), // Clean filename for display
   originalName: text("original_name").notNull(),
   fileName: text("file_name"), // Local filename for video playback (timestamped)
@@ -30,7 +33,7 @@ export const files = pgTable("files", {
   scriptApprovedAt: timestamp("script_approved_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (t) => [index("files_owner_id_idx").on(t.ownerId)]);
 
 export const processingConfigs = pgTable("processing_configs", {
   id: serial("id").primaryKey(),
@@ -43,6 +46,7 @@ export const processingConfigs = pgTable("processing_configs", {
 
 export const insertFileSchema = createInsertSchema(files).omit({
   id: true,
+  ownerId: true, // set by the server from who is signed in, never from the request
   createdAt: true,
   updatedAt: true,
 });

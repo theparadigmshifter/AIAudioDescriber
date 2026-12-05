@@ -176,7 +176,7 @@ export default function Testers() {
               <CardHeader>
                 <CardTitle className="text-lg">Add a tester</CardTitle>
                 <p className="text-sm text-gray-600">
-                  The app makes a strong password for them. Testers can see and edit every project in the app.
+                  The app makes a strong password for them. Each tester sees only their own projects; you see everyone's.
                 </p>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -249,7 +249,7 @@ export default function Testers() {
             <AlertDialogDescription>
               {confirm?.action === "reset"
                 ? "Their current password stops working at once and they're signed out. You'll see the new one once."
-                : "They're signed out at once and can't sign in again. Projects stay in the app. You can add them again later."}
+                : "They're signed out at once and can't sign in again. Their projects move to you, so no work is lost. You can add them again later."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

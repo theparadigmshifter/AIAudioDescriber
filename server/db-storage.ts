@@ -57,12 +57,17 @@ export class DbStorage implements IStorage {
   async getFiles(): Promise<File[]> {
     return this.db().select().from(files).orderBy(desc(files.createdAt), desc(files.id));
   }
-  async createFile(file: InsertFile): Promise<File> {
+  async moveFiles(fromUserId: number, toUserId: number): Promise<number> {
+    const r = await this.db().update(files).set({ ownerId: toUserId }).where(eq(files.ownerId, fromUserId)).returning({ id: files.id });
+    return r.length;
+  }
+  async createFile(file: InsertFile & { ownerId?: number | null }): Promise<File> {
     const [f] = await this.db().insert(files).values(columnsOf(files, file) as typeof files.$inferInsert).returning();
     return f;
   }
   async updateFile(id: number, updates: Partial<File>): Promise<File> {
-    const { id: _id, createdAt: _c, ...rest } = updates;
+    // Who owns a project only changes through moveFiles.
+    const { id: _id, createdAt: _c, ownerId: _o, ...rest } = updates;
     const [f] = await this.db().update(files).set({ ...columnsOf(files, rest), updatedAt: new Date() }).where(eq(files.id, id)).returning();
     if (!f) throw new Error("File not found");
     if ("transcript" in updates) await afterTranscriptChange(this, id);

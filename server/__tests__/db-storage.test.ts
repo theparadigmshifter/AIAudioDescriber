@@ -73,6 +73,19 @@ maybe("DbStorage (Postgres)", () => {
     expect(await storage.getFile(a.id)).toMatchObject({ filename: "a.mp4" });
   });
 
+  it("keeps who owns a project; only moveFiles changes it; removing the person leaves it ownerless", async () => {
+    const ana = await storage.createUser({ username: "own-ana", password: "x" });
+    const boss = await storage.createUser({ username: "own-boss", password: "x" });
+    const f = await storage.createFile({ ...file(), ownerId: ana.id });
+    expect(f.ownerId).toBe(ana.id);
+    await storage.updateFile(f.id, { ownerId: boss.id, status: "transcribed" });
+    expect((await storage.getFile(f.id))!.ownerId).toBe(ana.id);
+    expect(await storage.moveFiles(ana.id, boss.id)).toBe(1);
+    expect((await storage.getFile(f.id))!.ownerId).toBe(boss.id);
+    await storage.deleteUser(boss.id); // the database clears the link rather than refusing
+    expect((await storage.getFile(f.id))!.ownerId).toBeNull();
+  });
+
   it("drops unknown fields instead of failing", async () => {
     const f = await storage.createFile({ ...file(), notAColumn: "x" } as unknown as InsertFile);
     const g = await storage.updateFile(f.id, { status: "transcribed", notAColumn: 1 } as never);

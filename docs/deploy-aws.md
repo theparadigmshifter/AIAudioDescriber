@@ -74,8 +74,11 @@ The repository is private, so CloudShell cannot download it directly:
 4. Paste:
 
 ```bash
-cd ~ && rm -rf AIAudioDescriber-*/ && unzip -q -o AIAudioDescriber-*.zip && rm AIAudioDescriber-*.zip && cd AIAudioDescriber-*/ && ls deploy/aws
+cd ~ && rm -rf AIAudioDescriber-*/ && unzip -q -o "$(ls -t AIAudioDescriber-*.zip | head -1)" && rm -f AIAudioDescriber-*.zip && cd AIAudioDescriber-*/ && ls deploy/aws
 ```
+
+This unpacks only the newest ZIP, so an earlier upload (or a browser
+copy named `… (2).zip`) can't confuse it, then deletes them all.
 
 You only need a fresh ZIP when the **scripts** change (I'll say so). New
 app versions don't need one: they ship by themselves (below).
@@ -147,8 +150,12 @@ once. Testers don't see the Testers link.
 
 Change **your own** password at the bottom of the same page. After that, the
 `AIAD_OWNER_PASSWORD` in the secret no longer matters (it is used only to
-create your account the very first time); leave it there, the deploy expects it. Note: every tester can see and edit
-every project in the app.
+create your account the very first time); leave it there, the deploy expects it.
+
+**Projects are private.** Each tester sees and opens only the projects they
+uploaded. You see everyone's, each card marked "By <name>". Projects from
+before this change are yours. Removing a tester moves their projects to you,
+so no work is lost. Only you can change the shared Settings.
 
 ## Good to know
 

@@ -49,9 +49,11 @@ export function registerTesterRoutes(app: Express, storage: IStorage) {
   app.delete("/api/testers/:id", requireOwner, async (req, res) => {
     const user = await tester(req.params.id, res);
     if (!user) return;
+    // Their work is kept: every project they made becomes the owner's.
+    const moved = await storage.moveFiles(user.id, req.session.userId!);
     await storage.deleteUser(user.id);
     await endSessionsOf(user.id);
-    console.log(`[testers] ${req.session.username} removed "${user.username}"`);
-    res.json({ ok: true });
+    console.log(`[testers] ${req.session.username} removed "${user.username}" (${moved} project(s) moved to the owner)`);
+    res.json({ ok: true, projectsMoved: moved });
   });
 }

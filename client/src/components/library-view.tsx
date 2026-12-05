@@ -26,6 +26,7 @@ interface LibraryFile {
   metadata?: { duration?: number };
   createdAt: string;
   media?: MediaStatus;
+  ownerName?: string; // only in the owner's view: whose project it is
 }
 
 export function LibraryView() {
@@ -198,6 +199,11 @@ export function LibraryView() {
             </CardHeader>
             
             <CardContent className="space-y-4">
+              {file.ownerName && (
+                <p className="text-xs text-gray-600" data-testid={`owner-${file.id}`}>
+                  <span className="font-medium">By</span> {file.ownerName}
+                </p>
+              )}
               <MediaExpiryNotice media={file.media} />
 
               {/* File Info */}
