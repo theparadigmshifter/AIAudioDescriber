@@ -655,7 +655,6 @@
  "Voice-over downloaded": "Locución descargada",
  "Voice-over for mixing (zip)": "Locución para mezcla (zip)",
  "1 line saved": "1 línea guardada",
- "ADA Title II: state and local governments serving 50,000+ people, including public universities, must meet WCAG 2.1 AA, which requires audio description for recorded video.": "ADA Título II: los gobiernos estatales y locales que atienden a más de 50,000 personas, incluidas las universidades públicas, deben cumplir WCAG 2.1 AA, que exige audiodescripción para video grabado.",
  "AI drafts to the Netflix style guide; your team edits, listens, approves and locks each line.": "La IA redacta según la guía de estilo de Netflix; tu equipo edita, escucha, aprueba y bloquea cada línea.",
  "Bring the SRT or Premiere transcript you already deliver. No new intake process.": "Trae el SRT o la transcripción de Premiere que ya entregas. Sin nuevo proceso de recepción.",
  "Deliverables ready today": "Entregables listos hoy",
@@ -711,5 +710,7 @@
  "Shows delivered to these stations need an AD track to count toward that quota.": "Los programas que se entregan a estas estaciones necesitan una pista de AD para contar en esa cuota.",
  "Any recorded video they publish without description puts them out of compliance: it gets described or comes down.": "Cada video grabado que publiquen sin descripción los deja fuera de cumplimiento: se describe o se retira.",
  "One more year, the same backlog: their video libraries need description too.": "Un año más, el mismo rezago: sus bibliotecas de video también necesitan descripción.",
- "What it means:": "Qué significa:"
+ "What it means:": "Qué significa:",
+ "ADA Title II: state and local governments serving 50,000+ people, including public universities, must meet WCAG 2.1 AA,": "ADA Título II: los gobiernos estatales y locales que atienden a más de 50,000 personas, incluidas las universidades públicas, deben cumplir WCAG 2.1 AA,",
+ "which requires audio description for recorded video.": "que exige audiodescripción para video grabado."
 }
