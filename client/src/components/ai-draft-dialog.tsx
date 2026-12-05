@@ -22,10 +22,12 @@ const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms
  * cast and the Netflix rules (the same drafting as "Draft all"). The writer
  * can edit it; nothing is saved until "Use this".
  */
-export function AiDraftDialog({ fileId, segment, onClose }: {
+export function AiDraftDialog({ fileId, segment, onClose, onUsed }: {
   fileId: string | number;
   segment: { id: number | string; startMs: number; endMs: number; description: string } | null;
   onClose: () => void;
+  /** Called with the saved words, so an open edit box can show them. */
+  onUsed?: (segmentId: number | string, text: string) => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [text, setText] = useState("");
@@ -74,6 +76,7 @@ export function AiDraftDialog({ fileId, segment, onClose }: {
     try {
       await apiRequest("PUT", `/api/script/${fileId}/segments/${segment.id}`, { description: text });
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+      onUsed?.(segment.id, text);
       toast({ title: "Description saved" });
       onClose();
     } catch (e) {

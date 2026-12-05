@@ -22,43 +22,84 @@ description (AD) technology turned up, and slots it into that order.
 | Price to test | **$2–4 per source minute** for studios, or **$29–49 a month** for freelancers | Dec 5, 2026 |
 | Duck control | **One slider** for how much the programme dips, with the owner's chain as the default | Dec 5, 2026 |
 | Lines too long for their gap | See "Overrun flow" in Phase 3 | Dec 5, 2026 |
+| Takes, pronunciations and ratings | Built **before Voice all** (see "Next" below) | Dec 5, 2026 |
+| Who ratings teach | **Per user** now; stored so a studio-wide default can be added later | Dec 5, 2026 |
 
 15 cps is a starting value. Phase 3 measures real spoken length from the voice
 step; that measurement, not this constant, becomes the final word on fit.
 
-## Where we are (Dec 5, 2026)
+## Where we are (Dec 5, 2026, evening)
 
-**Working in the app today (PRs #9–#20, all merged):**
+**Working in the app today (PRs #9–#22 merged; #23 waiting to merge):**
 upload with automatic transcription and speakers (Amazon Transcribe);
-import of Premiere .txt and SRT scripts by timecode (drop-frame aware);
-Cast with pictures, play-the-moment, merge and approve; AI drafts that see
-the picture, one slot at a time with a progress bar and Stop; per-line AI
-dialog and "Shorter" suggestions (never applied without the writer);
-timing checks; free voice preview (Kokoro) with speed-up within limits;
-line preview with pre/post roll and a click-to-play setting; Netflix style
-check; project zip and SRT exports; testers (accounts) page; "new version"
-notice; plain-language errors; short gaps folded; NarrateCue name.
+import of Premiere .txt and SRT scripts, which now **finds where the video
+starts by matching the script's words to the transcript** (#22); Cast with
+pictures, play-the-moment, merge and approve, now also **opened straight
+from the Library** (#23); AI drafts that see the picture, one slot at a time
+or all at once, working live again after the Claude key was replaced, and
+**errors that say which step failed** (storage, pictures or AI) with a
+reference code (#22); per-line AI dialog and "Shorter" suggestions (never
+applied without the writer); timing checks; free voice preview (Kokoro);
+line preview with a **pre/post-roll on/off** button (#23); Netflix style
+check; project zip and SRT exports; testers page; plain-language errors;
+short gaps folded; NarrateCue name.
 
-**Not built yet (the end of the journey):** voicing every line at once,
-the mix in the app, and audio/video export. The mix engine itself is built
-and tested (item 22) but has no button. Next, in three PRs:
+**Fixed in #23 (merge it to make them live):** description Save in the
+editor; AI "Use this" showing the new words when the edit box is open.
 
-- **A. Voice all** (item 20): one button, progress bar; each voiced line
-  saved privately in S3 and cached by text + voice + speed, so unchanged
-  lines are never voiced twice. Applies the overrun flow below.
-- **B. Mix and Review page** (item 22 into the app): the mix runs as a
-  background job (long programmes pass the load balancer's ~60 s limit),
-  with progress; the page plays the video with the described mix, lists
-  lines with timing, has the **one duck slider** and **Re-mix**.
-- **C. Export panel** (items 23–24): described mix WAV, description-only
-  WAV (what post houses want), described MP4 (picture copied, new sound),
-  WebVTT descriptions, plus the existing SRT and script, each with a
-  one-line "what it's for".
+**Next, in order:**
+
+1. **T. Takes, pronunciations and ratings** (owner, Dec 5: before Voice all).
+   Three small PRs:
+   - **T1. Pronunciations and takes.** A per-user Pronunciations list
+     (word or short phrase → sounds-like spelling, e.g. "bows his head" →
+     "bowz his head"). It changes **only the audio**, never the written
+     description. Every Listen is saved as a *take* (text, voice, speed,
+     pronunciations used; audio private in S3). "New take" offers what can
+     actually change the sound: speed a little up or down, another voice,
+     a pronunciation fix, or an AI rewrite the writer accepts. (The free
+     voice reads the same text the same way every time, so a plain
+     "regenerate" would sound identical.)
+   - **T2. Rate a take.** 1–5 stars, a free note, and common-mistake
+     check boxes in two groups:
+     *Voice:* mispronounced word; mispronounced name; too fast; too slow;
+     wrong emphasis or tone; sounds robotic; start or end cut off; too
+     loud or quiet next to the dialogue; runs into the dialogue; wrong
+     voice for this programme.
+     *Words:* too long for the gap; says what we can already hear;
+     interprets or guesses feelings instead of describing; names someone
+     before they're introduced; misses the key action; wrong person or
+     object; not in the present tense; wordy or repetitive.
+     Saved per user (each rating also records the studio, for later).
+   - **T3. The app learns from them.** Defaults to the voices and speeds
+     the user rates highest, and warns before reusing ones rated low.
+     "Mispronounced" ticks and notes suggest a Pronunciations entry (the
+     user confirms). AI drafts get a short "this writer's preferences"
+     note built from ticks and notes, plus a few of their best-rated
+     lines as examples. Nothing is ever rewritten without the writer.
+     When the workflow is automated later, the same data steers it.
+2. **Phase 3 A. Voice all** (item 20): one button, progress bar; each voiced
+   line saved privately in S3 and cached by text + voice + speed +
+   pronunciations, so unchanged lines are never voiced twice. Applies the
+   overrun flow below. Uses T's defaults.
+3. **Phase 3 B. Mix and Review page** (item 22 into the app): background mix
+   job with progress; the page plays the video with the described mix, lists
+   lines with timing, has the **one duck slider** and **Re-mix**. The
+   agent's research (`docs/marketing/2026-12-05-02-*`) backs this layout:
+   a timed list beside the video, click to hear in place, approve; an edit
+   resets that line to "needs review"; a final check before export.
+4. **Phase 3 C. Export panel** (items 23–24): narration-only WAV, finished
+   stereo WAV with loudness presets (US broadcast −24 LKFS, UK/EU −23 LUFS,
+   Netflix −27 LKFS dialogue-gated; to verify), MP4 with a selectable AD
+   track plus one with AD mixed in, WebVTT descriptions, SRT and script.
+   Specs: `docs/marketing/2026-12-05-06-*`.
 
 **Market work** (OpenAI marketing agent, see `docs/marketing/`): first
-research and 90-day plan done; first buyers are post-production houses
-and freelance AD writers, then US public bodies (DOJ deadlines Apr 26,
-2027 / Apr 26, 2028).
+research and 90-day plan; then six reports on Dec 5 (about $2.80–5.30):
+Library welcome text, competitor review/export screens, founder LinkedIn
+plan, translation + Spanish/LatAm (start in Spain, then Mexico), a
+12-slide CaptionLabs deck (check the VP's name: public sources differ),
+and export specs. All agent output still needs fact-checking before use.
 
 ## The most important finding: the generator never sees the picture
 

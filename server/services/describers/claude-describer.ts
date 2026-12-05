@@ -14,7 +14,10 @@ import type { DescribeRequest, DescribeResult, Describer } from "./types";
  * fallback, so it is sent without one.
  */
 export class ClaudeDescriber implements Describer {
-  private client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || process.env.AIAD_ANTHROPIC_API_KEY });
+  private client = new Anthropic({
+    // Trimmed: a key pasted with a stray space, newline or quotes is refused as "Invalid bearer token".
+    apiKey: (process.env.ANTHROPIC_API_KEY || process.env.AIAD_ANTHROPIC_API_KEY || "").trim().replace(/^["']|["']$/g, "") || undefined,
+  });
 
   async describe(req: DescribeRequest): Promise<DescribeResult> {
     const model = req.model ?? AI_MODELS.claude;

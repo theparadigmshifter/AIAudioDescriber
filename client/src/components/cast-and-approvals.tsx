@@ -97,7 +97,7 @@ export function ApprovalsBar({ fileId, videoSrc, castOpen: castOpenProp, onCastO
       <span className="flex items-center gap-1.5">
         {!r.script.needsApproval || r.script.approved ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
         {r.script.score === null
-          ? "Script: no transcription score (typed or imported)"
+          ? "Dialogue: from your imported script, so no accuracy check needed"
           : `Transcript ${pct(r.script.score)} sure (needs ${pct(r.script.threshold)})`}
         {r.script.lowLines.length > 0 && `, ${r.script.lowLines.length} line${r.script.lowLines.length === 1 ? "" : "s"} to check`}
         {r.script.needsApproval && !r.script.approved && (
@@ -507,5 +507,29 @@ function ReviewBeforeCastDialog({ fileId, open, onOpenChange, items }: {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The Cast window opened straight from the Library, without leaving it.
+ * Same window as in the editor; after approving, descriptions written before
+ * the cast are offered for review here too. Calls onDone when everything closes.
+ */
+export function LibraryCast({ fileId, onDone }: { fileId: number; onDone: () => void }) {
+  const [castOpen, setCastOpen] = useState(true);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  // The editor's own query: gives the private, time-limited video link for the "play this moment" pictures.
+  const { data: script } = useQuery<{ s3Url?: string | null }>({ queryKey: [`/api/script/${fileId}`] });
+  const { data: before } = useQuery<{ descriptions: BeforeCast[] }>({ queryKey: [`/api/files/${fileId}/descriptions-before-cast`] });
+  const waiting = before?.descriptions.length ?? 0;
+  useEffect(() => {
+    if (!castOpen && !(reviewOpen && waiting > 0)) onDone();
+  }, [castOpen, reviewOpen, waiting, onDone]);
+  return (
+    <>
+      <CastDialog fileId={fileId} open={castOpen} onOpenChange={setCastOpen} videoSrc={script?.s3Url ?? null}
+        onApproved={() => setReviewOpen(true)} />
+      <ReviewBeforeCastDialog fileId={fileId} open={reviewOpen && waiting > 0} onOpenChange={setReviewOpen} items={before?.descriptions ?? []} />
+    </>
   );
 }

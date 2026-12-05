@@ -57,6 +57,10 @@ export async function saveSegmentEdit(fileId: number, segmentId: number, edit: S
   if (!segment || segment.fileId !== fileId) return null;
 
   const updates: Partial<ScriptSegment> = {};
+  // A description slot's words live in `description`; an older editor sent them as `text`.
+  if (segment.type === "ad" && typeof edit.text === "string" && typeof edit.description !== "string") {
+    edit = { ...edit, description: edit.text, text: undefined };
+  }
   if (typeof edit.text === "string") {
     updates.originalText = edit.text;
     // A line a person has typed or corrected is no longer a machine guess.
