@@ -24,28 +24,54 @@ description (AD) technology turned up, and slots it into that order.
 | Lines too long for their gap | See "Overrun flow" in Phase 3 | Dec 5, 2026 |
 | Takes, pronunciations and ratings | Built **before Voice all** (see "Next" below) | Dec 5, 2026 |
 | Who ratings teach | **Per user** now; stored so a studio-wide default can be added later | Dec 5, 2026 |
+| Library and onboarding tone | **Warm and professional** | Dec 5, 2026 |
+| Spanish | **es-419** (neutral Latin American) is the default; **es-US** ("US Spanish", US units and English names kept) is a second option | Dec 5, 2026 |
+| Imported transcripts | **Premiere text transcript (.txt)** and SRT. The native Premiere file format waits for a later update | Dec 5, 2026 |
+| Partner deck | Generic (no partner team names), reusable on any channel; narrated version with a warm US voice | Dec 5, 2026 |
 
 15 cps is a starting value. Phase 3 measures real spoken length from the voice
 step; that measurement, not this constant, becomes the final word on fit.
 
-## Where we are (Dec 5, 2026, evening)
+## Where we are (Dec 5, 2026, late evening)
 
-**Working in the app today (PRs #9–#22 merged; #23 waiting to merge):**
-upload with automatic transcription and speakers (Amazon Transcribe);
-import of Premiere .txt and SRT scripts, which now **finds where the video
-starts by matching the script's words to the transcript** (#22); Cast with
-pictures, play-the-moment, merge and approve, now also **opened straight
-from the Library** (#23); AI drafts that see the picture, one slot at a time
-or all at once, working live again after the Claude key was replaced, and
-**errors that say which step failed** (storage, pictures or AI) with a
-reference code (#22); per-line AI dialog and "Shorter" suggestions (never
-applied without the writer); timing checks; free voice preview (Kokoro);
-line preview with a **pre/post-roll on/off** button (#23); Netflix style
-check; project zip and SRT exports; testers page; plain-language errors;
-short gaps folded; NarrateCue name.
+**Live in the app (PRs #9–#24 merged):** upload with automatic
+transcription and speakers; import of Premiere text transcripts and SRT
+(the start timecode is found by matching words); Cast from the Library or
+the editor; AI cues that look at the picture, now **only when the writer
+clicks "Create AD cue"**, with errors that name the failing step; Save
+fixed; pre/post-roll on/off; **takes and a pronunciation list (T1)**:
+"New take" offers slower, faster, another voice, fix a pronunciation, AI
+rewrite and all takes; duration fills in by itself; last-gap pictures
+fixed; NarrateCue name.
 
-**Fixed in #23 (merge it to make them live):** description Save in the
-editor; AI "Use this" showing the new words when the edit box is open.
+**Waiting for the next merge:** the home page refresh (welcome panel with
+a self-playing 5-step tour, a compact upload strip, Library cards with
+video previews and play controls, warm and professional copy).
+
+**Asked for on Dec 5 (to build next, small):**
+- **Pronunciation flow (built, in the next PR):** "Fix a pronunciation…"
+  shows the line and the saved fixes it uses ("Used on this line"); a click
+  on a saved fix starts a new one from it; "Save and make a new take"
+  closes and re-renders with the same voice and speed; the editor shows a
+  "Pronunciation" marker on lines that use a fix. Exports (SRT, script)
+  are built from the written text only, so they never contain the
+  sounds-like spelling.
+- **Regulation selling points on the home page** (ADA Title II dates, FCC
+  quarter-hours), moving later to the landing page.
+- **Logo:** agent concepts (job 9) → pick one → app header, favicon, Slack
+  workspace icon, deck.
+- **"New version building" logo:** the header logo turns into a spinner
+  while a new version is being built and deployed (needs a small read-only
+  AWS permission from the owner, or a status file the build writes).
+- **Editor, video panel:** a resize handle on the video; a "Video
+  details" tab in Playback Info (frame rate, resolution, audio channels and
+  layout, embedded subtitle tracks, from ffprobe at upload); a current
+  language indicator in the editor header.
+- **Planned:** subtitle playback on the editor video (SRT/WebVTT tracks,
+  on/off); a multi-language switch in the editor once Phase 5 adds
+  languages (es-419, es-US).
+- **Agent results in Slack:** every agent report is posted to the research
+  channel with Claude's comments, plus an index page in `docs/marketing/`.
 
 **Next, in order:**
 
@@ -98,7 +124,7 @@ editor; AI "Use this" showing the new words when the edit box is open.
 research and 90-day plan; then six reports on Dec 5 (about $2.80–5.30):
 Library welcome text, competitor review/export screens, founder LinkedIn
 plan, translation + Spanish/LatAm (start in Spain, then Mexico), a
-12-slide CaptionLabs deck (check the VP's name: public sources differ),
+12-slide partner deck (VP confirmed by the owner; slides now generic and narrated, `docs/marketing/deck/`),
 and export specs. All agent output still needs fact-checking before use.
 
 ## The most important finding: the generator never sees the picture
@@ -686,6 +712,17 @@ programme alongside the quality gain on the golden set.
 
 ### Phase 5 — Captions and localization (from VideoTranscriptPro + TranslationPro)
 
+**Spanish plan (Dec 5, agent job 7, `docs/marketing/2026-12-05-07b-*`):**
+default **es-419** (neutral Latin American); a second **es-US** writing
+profile for US projects (US units, local terms, English names said
+naturally). Both get rows in the one per-language rate table in
+`shared/constants.ts`; start at about 150 words a minute as a draft
+warning, then measure the real rendered voice. Netflix and Apple already
+list Latin American Spanish AD on titles; no rule forces one tag, so the
+writer matches the programme's Spanish and confirms the tag with the
+buyer. Audition voices with Spanish-speaking blind and low-vision
+reviewers before promising synthetic narration.
+
 Owner's idea (Dec 5, 2026). The "Replit project ideas review" chat ranked a
 **merged transcriber + translation workbench** as the strongest of four old
 Replit projects. This app already does the hard half: private media,
@@ -794,6 +831,42 @@ but a first cut can use the free Kokoro voice from Phase 1.5.
     happening and why it matters for blind and low-vision viewers. Every
     step is pre-computed, so the demo costs nothing to run and never fails
     live in front of an audience.
+
+### Sales — from first visit to paying studio (planned Dec 5, 2026)
+
+A **sell chain**, each step measurable:
+
+1. **Landing page** (public, separate from the app): the problem in one
+   line; the deadlines that create demand (ADA Title II: Apr 26, 2027 and
+   Apr 26, 2028; FCC: 87.5 described hours a quarter, more markets Jan 1,
+   2027); the 7-minute narrated demo; a short "how it works"; price to
+   test; trust (human approves every line, private storage, no training on
+   client media).
+2. **Calls to action**, in order of commitment: *Watch the demo* → *Get
+   the deadline checklist* (email capture) → *Request a demo* (calendar
+   booking) → *Start a pilot* → *Subscribe*.
+3. **Nurture:** 3–5 emails after the checklist (deadlines, a before/after
+   clip, a case study once there is one, pilot offer).
+4. **Pilot → paid:** the 3-week pilot and scorecard from the deck; then a
+   studio plan ($2–4 per source minute) or a freelancer plan ($29–49 a
+   month).
+5. **Billing:** Stripe Checkout and customer portal when the first paid
+   customer is ready (not before).
+
+**A sales agent** (a second OpenAI agent, like the marketing one, with the
+same limits: no client media, no keys, no emails sent by itself):
+- chats with visitors on the landing page (answers from an approved FAQ,
+  books demos, hands off to the founder);
+- drafts customer-service replies for the founder to approve;
+- works with the marketing agent on sales emails and the nurture sequence;
+- keeps a simple lead list (name, company, stage, next step) the founder
+  owns.
+
+**Also worth planning:** a one-page "AD deadline checklist" PDF as the
+email magnet; a pricing page; a short security and privacy page (buyers
+in government ask first); case-study template after the first pilot;
+consistent UTM links so we know which channel works; LinkedIn posts from
+the founder profile drafts (job 8).
 
 ### Ideas parked (worth knowing, not worth building yet)
 

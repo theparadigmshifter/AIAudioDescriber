@@ -18,7 +18,7 @@ const SLIDES: Slide[] = [
   {
     icon: Upload,
     title: "Upload your video",
-    body: "Add a video, and if you have one, its captions (.srt) or a Premiere transcript.",
+    body: "Add a video, and if you have one, its captions (.srt) or a Premiere text transcript (.txt).",
     art: () => (
       <div className="flex h-full items-center justify-center gap-4">
         <div className="tour-pop flex h-28 w-40 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20">

@@ -38,6 +38,10 @@ async function icon(name, color, size = 256) {
   pres.company = "NarrateCue";
   pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
   const C = pres.SchemeColor;
+  // Keep every slide, to attach its narration at the end.
+  const allSlides = [];
+  const addSlide0 = pres.addSlide.bind(pres);
+  pres.addSlide = (o) => { const sl = addSlide0(o); allSlides.push(sl); return sl; };
 
   // ---------- Layouts ----------
   pres.defineSlideMaster({
@@ -123,7 +127,7 @@ async function icon(name, color, size = 256) {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Why audio description" });
     T(s, "Built on the captions you already make", "Your timed caption file tells NarrateCue exactly where the gaps are");
     const steps = [
-      ["LuCaptions", "Your captions", "SRT or a Premiere transcript, or automatic transcription"],
+      ["LuCaptions", "Your captions", "SRT or a Premiere text transcript (.txt), or automatic transcription"],
       ["LuWandSparkles", "Drafts for each gap", "Written to the Netflix AD Style Guide and timed to fit"],
       ["LuUserCheck", "Your writer approves", "Edit, listen back and approve every line"],
       ["LuFileText", "Ready to hand off", "Approved script and timed text for finishing"],
@@ -172,10 +176,10 @@ async function icon(name, color, size = 256) {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The product" });
     T(s, "What your writers can use today", "From recorded video to a human-approved description script");
     const rows = [
-      ["LuUpload", "Bring the video and its timing", "Automatic transcription with speaker labels, or import SRT or a Premiere transcript"],
+      ["LuUpload", "Bring the video and its timing", "Automatic transcription with speaker labels, or import SRT or a Premiere text transcript (.txt)"],
       ["LuUsers", "Name the cast from the picture", "Faces from the video, so drafts say who, not “a man”"],
-      ["LuWandSparkles", "AI drafts for every gap", "Guided by the Netflix Audio Description Style Guide v2.5"],
-      ["LuHeadphones", "Check fit and listen back", "Each line timed against its gap, with a voice preview"],
+      ["LuWandSparkles", "Ask AI for a cue, gap by gap", "It reads the frames and drafts to the Netflix AD Style Guide v2.5"],
+      ["LuHeadphones", "Listen in context, then fine-tune", "Pre- and post-roll, slower or faster takes, other voices, pronunciation fixes"],
       ["LuUserCheck", "Approve, then export", "Nothing ships until a person approves it"],
     ];
     for (let i = 0; i < rows.length; i++) {
@@ -200,22 +204,22 @@ async function icon(name, color, size = 256) {
   // 6. Today vs next
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The product" });
-    T(s, "Today’s handoff, and what’s next", "The pilot runs on what ships today; finished audio is in development");
+    T(s, "Today’s handoff, and what’s next", "The pilot runs on what ships today; the rest is on the roadmap");
     const cols = [
-      ["Ready today", HEX.green, "LuCircleCheck", ["Approved description script", "Timed text and caption-style exports", "Line-by-line voice preview for review"]],
-      ["Coming soon", HEX.blue, "LuClock", ["Mixed audio and video exports at broadcast loudness", "WebVTT description tracks for web players", "Translation of approved scripts, starting with Spanish"]],
+      ["Ready today", HEX.green, "LuCircleCheck", ["Approved description script", "Timed text and caption-style exports", "Voice preview, takes and a pronunciation list", "Pre- and post-roll listening in context"]],
+      ["Coming soon", HEX.blue, "LuClock", ["Mixed audio and video exports at broadcast loudness", "WebVTT description tracks for web players", "Ratings that teach the voice each writer’s taste", "Spanish for Latin America (es-419), plus a US Spanish option"]],
     ];
     for (let c = 0; c < 2; c++) {
       const x = 0.6 + c * 6.15;
       card(s, `${cols[c][0]} column`, x, 2.1, 5.95, 4.5);
       text(s, `${cols[c][0]} heading`, cols[c][0], { x: x + 0.4, y: 2.35, w: 5, h: 0.6, fontSize: 24, bold: true, color: c === 0 ? C.accent3 : C.accent2, valign: "middle" });
-      for (let i = 0; i < 3; i++) {
-        const y = 3.25 + i * 1.05;
-        await iconDot(s, `${cols[c][0]} item ${i + 1}`, cols[c][2], x + 0.4, y, 0.55, cols[c][1]);
-        text(s, `${cols[c][0]} item ${i + 1} text`, cols[c][3][i], { x: x + 1.2, y, w: 4.4, h: 0.85, fontSize: 17, valign: "middle" });
+      for (let i = 0; i < 4; i++) {
+        const y = 3.15 + i * 0.84;
+        await iconDot(s, `${cols[c][0]} item ${i + 1}`, cols[c][2], x + 0.4, y + 0.08, 0.5, cols[c][1]);
+        text(s, `${cols[c][0]} item ${i + 1} text`, cols[c][3][i], { x: x + 1.15, y, w: 4.5, h: 0.66, fontSize: 16, valign: "middle" });
       }
     }
-    s.addNotes("Today the handoff is an approved script plus timed text. A finished, mixed track needs a separate finishing step for now. For the pilot, if a listening sample is wanted, agree up front who records and mixes it. Mixed exports, WebVTT description tracks and translation are on the roadmap; we would validate mixed exports against your delivery specs before you sell them.");
+    s.addNotes("Today the handoff is an approved script plus timed text. Writers can already fine-tune each line's voice: slower or faster takes, other voices, and a pronunciation list that changes only the sound, never the written text. A finished, mixed track needs a separate finishing step for now. For the pilot, if a listening sample is wanted, agree up front who records and mixes it. Mixed exports, WebVTT description tracks, per-writer ratings and translation into neutral Latin American Spanish (es-419, with a US Spanish variant that keeps US units) are on the roadmap; we would validate mixed exports against your delivery specs before you sell them.");
   }
 
   // 7. Workflow
@@ -224,7 +228,7 @@ async function icon(name, color, size = 256) {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Working together" });
     T(s, "How files and decisions move", "A simple file handoff, with your team holding final approval");
     const steps = [
-      ["1", "Intake", "Your team", "Pick a picture-locked video and share its SRT or transcript", HEX.blue],
+      ["1", "Intake", "Your team", "Pick a picture-locked video and share its SRT or text transcript", HEX.blue],
       ["2", "Draft", "NarrateCue", "Uses the timed dialogue and named cast to draft lines for the gaps", HEX.blue],
       ["3", "Review", "Your writer", "Corrects, checks timing by ear and approves every line", HEX.orange],
       ["4", "Finish", "Agreed finishing owner", "Records or sources narration, mixes and checks delivery specs", HEX.blue],
@@ -346,6 +350,10 @@ async function icon(name, color, size = 256) {
     }
     s.addNotes("Can we agree today on who owns the pilot and when to hold the kickoff? I'll bring a short demo, the file checklist and a draft scorecard. At the results review we either move to a paid trial, adjust the scope, or stop, based on what the team measured.");
   }
+
+  // Narration (one clip per slide), placed just off the slide's right edge so it never shows.
+  const VO = process.env.VO_DIR;
+  if (VO) allSlides.forEach((sl, i) => sl.addMedia({ type: "audio", path: `${VO}/slide-${String(i + 1).padStart(2, "0")}.mp3`, x: 13.45, y: 6.9, w: 0.4, h: 0.4, objectName: "Narration" }));
 
   const out = path.resolve(OUT);
   await pres.writeFile({ fileName: out });

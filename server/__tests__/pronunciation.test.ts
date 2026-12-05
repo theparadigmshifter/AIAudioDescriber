@@ -1,4 +1,4 @@
-import { applyPronunciations } from "@shared/pronunciation";
+import { applyPronunciations, pronunciationsIn } from "@shared/pronunciation";
 
 describe("pronunciations (audio only)", () => {
   const list = [
@@ -16,5 +16,11 @@ describe("pronunciations (audio only)", () => {
 
   it("leaves text alone with no list", () => {
     expect(applyPronunciations("A man bows.", [])).toBe("A man bows.");
+  });
+
+  it("lists only the fixes a line really uses (longer phrase wins)", () => {
+    expect(pronunciationsIn("Mike bows his head.", list).map((p) => p.word)).toEqual(["bows his head"]);
+    expect(pronunciationsIn("Bows his head, then ties two bows.", list).map((p) => p.word)).toEqual(["bows", "bows his head"]);
+    expect(pronunciationsIn("Elbows on the table.", list)).toEqual([]);
   });
 });
