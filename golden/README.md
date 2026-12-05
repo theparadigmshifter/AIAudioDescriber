@@ -25,9 +25,27 @@ npm run golden                      # dry run: what would be drafted, and estima
 npm run golden -- --yes             # draft with Haiku and Opus, and score
 npm run golden -- --yes --limit 5   # just the first 5 description gaps (cheap trial)
 npm run golden -- --yes --judge     # also have a third model rate closeness to the reference
+npm run golden -- --models fast,best,gemini   # add Gemini watching the video (roadmap item 9)
 ```
 
-Nothing is spent without `--yes`. Needs `ANTHROPIC_API_KEY`; the first run
+`--models` takes `fast` (Haiku), `best` (Opus), `gemini` (both Gemini
+variants), `gemini-whole` or `gemini-window`:
+
+- **gemini-whole:** Gemini sees the whole film for every gap. Best sense of
+  who is who; every gap pays for the whole film, so it runs at low picture
+  resolution by default (about $5.40 for Elephants Dream).
+- **gemini-window:** only ±20 seconds around each gap (`AI_GEMINI_WINDOW_SECONDS`),
+  at default resolution (about $1.40).
+- `--gemini-resolution low|default` overrides both.
+
+Gemini needs `GEMINI_API_KEY` and network access to
+`generativelanguage.googleapis.com`. The model is `AI_GEMINI_MODEL`
+(default `gemini-3.8-flash`, to be confirmed). Its price in
+`server/config/ai-models.ts` is not yet checked against Google's page.
+
+Nothing is spent without `--yes`. Needs `ANTHROPIC_API_KEY` (in Claude Code
+cloud sessions, name it `AIAD_ANTHROPIC_API_KEY`: the platform keeps
+`ANTHROPIC_*` names for itself); the first run
 also uses OpenAI (Whisper, a few cents) to transcribe the clip's dialogue,
 and keeps the transcript in `golden/.cache/`.
 

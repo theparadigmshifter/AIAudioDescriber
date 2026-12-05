@@ -36,6 +36,19 @@ export const AI_MODELS = {
   claudeFor(tier: ClaudeTier | string | null | undefined): string {
     return tier === "best" ? this.claudeBest : this.claude;
   },
+  /**
+   * Gemini model for the whole-video comparison (roadmap item 9). Golden set
+   * only; not wired into the app. Owner to confirm the model against Google's
+   * live pricing page before the first paid run.
+   */
+  get gemini(): string {
+    return process.env.AI_GEMINI_MODEL || "gemini-3.8-flash";
+  },
+  /** Seconds of film either side of a gap in the "window" variant. */
+  get geminiWindowSeconds(): number {
+    const n = Number(process.env.AI_GEMINI_WINDOW_SECONDS);
+    return Number.isFinite(n) && n > 0 ? n : 20;
+  },
   /** Claude effort: low | medium | high | xhigh | max. Lower is cheaper and faster. */
   get claudeEffort(): "low" | "medium" | "high" | "xhigh" | "max" {
     const e = process.env.AI_CLAUDE_EFFORT;
@@ -52,7 +65,19 @@ export const TOKEN_PRICES_USD_PER_MILLION: Record<string, { input: number; outpu
   "claude-opus-5-5": { input: 4, output: 20 },
   "claude-sonnet-5-5": { input: 2, output: 10 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5 },
+  // NOT VERIFIED against Google's pricing page (its host is not reachable from
+  // the build environment). Standard price from Jan 1, 2027 per a search
+  // snippet; an introductory $0.75 / $3.75 is reported until Dec 31, 2026.
+  // Using the higher figure keeps estimates on the safe side.
+  "gemini-3.8-flash": { input: 1.5, output: 7.5 },
 };
+
+/**
+ * Tokens Gemini counts per second of video (picture at 1 frame/s plus sound).
+ * From Google's video docs as last read (about 258 per frame at default
+ * resolution, 66 at low, plus 32 for audio); verify when the docs are reachable.
+ */
+export const GEMINI_VIDEO_TOKENS_PER_SECOND = { default: 290, low: 98 } as const;
 
 /** Estimated cost of one call, or null if the model has no price on file. */
 export function estimateCostUsd(model: string, inputTokens: number, outputTokens: number): number | null {

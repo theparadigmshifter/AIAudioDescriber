@@ -85,3 +85,14 @@ test("Claude: a refusal is reported, not turned into an empty description", asyn
   anthropicCreate.mockResolvedValue({ stop_reason: "refusal", stop_details: { explanation: "policy" }, model: "claude-opus-5-5", content: [], usage: { input_tokens: 1, output_tokens: 0 } });
   await expect(new ClaudeDescriber().describe(req)).rejects.toThrow("declined");
 });
+
+test("Claude: reads AIAD_ANTHROPIC_API_KEY when ANTHROPIC_API_KEY is not set", () => {
+  const Anthropic = jest.requireMock("@anthropic-ai/sdk").default as jest.Mock;
+  const saved = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  process.env.AIAD_ANTHROPIC_API_KEY = "alt";
+  new ClaudeDescriber();
+  expect(Anthropic.mock.calls.at(-1)[0]).toEqual({ apiKey: "alt" });
+  delete process.env.AIAD_ANTHROPIC_API_KEY;
+  if (saved) process.env.ANTHROPIC_API_KEY = saved;
+});

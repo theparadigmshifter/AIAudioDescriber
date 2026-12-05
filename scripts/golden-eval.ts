@@ -4,6 +4,8 @@
  *   npm run golden                     dry run: plan and estimated cost (spends nothing)
  *   npm run golden -- --yes            draft with each model and score
  *   options: --clip <id>  --limit <n>  --models fast,best  --judge
+ *   --models also takes gemini (both Gemini variants), gemini-whole, gemini-window;
+ *   --gemini-resolution low|default overrides the per-variant default.
  *
  * Drafts use the same prompt, frames and cast as the app; nothing is saved
  * to any project. Results go to golden/results/.
@@ -16,8 +18,10 @@ import { fileURLToPath, pathToFileURL } from "url";
 import type { Character } from "@shared/characters";
 import type { ScriptSegment } from "@shared/schema";
 import { parseCues, type Cue } from "@shared/subtitles";
-import { AI_MODELS, estimateCostUsd, type ClaudeTier } from "../server/config/ai-models";
+import { AI_MODELS, estimateCostUsd } from "../server/config/ai-models";
 import { ClaudeDescriber } from "../server/services/describers/claude-describer";
+import { GeminiVideoDescriber, gapLocation, type GeminiVideoFile } from "../server/services/describers/gemini-video";
+import { estimateTokens, runnersFor, windowFor } from "../server/golden/runners";
 import { framesForGap, type GapFrame } from "../server/services/frames";
 import { buildPrompt } from "../server/services/gap-describer";
 import { ESTIMATE, judgePrompt, parseJudge, scoreDraft, type DraftScore } from "../server/golden/score";
@@ -53,7 +57,8 @@ function args() {
     judge: a.includes("--judge"),
     clip: val("--clip"),
     limit: val("--limit") ? Number(val("--limit")) : undefined,
-    tiers: (val("--models") ?? "fast,best").split(",").map((t) => t.trim()) as ClaudeTier[],
+    models: (val("--models") ?? "fast,best").split(",").map((t) => t.trim()).filter(Boolean),
+    geminiResolution: val("--gemini-resolution") as "low" | "default" | undefined,
   };
 }
 
@@ -110,7 +115,11 @@ async function main() {
   const manifest = JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8")) as { clips: Clip[] };
   const clips = manifest.clips.filter((c) => !opt.clip || c.id === opt.clip);
   if (!clips.length) throw new Error(`No clip "${opt.clip}" in golden/manifest.json`);
-  const models = opt.tiers.map((t) => AI_MODELS.claudeFor(t));
+  if (opt.geminiResolution && opt.geminiResolution !== "low" && opt.geminiResolution !== "default") {
+    throw new Error("--gemini-resolution must be low or default");
+  }
+  const runners = runnersFor(opt.models, opt.geminiResolution);
+  const models = runners.map((r) => r.label);
 
   for (const clip of clips) {
     const allCues = parseCues(readFileSync(join(ROOT, clip.reference), "utf8")).filter((c) => !(clip.skipCues ?? []).includes(c.index));
@@ -119,10 +128,17 @@ async function main() {
     // Plan and estimate.
     console.log(`\n${clip.title}: ${cues.length} description gaps × ${models.length} model(s): ${models.join(", ")}`);
     let total = 0;
-    for (const m of models) {
-      const per = estimateCostUsd(m, ESTIMATE.inputTokensPerGap, ESTIMATE.outputTokensPerGap) ?? 0;
-      console.log(`  ${m}: about ${usd(per * cues.length)}`);
-      total += per * cues.length;
+    for (const r of runners) {
+      let cost = 0;
+      let priced = true;
+      for (const cue of cues) {
+        const t = estimateTokens(r, cue, clip.video.durationMs);
+        const c = estimateCostUsd(r.model, t.input, t.output);
+        if (c === null) priced = false;
+        cost += c ?? 0;
+      }
+      console.log(`  ${r.label}: ${priced ? `about ${usd(cost)}` : "no price on file for this model (add it in server/config/ai-models.ts)"}`);
+      total += cost;
     }
     if (opt.judge) {
       const j = (estimateCostUsd(AI_MODELS.judge, ESTIMATE.judgeInputTokens, ESTIMATE.judgeOutputTokens) ?? 0) * cues.length * models.length;
@@ -139,33 +155,55 @@ async function main() {
 
     const video = await ensureVideo(clip);
     const dialogue = await ensureDialogue(clip, video);
-    const describer = new ClaudeDescriber();
+    const needsClaude = runners.some((r) => r.kind === "claude") || opt.judge;
+    const describer = needsClaude ? new ClaudeDescriber() : null;
+    const gemini = runners.some((r) => r.kind === "gemini") ? new GeminiVideoDescriber() : null;
+    let geminiFile: GeminiVideoFile | null = null;
+    if (gemini) {
+      console.log("Uploading the clip to Gemini (once per run)…");
+      geminiFile = await gemini.uploadVideo(video, clip.id);
+    }
     const results: Result[] = [];
     let spent = 0;
 
+    try {
     for (const cue of cues) {
       const { rows, slot } = rowsFor(dialogue, cue);
       const gapSeconds = (cue.endMs - cue.startMs) / 1000;
       const { system, text } = buildPrompt(rows, slot, gapSeconds, clip.audience, clip.cast ?? []);
+      const videoPrompt = gemini ? buildPrompt(rows, slot, gapSeconds, clip.audience, clip.cast ?? [], "video") : null;
       let frames: GapFrame[] = [];
-      try {
-        frames = await framesForGap(video, cue.startMs, cue.endMs, clip.video.durationMs);
-      } catch (e) {
-        console.warn(`cue ${cue.index}: frames failed`, e);
+      if (runners.some((x) => x.kind === "claude")) {
+        try {
+          frames = await framesForGap(video, cue.startMs, cue.endMs, clip.video.durationMs);
+        } catch (e) {
+          console.warn(`cue ${cue.index}: frames failed`, e);
+        }
       }
       const r: Result = { cue: cue.index, startMs: cue.startMs, endMs: cue.endMs, reference: cue.text, drafts: {} };
-      for (const model of models) {
+      for (const runner of runners) {
+        const model = runner.label;
         try {
-          const out = await describer.describe({
-            system, text, model,
-            frames: frames.map((f) => ({ label: `Frame at ${(f.ms / 1000).toFixed(1)}s (${f.role})`, jpeg: f.jpeg })),
-          });
-          const costUsd = estimateCostUsd(out.model, out.inputTokens, out.outputTokens);
+          let out;
+          if (runner.kind === "gemini") {
+            const window = runner.variant === "window" ? windowFor(cue, clip.video.durationMs) : undefined;
+            out = await gemini!.describe({
+              file: geminiFile!, model: runner.model, window, mediaResolution: runner.resolution,
+              system: videoPrompt!.system, text: `${gapLocation(cue, window)}\n\n${videoPrompt!.text}`,
+            });
+          } else {
+            out = await describer!.describe({
+              system, text, model: runner.model,
+              frames: frames.map((f) => ({ label: `Frame at ${(f.ms / 1000).toFixed(1)}s (${f.role})`, jpeg: f.jpeg })),
+            });
+          }
+          // Providers may answer with a dated version name; fall back to the configured name's price.
+          const costUsd = estimateCostUsd(out.model, out.inputTokens, out.outputTokens) ?? estimateCostUsd(runner.model, out.inputTokens, out.outputTokens);
           spent += costUsd ?? 0;
           const entry: Result["drafts"][string] = { model: out.model, text: out.text, score: scoreDraft(out.text, cue.text, cue.endMs - cue.startMs, clip.audience), costUsd };
           if (opt.judge) {
             const jp = judgePrompt(cue.text, out.text, gapSeconds);
-            const j = await describer.describe({ ...jp, frames: [], model: AI_MODELS.judge, maxTokens: 2000 });
+            const j = await describer!.describe({ ...jp, frames: [], model: AI_MODELS.judge, maxTokens: 2000 });
             spent += estimateCostUsd(j.model, j.inputTokens, j.outputTokens) ?? 0;
             entry.judge = parseJudge(j.text);
           }
@@ -176,6 +214,9 @@ async function main() {
       }
       results.push(r);
       console.log(`cue ${cue.index} (${clock(cue.startMs)}) done; spent so far ${usd(spent)}`);
+    }
+    } finally {
+      if (gemini && geminiFile) await gemini.deleteVideo(geminiFile).catch(() => console.warn("Could not delete the Gemini upload; Google removes it within about 48 hours."));
     }
 
     mkdirSync(RESULTS, { recursive: true });

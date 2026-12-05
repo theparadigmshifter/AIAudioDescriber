@@ -214,7 +214,14 @@ programme alongside the quality gain on the golden set.
 9. **new** Evaluate one alternative that takes whole video natively (e.g.
    Gemini) on two or three real clips, side by side with frames-to-GPT.
    Decide on evidence, not on a vendor page.
-   📋 Plan (agreed 2026-12-05, not started):
+   🟡 Built Dec 5, 2026, not yet run: `server/services/describers/gemini-video.ts`
+   (plain REST calls, no new library; uploads once, asks per gap; whole-film
+   and ±20 s window variants; text kept exactly as written; safety blocks
+   are errors, never empty drafts). `npm run golden -- --models gemini`
+   prices it first: about $5.40 whole film (low resolution) and $1.40
+   window for Elephants Dream. Not wired into the app. Still to come: the
+   owner decisions below, then the run.
+   📋 Plan (agreed 2026-12-05):
    - **Owner decisions first:** a Gemini API key (Google AI Studio free
      tier is fine for Elephants Dream, but free-tier input may be used by
      Google to improve its products, so client footage goes through a
@@ -234,9 +241,11 @@ programme alongside the quality gain on the golden set.
      clips; side-by-side report of Gemini vs Claude Haiku vs Claude Opus
      on fit, Netflix style, character naming and cost per minute.
    - **Decide:** wire Gemini into the app only if it wins.
-   - **Blocked on:** the first golden run (needs `ANTHROPIC_API_KEY` and
-     a corrected `AWS_ACCESS_KEY_ID` in a fresh session; S3 bucket is in
-     us-east-2).
+   - **Blocked on:** the first golden run. S3 checked healthy Dec 5 (write,
+     presigned read, anonymous read refused). The Claude key never reaches
+     cloud sessions under the name `ANTHROPIC_API_KEY` (the platform keeps
+     `ANTHROPIC_*` for itself); the app now also reads
+     `AIAD_ANTHROPIC_API_KEY`.
 10. **new** A small "golden set": 3–5 short clips you have described
     professionally. Public starting point found: a timed audio description
     of the open Blender film *Elephants Dream* (description CC BY 4.0, film

@@ -48,7 +48,19 @@ function frameLabel(f: GapFrame, gapStartMs: number): string {
   return `Frame at ${seconds(f.ms)}s (${seconds(f.ms - gapStartMs)}s into the gap), ${where}:`;
 }
 
-export function buildPrompt(rows: ScriptSegment[], slot: ScriptSegment, gapSeconds: number, audience = "general", characters: Character[] = []) {
+/**
+ * `media` says what the model is given: still frames (Claude, OpenAI) or the
+ * video itself (Gemini, golden-set comparison). Only the paragraph about what
+ * it is looking at changes; the Netflix rules, cast and length limit are the same.
+ */
+export function buildPrompt(
+  rows: ScriptSegment[],
+  slot: ScriptSegment,
+  gapSeconds: number,
+  audience = "general",
+  characters: Character[] = [],
+  media: "frames" | "video" = "frames",
+) {
   const idx = rows.findIndex((r) => r.id === slot.id);
   const line = (r: ScriptSegment) => `[${seconds(r.startMs)}s] ${r.speaker ? r.speaker + ": " : ""}${r.originalText}`;
   const dialogueBefore = rows.slice(0, idx).filter((r) => r.type === "dialog").slice(-3).map(line);
@@ -65,13 +77,17 @@ export function buildPrompt(rows: ScriptSegment[], slot: ScriptSegment, gapSecon
     NetflixADValidator.generateNetflixCompliantPrompt({
       genre: audience === "children" ? "children" : "general",
       duration: gapSeconds,
-      sceneDescription: "Shown in the frames.",
+      sceneDescription: media === "video" ? "Shown in the video." : "Shown in the frames.",
       knownCharacters: characters.length ? characters.map((c) => c.name) : speakers,
     }) +
     `
 
-You are given still frames from the video. Describe only what the frames
-show happening in the gap; frames marked BEFORE or AFTER are context only.
+${media === "video"
+  ? `You are given the video itself, picture and sound. Describe only what is
+seen on screen between the gap's start and end times; everything before and
+after is context only.`
+  : `You are given still frames from the video. Describe only what the frames
+show happening in the gap; frames marked BEFORE or AFTER are context only.`}
 Do not invent names: use a name only if the cast list below or the dialogue
 makes it clear who is on screen; otherwise describe the person briefly.
 Speaker names in the dialogue are for identification only: a name from the
