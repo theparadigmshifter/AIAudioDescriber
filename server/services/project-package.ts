@@ -71,5 +71,5 @@ export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Dat
     ],
     now,
   );
-  return { name: `${base}.project.zip`, zip };
+  return { name: `${base}.zip`, zip };
 }

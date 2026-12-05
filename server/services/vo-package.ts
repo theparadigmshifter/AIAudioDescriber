@@ -2,7 +2,7 @@
  * "Voice-over for mixing": the description voice-over as files an editor can
  * mix by hand (Premiere, Pro Tools, Audition…). Built on request; nothing is stored.
  *
- *   <name>.ad-vo.full.wav   one track as long as the program: every line already
+ *   <name>_AD_full-track.wav one track as long as the program: every line already
  *                           placed at its time. Drop it at 00:00:00:00 and mix.
  *   lines/NNN_<start>.wav   each line on its own, named by its start time
  *   cue-sheet.csv           line, start, end, length, fits, status, take, voice, text
@@ -76,7 +76,7 @@ export function buildVoPackage(file: File, lines: VoLine[], programEndMs: number
     entries.push({ name, data: l.wav! });
   });
   const track = placeLines(voiced.map((l) => ({ startMs: l.row.startMs, wav: l.wav! })), programEndMs);
-  if (track) entries.unshift({ name: `${base}.ad-vo.full.wav`, data: track.wav });
+  if (track) entries.unshift({ name: `${base}_AD_full-track.wav`, data: track.wav });
 
   const header = ["line", "file", "start", "end", "start_ms", "end_ms", "gap_ms", "voice_ms", "fits", "status", "audio", "voice", "text"];
   const rows = lines.map((l, i) => [
@@ -98,7 +98,7 @@ export function buildVoPackage(file: File, lines: VoLine[], programEndMs: number
     `Made ${now.toISOString()} by NarrateCue. Times are from the start of the program.`,
     "",
     "HOW TO USE IT",
-    `  Easiest: put ${base}.ad-vo.full.wav on its own track at 00:00:00:00. Every line is already in place.`,
+    `  Easiest: put ${base}_AD_full-track.wav on its own track at 00:00:00:00. Every line is already in place.`,
     "  Or place the files in lines/ yourself: each name starts with its start time (hours-minutes-seconds.milliseconds).",
     "  cue-sheet.csv lists every line with its times, status and text (opens in Excel or Google Sheets).",
     track ? `  Audio: WAV, 16-bit, mono, ${track.sampleRate} Hz. The voice is not yet mixed or ducked under the program sound.` : "  No line has audio yet.",
@@ -112,6 +112,5 @@ export function buildVoPackage(file: File, lines: VoLine[], programEndMs: number
   ].join("\r\n");
   entries.push({ name: "README.txt", data: readme });
 
-  const stamp = now.toISOString().slice(0, 10);
-  return { name: `${base}.ad-vo.${stamp}.zip`, zip: buildZip(entries, now) };
+  return { name: `${base}_AD_voice-over.zip`, zip: buildZip(entries, now) };
 }
