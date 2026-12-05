@@ -214,6 +214,29 @@ programme alongside the quality gain on the golden set.
 9. **new** Evaluate one alternative that takes whole video natively (e.g.
    Gemini) on two or three real clips, side by side with frames-to-GPT.
    Decide on evidence, not on a vendor page.
+   📋 Plan (agreed 2026-12-05, not started):
+   - **Owner decisions first:** a Gemini API key (Google AI Studio free
+     tier is fine for Elephants Dream, but free-tier input may be used by
+     Google to improve its products, so client footage goes through a
+     paid key only); which Gemini model (check the live pricing page
+     together, online figures conflict); allowing Google's Gemini API host
+     in this environment's network list.
+   - **Build:** a Gemini describer next to the Claude and OpenAI ones in
+     `server/services/describers/`. Uploads the clip once (Files API),
+     then asks for each gap by timestamp, with the same Netflix v2.5
+     rules, cast list and speaking-rate constant. Text is kept exactly
+     as the model wrote it.
+   - **Two variants:** (A) whole film in view for every gap (best sense
+     of who is who, dearer); (B) a trimmed window of about ±20 s around
+     each gap (Gemini can clip by start/end offset; cheaper).
+   - **Score:** `npm run golden -- --models gemini` (dry run shows the
+     cost first). Elephants Dream plus 2–3 of the owner's professional
+     clips; side-by-side report of Gemini vs Claude Haiku vs Claude Opus
+     on fit, Netflix style, character naming and cost per minute.
+   - **Decide:** wire Gemini into the app only if it wins.
+   - **Blocked on:** the first golden run (needs `ANTHROPIC_API_KEY` and
+     a corrected `AWS_ACCESS_KEY_ID` in a fresh session; S3 bucket is in
+     us-east-2).
 10. **new** A small "golden set": 3–5 short clips you have described
     professionally. Public starting point found: a timed audio description
     of the open Blender film *Elephants Dream* (description CC BY 4.0, film
