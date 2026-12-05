@@ -6,12 +6,14 @@
  *   <name>.full.srt         dialogue and descriptions together
  *   <name>.transcript.txt   readable descriptive transcript
  *   <name>.script.json      the full script (times in milliseconds), for re-import later
+ *   <name>.characters.txt   the cast list (names, looks, when named)
  *   README.txt              what's inside, and a quick count
  */
 import { AD_TIMING } from "@shared/constants";
 import type { File, ScriptSegment } from "@shared/schema";
 import { buildDescriptiveTranscript, buildSrt, toEditorSegment } from "@shared/script";
 import { buildZip } from "./zip";
+import { characterSheet } from "@shared/characters";
 
 /** A safe file name: letters, digits, dash, underscore (no dots, so never hidden). */
 export function packageBaseName(filename: string): string {
@@ -28,6 +30,7 @@ export function buildScriptJson(file: File, rows: ScriptSegment[]) {
     audience: file.audience,
     segments: rows.map(toEditorSegment),
     speakers: file.speakerSegments || [],
+    characters: file.characters ?? [],
     exportedAt: new Date().toISOString(),
     format: "json",
   };
@@ -50,6 +53,7 @@ export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Dat
     `  ${base}.full.srt        dialogue and descriptions together; descriptions start with [AD]`,
     `  ${base}.transcript.txt  readable descriptive transcript for review`,
     `  ${base}.script.json     the full script, times in milliseconds (keep this to re-open the project later)`,
+    `  ${base}.characters.txt  the cast list: names, looks, and when each name is first used`,
     "",
   ].join("\n");
 
@@ -62,6 +66,7 @@ export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Dat
         name: `${base}.script.json`,
         data: JSON.stringify({ ...buildScriptJson(file, rows), exportedAt: now.toISOString(), rows }, null, 2),
       },
+      { name: `${base}.characters.txt`, data: characterSheet(file.characters ?? [], file.filename) },
       { name: "README.txt", data: readme },
     ],
     now,

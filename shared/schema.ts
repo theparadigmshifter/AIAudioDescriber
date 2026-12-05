@@ -1,6 +1,7 @@
 import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import type { Character } from "./characters";
 
 export const files = pgTable("files", {
   id: serial("id").primaryKey(),
@@ -22,6 +23,11 @@ export const files = pgTable("files", {
   // turns strong language in a description into an error.
   audience: text("audience").notNull().default("general"),
   aiTier: text("ai_tier").notNull().default("fast"), // "fast" (Haiku) or "best" (Opus)
+  // The character bank (see shared/characters.ts). Null until first opened.
+  characters: jsonb("characters").$type<Character[]>(),
+  // Approvals before AI drafting (see shared/review.ts). Null = not approved.
+  castApprovedAt: timestamp("cast_approved_at"),
+  scriptApprovedAt: timestamp("script_approved_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -74,6 +80,8 @@ export const scriptSegments = pgTable("script_segments", {
   originalText: text("original_text").notNull().default(""), // dialogue text; empty for AD slots
   emotion: text("emotion").notNull().default("neutral"),
   speaker: text("speaker"),
+  // Transcription confidence, whole percent 0–100; null = unknown or typed by a person.
+  confidence: integer("confidence"),
   thumbnail: text("thumbnail"),
   description: text("description").notNull().default(""), // the audio description text
   voice: text("voice"),

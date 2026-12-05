@@ -197,13 +197,29 @@ programme alongside the quality gain on the golden set.
    the GPU add-ons). The ~90 MB model downloads from Hugging Face on first
    use, so the server needs to reach huggingface.co. kokoro-js pronounces
    with English rules only, so Spanish needs another engine later.
-8. **new** Character bank: the writer confirms names and a one-line visual
-   note per character once per programme; every description call gets it.
+8. ✅ Character bank: a **Cast** window per project with name, a one-line
+   look and "name from" (when the programme first gives the name; before
+   that the AI describes the person instead, per the Netflix naming rules).
+   It starts from the transcript's speakers; renaming a speaker relabels
+   their dialogue lines (owner decision). Every AI draft gets the cast, and
+   the zip has a `characters.txt`.
+8b. ✅ **Approvals before AI drafting** (owner rule, to keep generative
+   cost under control). AI drafting is locked until (1) the cast is
+   approved and (2) the dialogue script is approved **if** the
+   transcript's confidence is below the threshold (80% overall; lines
+   under 60% are flagged "check this line"). Confidence comes from
+   Whisper per line (word certainty × speech certainty); a line a person
+   corrects counts as checked. Changing the cast withdraws its approval.
+   Thresholds live in `shared/review.ts` (owner can change them).
 9. **new** Evaluate one alternative that takes whole video natively (e.g.
    Gemini) on two or three real clips, side by side with frames-to-GPT.
    Decide on evidence, not on a vendor page.
 10. **new** A small "golden set": 3–5 short clips you have described
-    professionally. Every model or prompt change is scored against them
+    professionally. Public starting point found: a timed audio description
+    of the open Blender film *Elephants Dream* (description CC BY 4.0, film
+    CC BY 2.5) by WebVTT co-author Silvia Pfeiffer, and the W3C WAI
+    "Perspectives" sample description track (licence to check). Research
+    datasets (MAD, CMD-AD, LSMDC) use commercial films, so not for us. Every model or prompt change is scored against them
     before it ships. This is how quality stops being a matter of opinion.
 11. ✅ "Download project" button: one zip per AD project with
     everything useful — `.ad.srt`, `.full.srt`, the script as JSON (times

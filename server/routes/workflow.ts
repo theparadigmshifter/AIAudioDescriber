@@ -3,6 +3,8 @@ import { IStorage } from "../storage";
 import { buildSrt, toEditorSegment } from "@shared/script";
 import { buildProjectZip, buildScriptJson } from "../services/project-package";
 import { suggestShorter } from "../services/shorten";
+import { getCharacters, saveCharacters } from "../services/character-store";
+import { approve, getReadiness } from "../services/readiness";
 import { AI_MODELS } from "../config/ai-models";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 import { DraftError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
@@ -20,6 +22,33 @@ export function createWorkflowRoutes(storage: IStorage) {
     if (!(await storage.getFile(fileId))) return res.status(404).json({ error: 'File not found' });
     const file = await storage.updateFile(fileId, { audience });
     res.json({ success: true, audience: file.audience });
+  });
+
+  // The character bank: names and one-line looks, used by every AI draft.
+  router.get('/files/:fileId/characters', async (req, res) => {
+    const characters = await getCharacters(parseInt(req.params.fileId));
+    if (characters === null) return res.status(404).json({ error: 'File not found' });
+    res.json({ characters });
+  });
+  // Replace the whole cast list. Renamed characters also relabel their dialogue lines.
+  router.put('/files/:fileId/characters', async (req, res) => {
+    const result = await saveCharacters(parseInt(req.params.fileId), req.body?.characters);
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json({ success: true, characters: result.characters, relabelledLines: result.relabelledLines, approvalWithdrawn: result.approvalWithdrawn });
+  });
+
+  // Approvals before AI drafting: what's approved, and what still blocks drafting.
+  router.get('/files/:fileId/readiness', async (req, res) => {
+    const readiness = await getReadiness(parseInt(req.params.fileId));
+    if (!readiness) return res.status(404).json({ error: 'File not found' });
+    res.json(readiness);
+  });
+  router.post('/files/:fileId/approve/:what', async (req, res) => {
+    const what = req.params.what;
+    if (what !== 'cast' && what !== 'script') return res.status(400).json({ error: 'Approve "cast" or "script"' });
+    const fileId = parseInt(req.params.fileId);
+    if (!(await approve(fileId, what))) return res.status(404).json({ error: 'File not found' });
+    res.json({ success: true, readiness: await getReadiness(fileId) });
   });
 
   // Which Claude model writes this project's drafts: "fast" (Haiku) or "best" (Opus).
@@ -64,7 +93,7 @@ export function createWorkflowRoutes(storage: IStorage) {
         ...result,
       });
     } catch (error) {
-      if (error instanceof DraftError) return res.status(error.status).json({ error: error.message });
+      if (error instanceof DraftError) return res.status(error.status).json({ error: error.message, blockers: error.blockers });
       console.error('[AD GENERATION] Error:', error);
       res.status(500).json({ error: 'Failed to generate descriptions' });
     }
@@ -76,7 +105,7 @@ export function createWorkflowRoutes(storage: IStorage) {
       const draft = await draftForSlot(parseInt(req.params.fileId), parseInt(req.params.segmentId));
       res.json({ success: true, draft });
     } catch (error) {
-      if (error instanceof DraftError) return res.status(error.status).json({ error: error.message });
+      if (error instanceof DraftError) return res.status(error.status).json({ error: error.message, blockers: error.blockers });
       console.error('[AD DRAFT] Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to draft description' });
     }

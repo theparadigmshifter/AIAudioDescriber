@@ -12,6 +12,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { AISuggestionPanel } from "@/components/ai-suggestion-panel";
 import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ApprovalsBar, useReadiness } from "@/components/cast-and-approvals";
+import { REVIEW } from "@shared/review";
 
 interface ScriptSegment {
   id: number | string;
@@ -26,6 +28,8 @@ interface ScriptSegment {
   type?: 'dialog' | 'ad' | 'ocr';
   duration?: number;
   voice?: string;
+  /** Transcription confidence, whole percent; null if typed or unknown. */
+  confidence?: number | null;
 }
 
 interface ScriptData {
@@ -65,6 +69,7 @@ export default function EnhancedScriptEditorV2() {
     enabled: fileId > 0,
   });
 
+  const { data: readiness } = useReadiness(fileId);
   const { data: fileData } = useQuery({
     queryKey: [`/api/files/${fileId}`],
     enabled: fileId > 0,
@@ -179,6 +184,7 @@ export default function EnhancedScriptEditorV2() {
       });
       
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/files/${fileId}/readiness`] });
       
       toast({
         title: "Segment Updated",
@@ -374,7 +380,9 @@ export default function EnhancedScriptEditorV2() {
     } catch (error) {
       toast({
         title: "AD Generation Failed",
-        description: "Failed to generate audio descriptions.",
+        description: readiness && !readiness.ready
+          ? readiness.blockers.join(' ')
+          : "Failed to generate audio descriptions.",
         variant: "destructive"
       });
     }
@@ -536,6 +544,8 @@ export default function EnhancedScriptEditorV2() {
                   variant="outline"
                   size="sm"
                   onClick={generateADSegments}
+                  disabled={!!readiness && !readiness.ready}
+                  title={readiness && !readiness.ready ? readiness.blockers.join(' ') : 'Draft every empty description slot with AI'}
                   className="text-sm bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
                 >
                   <Wand2 className="h-4 w-4 mr-1.5" />
@@ -644,6 +654,7 @@ export default function EnhancedScriptEditorV2() {
                 WebkitScrollbar: { display: 'none' }
               }}
             >
+              <ApprovalsBar fileId={fileId!} />
               {scriptData.segments.map((segment, index) => (
                 <div
                   key={segment.id}
@@ -677,6 +688,11 @@ export default function EnhancedScriptEditorV2() {
                               ? 'Audio Description' 
                               : 'Text on Screen'}
                           </Badge>
+                          {segment.type === 'dialog' && typeof segment.confidence === 'number' && segment.confidence < REVIEW.LINE_CONFIDENCE_MIN * 100 && (
+                            <Badge variant="outline" className="text-xs border-amber-400 text-amber-700" title="The transcription wasn't sure about this line. Check it against the video and correct it if needed.">
+                              Check this line ({segment.confidence}% sure)
+                            </Badge>
+                          )}
                           
                           {/* Timing */}
                           <span className="text-xs text-gray-500 font-mono bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">

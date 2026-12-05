@@ -60,7 +60,11 @@ export async function saveSegmentEdit(fileId: number, segmentId: number, edit: S
   if (!segment || segment.fileId !== fileId) return null;
 
   const updates: Partial<ScriptSegment> = {};
-  if (typeof edit.text === "string") updates.originalText = edit.text;
+  if (typeof edit.text === "string") {
+    updates.originalText = edit.text;
+    // A line a person has typed or corrected is no longer a machine guess.
+    if (segment.type === "dialog") updates.confidence = null;
+  }
   if (typeof edit.description === "string") updates.description = edit.description;
   if (typeof edit.emotion === "string") updates.emotion = edit.emotion;
   if (edit.speaker === null || typeof edit.speaker === "string") updates.speaker = edit.speaker;
