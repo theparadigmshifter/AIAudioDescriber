@@ -278,6 +278,32 @@ programme alongside the quality gain on the golden set.
 30. **new** "AI-assisted, human-reviewed" sign-off recorded per programme,
     shown on exports. Users and procurement both ask for this.
 
+### Showcase — a demo that wows people who are not localization experts
+
+Owner's idea (Dec 5, 2026). Best built after Phase 3 (real voice and mix),
+but a first cut can use the free Kokoro voice from Phase 1.5.
+
+31. **new** A polished UI pass across the app (the editor first), so it
+    looks like a product, not a prototype.
+32. **new** Demo library: 3–4 short clips, each with a finished AD version
+    made by the app. **Rights:** use only clips we may publicly show with an
+    added voice track. Blender's open movies are the obvious candidates
+    (Spring: CC BY 4.0; Sintel, Tears of Steel: CC BY 3.0), credit kept.
+    Caution: the Tears of Steel *soundtrack* is CC BY-ND (no derivatives),
+    and mixing narration over it may count as a derivative. Check each
+    film's music licence, or use a clip whose music allows it. Client work
+    and your golden-set clips stay private unless the rights holder agrees.
+33. **new** Side-by-side player: watch the original, then the described
+    version, with a one-click A/B switch at the same moment, and the
+    description text appearing on screen as it is spoken.
+34. **new** Guided walkthrough built into the demo, pre-made for each clip:
+    "Next" steps through upload → transcript → gaps found → what the AI
+    sees (the actual frames) → draft → timing check → voice → final mix,
+    each with a one-paragraph plain-language explanation of what is
+    happening and why it matters for blind and low-vision viewers. Every
+    step is pre-computed, so the demo costs nothing to run and never fails
+    live in front of an audience.
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
