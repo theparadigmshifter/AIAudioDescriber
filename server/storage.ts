@@ -87,50 +87,7 @@ export class MemStorage implements IStorage {
     this.files.set(1, sampleFile);
     this.currentFileId = 2;
 
-    // Create sample script segments
-    const sampleSegments = [
-      {
-        id: 1,
-        fileId: 1,
-        startTime: 0,
-        endTime: 15,
-        originalText: "I am not in danger, Skyler. I am the danger!",
-        emotion: "intense",
-        description: "Walter White stands in the bedroom, his face illuminated by harsh lighting. His expression is stern and unwavering as he delivers his iconic declaration with forceful conviction.",
-        order: 1,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-      {
-        id: 2,
-        fileId: 1,
-        startTime: 15,
-        endTime: 28,
-        originalText: "A guy opens his door and gets shot, and you think that of me?",
-        emotion: "menacing",
-        description: "The camera focuses on Walter's eyes, which narrow with intensity. His voice drops to a threatening whisper as he steps closer to Skyler.",
-        order: 2,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-      {
-        id: 3,
-        fileId: 1,
-        startTime: 28,
-        endTime: 35,
-        originalText: "No. I am the one who knocks!",
-        emotion: "powerful",
-        description: "Walter raises his voice to emphasize each word, pointing his finger for dramatic effect. The lighting creates dramatic shadows across his face as he delivers the climactic line.",
-        order: 3,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-    ];
-
-    for (const segment of sampleSegments) {
-      this.scriptSegments.set(segment.id, segment);
-    }
-    this.currentSegmentId = 4;
+    // Its script is built from the transcript the first time it is opened.
   }
 
   // User methods
@@ -189,6 +146,19 @@ export class MemStorage implements IStorage {
       updatedAt: new Date() 
     };
     this.files.set(id, updatedFile);
+
+    // A new transcript means the saved script is out of date. Rebuild it on
+    // next open, unless the writer has already written descriptions: never
+    // throw away their work.
+    if ("transcript" in updates) {
+      const rows = await this.getScriptSegments(id);
+      const hasWork = rows.some(r => r.description.trim() !== "");
+      if (rows.length > 0 && !hasWork) {
+        await this.deleteScriptSegments(id);
+      } else if (hasWork) {
+        console.warn(`[storage] Transcript for file ${id} changed but its script has written descriptions; keeping the saved script.`);
+      }
+    }
     return updatedFile;
   }
 
@@ -197,6 +167,7 @@ export class MemStorage implements IStorage {
       throw new Error("File not found");
     }
     this.files.delete(id);
+    await this.deleteScriptSegments(id);
   }
 
   // Processing config methods
@@ -244,6 +215,12 @@ export class MemStorage implements IStorage {
   async createScriptSegment(insertSegment: InsertScriptSegment): Promise<ScriptSegment> {
     const id = this.currentSegmentId++;
     const segment: ScriptSegment = {
+      originalText: "",
+      emotion: "neutral",
+      speaker: null,
+      thumbnail: null,
+      description: "",
+      voice: null,
       ...insertSegment,
       id,
       createdAt: new Date(),

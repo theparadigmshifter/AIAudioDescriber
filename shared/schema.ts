@@ -53,16 +53,26 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
 });
 
+/**
+ * One row per line of the script: a dialogue line or an audio-description
+ * slot in a gap. This table is the saved script: it is created from the
+ * transcript the first time a script is opened, then edited in place.
+ *
+ * Times are integer milliseconds (never whole seconds) so sub-second timing
+ * survives storage. The API converts to seconds at the edge.
+ */
 export const scriptSegments = pgTable("script_segments", {
   id: serial("id").primaryKey(),
   fileId: integer("file_id").references(() => files.id).notNull(),
-  startTime: integer("start_time").notNull(), // in seconds
-  endTime: integer("end_time").notNull(), // in seconds
-  originalText: text("original_text").notNull(),
+  type: text("type").notNull(), // 'dialog' | 'ad'
+  startMs: integer("start_ms").notNull(),
+  endMs: integer("end_ms").notNull(),
+  originalText: text("original_text").notNull().default(""), // dialogue text; empty for AD slots
   emotion: text("emotion").notNull().default("neutral"),
-  speaker: text("speaker"), // Speaker information from enhanced transcription
-  thumbnail: text("thumbnail"), // Thumbnail path for video segments
-  description: text("description").notNull(),
+  speaker: text("speaker"),
+  thumbnail: text("thumbnail"),
+  description: text("description").notNull().default(""), // the audio description text
+  voice: text("voice"),
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

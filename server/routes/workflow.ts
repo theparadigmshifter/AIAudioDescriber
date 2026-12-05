@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { IStorage } from "../storage";
+import { toEditorSegment } from "@shared/script";
+import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 
 export function createWorkflowRoutes(storage: IStorage) {
   const router = Router();
@@ -61,81 +63,60 @@ export function createWorkflowRoutes(storage: IStorage) {
     }
   });
 
-  // Update segment with voice support
+  // Save an edit to one segment (v2 editor, including voice choice)
   router.put('/script/:fileId/segments/:segmentId', async (req, res) => {
     try {
       const fileId = parseInt(req.params.fileId);
-      const segmentId = req.params.segmentId;
+      const segmentId = parseInt(req.params.segmentId);
       const { text, description, emotion, speaker, voice } = req.body;
 
-      const file = storage.getFile(fileId);
-      if (!file) {
+      if ((await getOrCreateScript(fileId)) === null) {
         return res.status(404).json({ error: 'File not found' });
       }
 
-      console.log(`[SEGMENT UPDATE] Updating segment ${segmentId} for file ${fileId}`);
+      const updated = Number.isInteger(segmentId)
+        ? await saveSegmentEdit(fileId, segmentId, { text, description, emotion, speaker, voice })
+        : null;
+      if (!updated) {
+        return res.status(404).json({ error: 'Segment not found in this script' });
+      }
 
-      // In a real implementation, this would update the database
-      // For now, we simulate the update
-      
-      res.json({ 
-        success: true, 
-        message: 'Segment updated successfully',
-        segmentId,
-        text,
-        description,
-        emotion,
-        speaker,
-        voice
-      });
+      res.json({ success: true, message: 'Segment updated successfully', segment: toEditorSegment(updated) });
     } catch (error) {
       console.error('[SEGMENT UPDATE] Error updating segment:', error);
       res.status(500).json({ error: 'Failed to update segment' });
     }
   });
 
-  // Export script in SRT or JSON format
+  // Export the saved script. SRT holds the audio description cues (the
+  // description track); JSON holds the full script, dialogue included.
   router.get('/script/:fileId/export', async (req, res) => {
     try {
       const fileId = parseInt(req.params.fileId);
       const format = req.query.format as 'srt' | 'json';
 
-      const file = storage.getFile(fileId);
-      if (!file) {
+      const file = await storage.getFile(fileId);
+      const rows = await getOrCreateScript(fileId);
+      if (!file || rows === null) {
         return res.status(404).json({ error: 'File not found' });
       }
 
-      console.log(`[EXPORT] Exporting file ${fileId} as ${format}`);
-
       if (format === 'srt') {
-        // Generate SRT format
-        let srtContent = '';
-        let index = 1;
-
-        if (file.transcript) {
-          for (const segment of file.transcript) {
-            const startTime = formatSRTTime(segment.start);
-            const endTime = formatSRTTime(segment.end || segment.start + 2);
-            const text = segment.text || segment.speaker || 'Audio Description Segment';
-            
-            srtContent += `${index}\n${startTime} --> ${endTime}\n${text}\n\n`;
-            index++;
-          }
-        }
-
+        const cues = rows.filter(r => r.type === 'ad' && r.description.trim() !== '');
+        const srtContent = cues
+          .map((r, i) => `${i + 1}\n${formatSRTTime(r.startMs)} --> ${formatSRTTime(r.endMs)}\n${r.description.trim()}\n`)
+          .join('\n');
         res.json({ content: srtContent });
       } else if (format === 'json') {
-        // Generate JSON format
-        const jsonData = {
+        const metadata = (file.metadata ?? {}) as { duration?: number };
+        res.json({
           fileName: file.filename,
-          duration: file.transcript ? Math.max(...file.transcript.map(s => s.end || s.start + 2)) : 0,
-          segments: file.transcript || [],
+          duration: metadata.duration ?? (rows.length ? rows[rows.length - 1].endMs / 1000 : 0),
+          segments: rows.map(toEditorSegment),
           speakers: file.speakerSegments || [],
           exportedAt: new Date().toISOString(),
           format: 'json'
-        };
-
-        res.json(jsonData);
+        });
       } else {
         res.status(400).json({ error: 'Unsupported export format. Use "srt" or "json".' });
       }
@@ -148,14 +129,14 @@ export function createWorkflowRoutes(storage: IStorage) {
   return router;
 }
 
-// Helper function to format time for SRT
-function formatSRTTime(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const secs = Math.floor(seconds % 60);
-  const ms = Math.floor((seconds % 1) * 1000);
-  
-  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')},${ms.toString().padStart(3, '0')}`;
+// SRT timestamp from whole milliseconds (no floating-point drift)
+function formatSRTTime(totalMs: number): string {
+  const ms = Math.max(0, Math.round(totalMs));
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.floor((ms % 3_600_000) / 60_000);
+  const secs = Math.floor((ms % 60_000) / 1000);
+  const millis = ms % 1000;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(millis).padStart(3, '0')}`;
 }
 
 // Generate contextual AD descriptions
