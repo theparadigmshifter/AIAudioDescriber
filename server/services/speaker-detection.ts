@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { promisify } from 'util';
 import { OCRService } from './ocr-service.js';
+import { keepThumbnail } from "./media-store";
 
 const writeFile = promisify(fs.writeFile);
 const mkdir = promisify(fs.mkdir);
@@ -192,6 +193,7 @@ export class SpeakerDetectionService {
             })
             .save(thumbnailPath);
         });
+        await keepThumbnail(thumbnailPath);
         
         // Extract text from thumbnail using OCR
         try {

@@ -3,6 +3,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { ensureOwner, setupAuth } from "./auth";
 import { registerTesterRoutes } from "./auth/testers";
+import { serveThumbnail } from "./services/media-store";
 import { storage } from "./storage";
 import { databaseUrl, migrateDatabase } from "./db";
 import { securityHeaders } from "./security/headers";
@@ -24,7 +25,8 @@ setupAuth(app, storage);
 registerTesterRoutes(app, storage);
 
 // Serve static thumbnails and uploads (signed-in only, see setupAuth)
-app.use('/thumbnails', express.static('thumbnails'));
+// Thumbnails come back from S3 when an update has wiped the server's disk.
+app.get('/thumbnails/:name', serveThumbnail);
 app.use('/uploads', express.static('uploads'));
 
 // Log each API call: method, path, status and time only. Response bodies

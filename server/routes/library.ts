@@ -1,5 +1,5 @@
 import express, { type Request, Response } from "express";
-import { localMediaPath, removeMedia, storeUpload } from "../services/media-store";
+import { localMediaPath, removeMedia, storeUpload, removeThumbnails } from "../services/media-store";
 import { uploader, checkMediaFile, checkScriptFile, safeFileName, discardUpload } from "../security/uploads";
 import path from "path";
 import fs from "fs";
@@ -337,14 +337,8 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       // Delete the media: the working copy and the S3 copy
       await removeMedia(file);
 
-      // Clean up thumbnails
-      if (file.thumbnailMap) {
-        Object.values(file.thumbnailMap).forEach((thumbnailPath: string) => {
-          if (fs.existsSync(thumbnailPath)) {
-            fs.unlinkSync(thumbnailPath);
-          }
-        });
-      }
+      // Delete its thumbnails: working copies and S3 copies
+      if (file.thumbnailMap) await removeThumbnails(Object.values(file.thumbnailMap as Record<string, string>));
 
       // Delete from storage
       await storage.deleteFile(fileId);

@@ -133,9 +133,11 @@ every project in the app.
 
 ## Good to know
 
-- **Media is safe across updates.** Uploads go to the private S3 bucket; the
-  server's own disk is wiped on every deploy. Exception: thumbnails are still
-  disk-only (roadmap follow-up), so they are rebuilt when needed.
+- **Media and thumbnails are safe across updates.** Uploads and speaker
+  thumbnails are kept in the private S3 bucket; the server's own disk is
+  wiped on every deploy and refills itself from S3 when something is asked
+  for. (Thumbnails made before this change exist only on your old computer
+  and won't come back.)
 - **The address changes only if the service is deleted.** A custom domain can
   be added later.
 - **Pausing**: `stop.sh` sets the copies to 0. The load balancer still costs
