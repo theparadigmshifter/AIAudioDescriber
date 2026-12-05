@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Progress } from "@/components/ui/progress";
 import { TimingValidator } from "@/components/timing-validator";
 import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -77,6 +78,9 @@ export default function EnhancedScriptEditorV2() {
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
   const [drafting, setDrafting] = useState(false);
+  /** Draft all: how far along it is (one description per request, so it can show progress and be stopped). */
+  const [draftProgress, setDraftProgress] = useState<{ done: number; total: number; failed: number } | null>(null);
+  const stopDrafting = useRef(false);
   const [showExportPanel, setShowExportPanel] = useState(false);
   const scriptContainerRef = useRef<HTMLDivElement>(null);
 
@@ -468,35 +472,70 @@ export default function EnhancedScriptEditorV2() {
   };
 
   // Draft every empty description slot with AI (slots with text are left alone).
+  // One slot per request: each is short (a long programme in one request
+  // outlived the web server's time limit), and the bar shows how far along it is.
   const generateADSegments = async () => {
+    const ids = (scriptData?.segments ?? [])
+      .filter((s) => s.type === 'ad' && !s.description?.trim())
+      .map((s) => Number(s.id));
+    if (!ids.length) {
+      toast({ title: 'Nothing to draft', description: 'Every description already has text.' });
+      return;
+    }
     setDrafting(true);
+    stopDrafting.current = false;
+    let drafted = 0, overLength = 0, cost = 0, costKnown = true, done = 0;
+    const errors: string[] = [];
+    setDraftProgress({ done: 0, total: ids.length, failed: 0 });
     try {
-      const response = await apiRequest('POST', `/api/script/${fileId}/generate-ad`, {});
-
-      const result = await response.json();
-      queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
-
-      const over = result.overLength?.length
-        ? ` ${result.overLength.length} drafts are too long for their gap and are flagged.`
-        : '';
-      const cost = typeof result.estimatedCostUsd === 'number'
-        ? ` Estimated AI cost: $${result.estimatedCostUsd.toFixed(3)}.`
-        : '';
+      for (const id of ids) {
+        if (stopDrafting.current) break;
+        try {
+          const res = await fetch(`/api/script/${fileId}/generate-ad`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ segmentIds: [id] }),
+          });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            // Not ready (cast or script approval) stops everything; anything else is this slot only.
+            if (res.status === 409) throw Object.assign(new Error(out.blockers?.join(' ') || out.error || 'AI drafting is locked'), { stopAll: true });
+            errors.push(out.error || `The server answered ${res.status}`);
+          } else {
+            drafted += out.drafted ?? 0;
+            overLength += out.overLength?.length ?? 0;
+            if (out.failed?.length) errors.push(...out.failed.map((f: { error: string }) => f.error));
+            if (typeof out.estimatedCostUsd === 'number') cost += out.estimatedCostUsd; else if (out.drafted) costKnown = false;
+          }
+        } catch (e) {
+          if ((e as { stopAll?: boolean }).stopAll) throw e;
+          errors.push(e instanceof Error ? e.message : 'Network error');
+        }
+        done++;
+        setDraftProgress({ done, total: ids.length, failed: errors.length });
+        queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); // drafts appear as they arrive
+      }
+      const stopped = stopDrafting.current && done < ids.length;
       toast({
-        title: result.failed?.length ? "Drafts done, with some failures" : "Drafts ready to review",
-        description: `${result.message}.${over}${cost}`,
-        variant: result.failed?.length && !result.drafted ? "destructive" : undefined,
+        title: errors.length ? (drafted ? 'Drafts done, with some failures' : 'Drafting failed') : stopped ? 'Drafting stopped' : 'Drafts ready to review',
+        description:
+          `Drafted ${drafted} of ${ids.length}.` +
+          (stopped ? ` Stopped; ${ids.length - done} left empty.` : '') +
+          (overLength ? ` ${overLength} are too long for their gap and are flagged.` : '') +
+          (drafted && costKnown ? ` Estimated AI cost: $${cost.toFixed(3)}.` : '') +
+          (errors.length ? ` ${errors.length} failed. First problem: ${errors[0]}` : ''),
+        variant: errors.length && !drafted ? 'destructive' : undefined,
       });
     } catch (error) {
       toast({
-        title: "AD Generation Failed",
-        description: readiness && !readiness.ready
-          ? readiness.blockers.join(' ')
-          : "Failed to generate audio descriptions.",
-        variant: "destructive"
+        title: 'AI drafting is locked',
+        description: error instanceof Error ? error.message : 'Could not draft descriptions.',
+        variant: 'destructive',
       });
     } finally {
       setDrafting(false);
+      setDraftProgress(null);
+      queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
     }
   };
 
@@ -644,7 +683,7 @@ export default function EnhancedScriptEditorV2() {
                 className="text-sm bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
               >
                 <Wand2 className="h-4 w-4 mr-1.5" />
-                {drafting ? 'Drafting…' : 'Draft all descriptions'}
+                {drafting && draftProgress ? `Drafting ${draftProgress.done} of ${draftProgress.total}…` : 'Draft all descriptions'}
               </Button>
               
               <Button
@@ -750,6 +789,21 @@ export default function EnhancedScriptEditorV2() {
               }}
             >
               <ApprovalsBar fileId={fileId!} videoSrc={videoSrc} castOpen={castOpen} onCastOpenChange={setCastOpen} />
+              {draftProgress && (
+                <div className="sticky top-0 z-10 mb-3 rounded-md border border-purple-200 bg-purple-50 p-3 text-sm" role="status" aria-live="polite">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-purple-900">
+                      Drafting descriptions: {draftProgress.done} of {draftProgress.total}
+                      {draftProgress.failed > 0 && <span className="text-red-700"> · {draftProgress.failed} failed</span>}
+                    </span>
+                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { stopDrafting.current = true; }}
+                      title="Finish the one in progress, then stop. Drafts made so far are kept.">
+                      Stop
+                    </Button>
+                  </div>
+                  <Progress value={(draftProgress.done / draftProgress.total) * 100} className="h-2" aria-label="Drafting progress" />
+                </div>
+              )}
               {scriptData.segments.map((segment, index) => (
                 <div
                   key={segment.id}

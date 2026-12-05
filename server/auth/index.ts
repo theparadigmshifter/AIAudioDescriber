@@ -25,8 +25,9 @@ declare module "express-session" {
   }
 }
 
-/** Paths anyone may call: the sign-in routes. Everything else under /api needs a session. */
-const OPEN_API = new Set(["/api/auth/login", "/api/auth/logout", "/api/auth/me"]);
+/* Everything else under /api needs a session. */
+/** Paths anyone may call: the sign-in routes, and the build version (a short hash; lets an open tab offer "Reload"). */
+const OPEN_API = new Set(["/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/version"]);
 /** Served file folders that need a session. */
 const PROTECTED_FILES = ["/uploads", "/thumbnails"];
 

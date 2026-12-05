@@ -172,12 +172,17 @@ export async function draftForSlot(fileId: number, segmentId: number, deps: Draf
  * Drafts every EMPTY description slot and saves the drafts. Slots that
  * already have text (from a person or an earlier draft) are never touched.
  */
-export async function draftEmptySlots(fileId: number, deps: DraftDeps = {}) {
+/**
+ * `onlyIds`: draft just these slots (the editor sends one at a time, so each
+ * request is short and it can show progress). Omitted: every empty slot.
+ */
+export async function draftEmptySlots(fileId: number, deps: DraftDeps = {}, onlyIds?: number[]) {
   const rows = await getOrCreateScript(fileId);
   if (rows === null) throw new DraftError("File not found", 404);
   await assertReady(fileId);
   const adSlots = rows.filter((r) => r.type === "ad");
-  const empty = adSlots.filter((r) => r.description.trim() === "");
+  const wanted = onlyIds ? new Set(onlyIds) : null;
+  const empty = adSlots.filter((r) => r.description.trim() === "" && (!wanted || wanted.has(r.id)));
   const drafts: Draft[] = [];
   const failed: Array<{ segmentId: number; error: string }> = [];
   const describer = deps.describer ?? getDescriber();
@@ -199,7 +204,7 @@ export async function draftEmptySlots(fileId: number, deps: DraftDeps = {}) {
   const costs = drafts.map((d) => d.usage.costUsd);
   return {
     drafted: drafts.length,
-    skippedWithText: adSlots.length - empty.length,
+    skippedWithText: (wanted ? adSlots.filter((r) => wanted.has(r.id)) : adSlots).filter((r) => r.description.trim() !== "").length,
     failed,
     overLength: drafts.filter((d) => !d.fit.fits).map((d) => ({ segmentId: d.segmentId, overBy: d.fit.overBy })),
     estimatedCostUsd: costs.every((c) => c !== null) ? costs.reduce<number>((a, c) => a + (c ?? 0), 0) : null,

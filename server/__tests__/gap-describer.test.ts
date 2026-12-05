@@ -113,4 +113,19 @@ describe("draftEmptySlots", () => {
     expect(result.failed).toHaveLength(1);
     expect(result.drafted).toBe(slots.length - 1);
   });
+
+  test("one slot at a time (the editor's progress bar): only that slot, and never one with text", async () => {
+    const { file, slots } = await newFile();
+    await saveSegmentEdit(file.id, slots[1].id, { description: "Written by hand." });
+    const { describer, calls } = fakeDescriber("Just this one.");
+    const one = await draftEmptySlots(file.id, deps(describer), [slots[0].id]);
+    expect(one).toMatchObject({ drafted: 1, skippedWithText: 0 });
+    expect(calls).toHaveLength(1);
+    const written = await draftEmptySlots(file.id, deps(describer), [slots[1].id]);
+    expect(written).toMatchObject({ drafted: 0, skippedWithText: 1 });
+    expect(calls).toHaveLength(1);
+    const after = (await getOrCreateScript(file.id))!;
+    expect(after.find((r) => r.id === slots[1].id)!.description).toBe("Written by hand.");
+    expect(after.filter((r) => r.type === "ad" && r.description === "Just this one.")).toHaveLength(1);
+  });
 });

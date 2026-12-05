@@ -15,6 +15,7 @@ async function makeApp(throttle?: LoginThrottle) {
   app.get("/api/files", (_req, res) => res.json(["private"]));
   app.get("/uploads/:name", (_req, res) => res.send("video bytes"));
   app.get("/", (_req, res) => res.send("app page"));
+  app.get("/api/version", (_req, res) => res.json({ version: "abc" }));
   return app;
 }
 
@@ -41,6 +42,8 @@ describe("sign-in guard", () => {
     expect((await request(app).get("/uploads/clip.mp4")).status).toBe(401);
     expect((await request(app).get("/api/auth/me")).status).toBe(401);
     expect((await request(app).get("/")).status).toBe(200);
+    // The build version is open (a short hash), so even the sign-in page can offer "Reload".
+    expect((await request(app).get("/api/version")).status).toBe(200);
   });
 
   test("wrong password refused; right password opens API and media; sign-out closes them", async () => {

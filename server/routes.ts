@@ -8,6 +8,7 @@ import { testOpenAIConnection } from "./services/openai";
 import { MediaProcessorService } from "./services/media-processor";
 import { errorHandler, asyncHandler, ValidationError } from "./middleware/error-handler";
 import { requestLogger } from "./middleware/request-logger";
+import { appVersion } from "./services/app-version";
 
 // Route modules
 import { transcribeRouter } from "./routes/transcribe";
@@ -38,6 +39,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Initialize services
   const mediaProcessor = new MediaProcessorService();
+
+  // Which build is running: open tabs compare it to offer "A new version is available".
+  app.get("/api/version", (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ version: appVersion() });
+  });
 
   // Health check endpoints
   app.get("/api/health/s3", async (req, res) => {
