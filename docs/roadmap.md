@@ -215,12 +215,15 @@ programme alongside the quality gain on the golden set.
    Gemini) on two or three real clips, side by side with frames-to-GPT.
    Decide on evidence, not on a vendor page.
    🟡 Built Dec 5, 2026, not yet run: `server/services/describers/gemini-video.ts`
-   (plain REST calls, no new library; uploads once, asks per gap; whole-film
-   and ±20 s window variants; text kept exactly as written; safety blocks
-   are errors, never empty drafts). `npm run golden -- --models gemini`
-   prices it first: about $5.40 whole film (low resolution) and $1.40
-   window for Elephants Dream. Not wired into the app. Still to come: the
-   owner decisions below, then the run.
+   (plain REST calls, no new library; Google's current Interactions API,
+   checked against its docs the same day; uploads once, asks per gap;
+   whole-film, ±20 s window and "agentic" variants; requests not stored by
+   Google; text kept exactly as written; failed or cut-short answers are
+   errors, never drafts). Default model Gemini 4 Hydrogen ($1.50 / $7.50 per
+   million tokens). `npm run golden -- --models gemini` prices it first:
+   about $5.50 whole film and $1.40 window for Elephants Dream. Not wired
+   into the app. Owner has added `GEMINI_API_KEY` and allowed Google's hosts;
+   next is the run.
    📋 Plan (agreed 2026-12-05):
    - **Owner decisions first:** a Gemini API key (Google AI Studio free
      tier is fine for Elephants Dream, but free-tier input may be used by

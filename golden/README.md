@@ -28,20 +28,25 @@ npm run golden -- --yes --judge     # also have a third model rate closeness to 
 npm run golden -- --models fast,best,gemini   # add Gemini watching the video (roadmap item 9)
 ```
 
-`--models` takes `fast` (Haiku), `best` (Opus), `gemini` (both Gemini
-variants), `gemini-whole` or `gemini-window`:
+`--models` takes `fast` (Haiku), `best` (Opus), `gemini` (whole film and
+window), `gemini-whole`, `gemini-window` or `gemini-agentic`:
 
 - **gemini-whole:** Gemini sees the whole film for every gap. Best sense of
-  who is who; every gap pays for the whole film, so it runs at low picture
-  resolution by default (about $5.40 for Elephants Dream).
+  who is who; every gap pays for the whole film, so it uses low picture
+  detail (Google's default). About $5.50 for Elephants Dream.
 - **gemini-window:** only ±20 seconds around each gap (`AI_GEMINI_WINDOW_SECONDS`),
-  at default resolution (about $1.40).
-- `--gemini-resolution low|default` overrides both.
+  in high detail. About $1.40.
+- **gemini-agentic:** the whole film is available, but Gemini loads only the
+  parts it decides it needs (Google says up to 88% fewer tokens on long
+  videos). The dry run shows the whole-film price as an upper bound.
+- `--gemini-resolution low|high` overrides the per-variant detail.
 
 Gemini needs `GEMINI_API_KEY` and network access to
 `generativelanguage.googleapis.com`. The model is `AI_GEMINI_MODEL`
-(default `gemini-3.8-flash`, to be confirmed). Its price in
-`server/config/ai-models.ts` is not yet checked against Google's page.
+(default `gemini-4-hydrogen`). Requests are sent with `store: false`, so
+Google does not keep them; the uploaded clip is deleted at the end of the run.
+Prices in `server/config/ai-models.ts` were checked on Google's page on
+Dec 5, 2026.
 
 Nothing is spent without `--yes`. Needs `ANTHROPIC_API_KEY` (in Claude Code
 cloud sessions, name it `AIAD_ANTHROPIC_API_KEY`: the platform keeps

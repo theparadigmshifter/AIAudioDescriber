@@ -22,37 +22,50 @@ test("needs a key", () => {
   if (saved) process.env.GEMINI_API_KEY = saved;
 });
 
-test("window variant: clip offsets sent, text returned exactly as written, thinking billed as output", async () => {
-  const fetchImpl = jest.fn().mockResolvedValue(ok({
-    modelVersion: "gemini-3.8-flash",
-    candidates: [{ finishReason: "STOP", content: { parts: [{ text: "plan", thought: true }, { text: "  Proog grips Emo's arm.  " }] } }],
-    usageMetadata: { promptTokenCount: 13000, candidatesTokenCount: 20, thoughtsTokenCount: 100 },
-  }));
+const done = (text: string, usage: Record<string, number> = {}) => ({
+  status: "completed", model: "gemini-4-hydrogen",
+  steps: [
+    { type: "user_input", content: [{ type: "text", text: "ctx" }] },
+    { type: "thought", summary: [{ type: "text", text: "plan" }] },
+    { type: "model_output", content: [{ type: "text", text }] },
+  ],
+  usage,
+});
+
+test("window variant: Interactions API, clip offsets, not stored, text exactly as written, thinking billed as output", async () => {
+  const fetchImpl = jest.fn().mockResolvedValue(ok(done("  Proog grips Emo's arm.  ", { total_input_tokens: 13000, total_output_tokens: 20, total_thought_tokens: 100 })));
   const g = new GeminiVideoDescriber({ apiKey: "k", fetchImpl });
-  const r = await g.describe({ file, system: "rules", text: "ctx", model: "gemini-3.8-flash", window: { startMs: 5000, endMs: 52500 }, mediaResolution: "low" });
+  const r = await g.describe({ file, system: "rules", text: "ctx", model: "gemini-4-hydrogen", window: { startMs: 5000, endMs: 52500 }, resolution: "high" });
   const [url, init] = fetchImpl.mock.calls[0];
-  expect(url).toContain("/models/gemini-3.8-flash:generateContent");
+  expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
   expect(init.headers["x-goog-api-key"]).toBe("k");
   const body = JSON.parse(init.body);
-  expect(body.systemInstruction.parts[0].text).toBe("rules");
-  expect(body.contents[0].parts[0]).toEqual({ fileData: { fileUri: file.uri, mimeType: "video/mp4" }, videoMetadata: { startOffset: "5.000s", endOffset: "52.500s" } });
-  expect(body.generationConfig.mediaResolution).toBe("MEDIA_RESOLUTION_LOW");
-  expect(r).toEqual({ text: "Proog grips Emo's arm.", provider: "google", model: "gemini-3.8-flash", inputTokens: 13000, outputTokens: 120 });
+  expect(body.store).toBe(false);
+  expect(body.system_instruction).toBe("rules");
+  expect(body.input[0]).toEqual({
+    type: "video", uri: file.uri, mime_type: "video/mp4", resolution: "high",
+    processing: { type: "static", start_offset: "5.000s", end_offset: "52.500s" },
+  });
+  expect(body.input[1]).toEqual({ type: "text", text: "ctx" });
+  expect(r).toEqual({ text: "Proog grips Emo's arm.", provider: "google", model: "gemini-4-hydrogen", inputTokens: 13000, outputTokens: 120 });
 });
 
-test("whole-film variant sends no clip offsets", async () => {
-  const fetchImpl = jest.fn().mockResolvedValue(ok({ candidates: [{ content: { parts: [{ text: "x" }] } }] }));
-  await new GeminiVideoDescriber({ apiKey: "k", fetchImpl }).describe({ file, system: "s", text: "t", model: "m" });
-  const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
-  expect(body.contents[0].parts[0].videoMetadata).toBeUndefined();
-  expect(body.generationConfig.mediaResolution).toBeUndefined();
+test("whole film sends no clip; agentic asks Gemini to navigate and counts what it loads as input", async () => {
+  const fetchImpl = jest.fn().mockResolvedValue(ok(done("x", { total_input_tokens: 500, total_tool_use_tokens: 9000, total_output_tokens: 10 })));
+  const g = new GeminiVideoDescriber({ apiKey: "k", fetchImpl });
+  await g.describe({ file, system: "s", text: "t", model: "m" });
+  expect(JSON.parse(fetchImpl.mock.calls[0][1].body).input[0].processing).toBeUndefined();
+  const r = await g.describe({ file, system: "s", text: "t", model: "m", agentic: true });
+  expect(JSON.parse(fetchImpl.mock.calls[1][1].body).input[0].processing).toBe("agentic");
+  expect(r.inputTokens).toBe(9500);
+  await expect(g.describe({ file, system: "s", text: "t", model: "m", agentic: true, window: { startMs: 0, endMs: 1 } })).rejects.toThrow(/whole film/);
 });
 
-test("a safety block is an error, never an empty description", async () => {
-  const blocked = jest.fn().mockResolvedValue(ok({ promptFeedback: { blockReason: "SAFETY" } }));
-  await expect(new GeminiVideoDescriber({ apiKey: "k", fetchImpl: blocked }).describe({ file, system: "s", text: "t", model: "m" })).rejects.toThrow(/declined/);
-  const stopped = jest.fn().mockResolvedValue(ok({ candidates: [{ finishReason: "SAFETY", content: { parts: [] } }] }));
-  await expect(new GeminiVideoDescriber({ apiKey: "k", fetchImpl: stopped }).describe({ file, system: "s", text: "t", model: "m" })).rejects.toThrow(/declined/);
+test("failed, cut-short or empty answers are errors, never a description", async () => {
+  const call = (body: unknown) => new GeminiVideoDescriber({ apiKey: "k", fetchImpl: jest.fn().mockResolvedValue(ok(body)) }).describe({ file, system: "s", text: "t", model: "m" });
+  await expect(call({ status: "failed", error: { message: "blocked" } })).rejects.toThrow(/did not finish.*blocked/);
+  await expect(call({ ...done("A man wal"), status: "incomplete" })).rejects.toThrow(/did not finish/);
+  await expect(call(done("   "))).rejects.toThrow(/no description/);
 });
 
 test("upload: resumable start, bytes, then waits until ACTIVE", async () => {
@@ -83,8 +96,10 @@ test("runners: gemini means both variants; window clamped to the film; whole fil
   const rs = runnersFor(["fast", "gemini"]);
   expect(rs.map((r) => r.kind)).toEqual(["claude", "gemini", "gemini"]);
   expect(rs[1]).toMatchObject({ variant: "whole", resolution: "low" });
-  expect(rs[2]).toMatchObject({ variant: "window", resolution: "default" });
+  expect(rs[2]).toMatchObject({ variant: "window" });
+  expect(rs[2]).toMatchObject({ resolution: "high" });
   expect(runnersFor(["gemini-window"], "low")[0]).toMatchObject({ resolution: "low" });
+  expect(runnersFor(["gemini-agentic"])[0]).toMatchObject({ variant: "agentic", resolution: "low" });
   expect(() => runnersFor(["gpt"])).toThrow(/Unknown model/);
   expect(windowFor({ startMs: 5000, endMs: 8000 }, 30000)).toEqual({ startMs: 0, endMs: 28000 });
   const cue = { startMs: 100_000, endMs: 105_000 };

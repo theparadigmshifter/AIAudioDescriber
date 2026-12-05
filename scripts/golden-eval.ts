@@ -4,8 +4,8 @@
  *   npm run golden                     dry run: plan and estimated cost (spends nothing)
  *   npm run golden -- --yes            draft with each model and score
  *   options: --clip <id>  --limit <n>  --models fast,best  --judge
- *   --models also takes gemini (both Gemini variants), gemini-whole, gemini-window;
- *   --gemini-resolution low|default overrides the per-variant default.
+ *   --models also takes gemini (whole film and window), gemini-whole, gemini-window,
+ *   gemini-agentic; --gemini-resolution low|high overrides the per-variant default.
  *
  * Drafts use the same prompt, frames and cast as the app; nothing is saved
  * to any project. Results go to golden/results/.
@@ -58,7 +58,7 @@ function args() {
     clip: val("--clip"),
     limit: val("--limit") ? Number(val("--limit")) : undefined,
     models: (val("--models") ?? "fast,best").split(",").map((t) => t.trim()).filter(Boolean),
-    geminiResolution: val("--gemini-resolution") as "low" | "default" | undefined,
+    geminiResolution: val("--gemini-resolution") as "low" | "high" | undefined,
   };
 }
 
@@ -115,8 +115,8 @@ async function main() {
   const manifest = JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8")) as { clips: Clip[] };
   const clips = manifest.clips.filter((c) => !opt.clip || c.id === opt.clip);
   if (!clips.length) throw new Error(`No clip "${opt.clip}" in golden/manifest.json`);
-  if (opt.geminiResolution && opt.geminiResolution !== "low" && opt.geminiResolution !== "default") {
-    throw new Error("--gemini-resolution must be low or default");
+  if (opt.geminiResolution && opt.geminiResolution !== "low" && opt.geminiResolution !== "high") {
+    throw new Error("--gemini-resolution must be low or high");
   }
   const runners = runnersFor(opt.models, opt.geminiResolution);
   const models = runners.map((r) => r.label);
@@ -137,7 +137,8 @@ async function main() {
         if (c === null) priced = false;
         cost += c ?? 0;
       }
-      console.log(`  ${r.label}: ${priced ? `about ${usd(cost)}` : "no price on file for this model (add it in server/config/ai-models.ts)"}`);
+      const bound = r.kind === "gemini" && r.variant === "agentic" ? "at most" : "about";
+      console.log(`  ${r.label}: ${priced ? `${bound} ${usd(cost)}` : "no price on file for this model (add it in server/config/ai-models.ts)"}`);
       total += cost;
     }
     if (opt.judge) {
@@ -188,7 +189,7 @@ async function main() {
           if (runner.kind === "gemini") {
             const window = runner.variant === "window" ? windowFor(cue, clip.video.durationMs) : undefined;
             out = await gemini!.describe({
-              file: geminiFile!, model: runner.model, window, mediaResolution: runner.resolution,
+              file: geminiFile!, model: runner.model, window, resolution: runner.resolution, agentic: runner.variant === "agentic",
               system: videoPrompt!.system, text: `${gapLocation(cue, window)}\n\n${videoPrompt!.text}`,
             });
           } else {

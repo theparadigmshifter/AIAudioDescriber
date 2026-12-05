@@ -38,11 +38,12 @@ export const AI_MODELS = {
   },
   /**
    * Gemini model for the whole-video comparison (roadmap item 9). Golden set
-   * only; not wired into the app. Owner to confirm the model against Google's
-   * live pricing page before the first paid run.
+   * only; not wired into the app. Default: Gemini 4 Hydrogen, Google's
+   * everyday model (the one its video docs use; has a free tier). Owner's
+   * choice; see the prices below.
    */
   get gemini(): string {
-    return process.env.AI_GEMINI_MODEL || "gemini-3.8-flash";
+    return process.env.AI_GEMINI_MODEL || "gemini-4-hydrogen";
   },
   /** Seconds of film either side of a gap in the "window" variant. */
   get geminiWindowSeconds(): number {
@@ -65,19 +66,21 @@ export const TOKEN_PRICES_USD_PER_MILLION: Record<string, { input: number; outpu
   "claude-opus-5-5": { input: 4, output: 20 },
   "claude-sonnet-5-5": { input: 2, output: 10 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5 },
-  // NOT VERIFIED against Google's pricing page (its host is not reachable from
-  // the build environment). Standard price from Jan 1, 2027 per a search
-  // snippet; an introductory $0.75 / $3.75 is reported until Dec 31, 2026.
-  // Using the higher figure keeps estimates on the safe side.
-  "gemini-3.8-flash": { input: 1.5, output: 7.5 },
+  // Google's paid-tier prices, checked on its pricing page Dec 5, 2026.
+  // Thinking is billed as output. Gemini 3.8 Flash is on an introductory
+  // price until Dec 31, 2026 ($1.50 / $7.50 from Jan 1, 2027): update then.
+  "gemini-4-hydrogen": { input: 1.5, output: 7.5 },
+  "gemini-3.8-flash": { input: 0.75, output: 3.75 },
+  "gemini-4-neon": { input: 3, output: 15 },
+  "gemini-4-carbon": { input: 4, output: 20 },
 };
 
 /**
- * Tokens Gemini counts per second of video (picture at 1 frame/s plus sound).
- * From Google's video docs as last read (about 258 per frame at default
- * resolution, 66 at low, plus 32 for audio); verify when the docs are reachable.
+ * Tokens Gemini counts per second of video at 1 frame per second, from
+ * Google's video docs (Dec 5, 2026): low (Google's default) 66 per frame,
+ * high 258, plus 32 for sound and a little metadata.
  */
-export const GEMINI_VIDEO_TOKENS_PER_SECOND = { default: 290, low: 98 } as const;
+export const GEMINI_VIDEO_TOKENS_PER_SECOND = { low: 100, high: 300 } as const;
 
 /** Estimated cost of one call, or null if the model has no price on file. */
 export function estimateCostUsd(model: string, inputTokens: number, outputTokens: number): number | null {
