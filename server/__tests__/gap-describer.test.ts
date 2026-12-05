@@ -6,6 +6,7 @@ import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 import { draftEmptySlots, draftForSlot, DraftError } from "../services/gap-describer";
 import type { DescribeRequest, Describer } from "../services/describers";
 import type { GapFrame } from "../services/frames";
+import { approve } from "../services/readiness";
 
 const fakeFrames = async (_src: string, startMs: number, endMs: number): Promise<GapFrame[]> => [
   { ms: startMs - 500, role: "before", jpeg: Buffer.from("a") },
@@ -38,6 +39,7 @@ async function newFile() {
   } as any);
   const rows = (await getOrCreateScript(file.id))!;
   const slots = rows.filter((r) => r.type === "ad");
+  await approve(file.id, "cast"); // drafting needs an approved cast
   return { file, rows, slots };
 }
 

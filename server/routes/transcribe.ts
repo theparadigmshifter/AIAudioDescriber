@@ -3,6 +3,7 @@ import { Router } from "express";
 import multer from "multer";
 import fs from "fs";
 import path from "path";
+import { lineConfidence } from "@shared/review";
 import { transcribeWithWhisper, tagEmotion, type WhisperVerboseResponse } from "../services/openai.js";
 import OpenAI from "openai";
 import { AD_TIMING } from "@shared/constants";
@@ -145,6 +146,8 @@ interface TranscriptionSegment {
   speaker?: string;
   emotion: string;
   thumbnail?: string;
+  /** Whisper's confidence for this line, 0–1 (shared/review.ts). */
+  confidence?: number | null;
 }
 
 interface DialogueGap {
@@ -305,6 +308,7 @@ router.post("/whisper", upload.single("file"), async (req, res) => {
           end: Math.min(transcriptionResult.duration, segment.end),
           text: segmentText,
           speaker: speakers[index],
+          confidence: lineConfidence(segment.avg_logprob, segment.no_speech_prob),
           emotion: emotion,
           thumbnail: thumbnailPath,
           type: 'dialog' // Mark as dialog segment

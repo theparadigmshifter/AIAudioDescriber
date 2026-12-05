@@ -13,6 +13,8 @@ export interface TranscriptLine {
   end?: number; // seconds
   text?: string;
   speaker?: string;
+  /** Transcription confidence 0–1 (see shared/review.ts); absent if unknown. */
+  confidence?: number | null;
 }
 
 /** Fallback length for a transcript line with no end time. */
@@ -55,13 +57,14 @@ export function buildScriptFromTranscript(
       endMs,
       originalText: (line.text ?? "").trim(),
       speaker,
+      confidence: typeof line.confidence === "number" && Number.isFinite(line.confidence) ? Math.round(line.confidence * 100) : null,
       thumbnail: speaker && options.thumbnailFor ? options.thumbnailFor(speaker) : null,
     };
   });
 
   const slot = (startMs: number, endMs: number) =>
     isUsableGap(msToSeconds(endMs - startMs))
-      ? [{ type: "ad" as const, startMs, endMs, originalText: "", speaker: null, thumbnail: null }]
+      ? [{ type: "ad" as const, startMs, endMs, originalText: "", speaker: null, confidence: null, thumbnail: null }]
       : [];
 
   const rows: Array<Omit<InsertScriptSegment, "fileId" | "order">> = [];
@@ -99,6 +102,7 @@ export function toEditorSegment(row: ScriptSegment) {
     description: row.description,
     emotion: row.emotion,
     speaker: row.speaker ?? "",
+    confidence: row.confidence ?? null,
     thumbnail: row.thumbnail,
     voice: row.voice,
     order: row.order,

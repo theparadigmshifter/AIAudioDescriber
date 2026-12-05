@@ -8,6 +8,9 @@
 import type { ScriptSegment } from "@shared/schema";
 import { checkFit, promptLengthLimit } from "@shared/timing";
 import { AI_MODELS, estimateCostUsd } from "../config/ai-models";
+import { castForPrompt, type Character } from "@shared/characters";
+import { getCharacters } from "./character-store";
+import { getReadiness } from "./readiness";
 import { getDescriber, type Describer } from "./describers";
 import { framesForGap, type GapFrame } from "./frames";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS } from "./netflix-ad-standards";
@@ -21,6 +24,8 @@ export interface DraftDeps {
   resolveSource?: (s3Key: string) => Promise<string>;
   /** Override frame grabbing (tests). */
   grabFrames?: (source: string, startMs: number, endMs: number, videoEndMs?: number) => Promise<GapFrame[]>;
+  /** Internal: the batch has already checked approvals once. */
+  skipReadinessCheck?: boolean;
 }
 
 export interface Draft {
@@ -43,7 +48,7 @@ function frameLabel(f: GapFrame, gapStartMs: number): string {
   return `Frame at ${seconds(f.ms)}s (${seconds(f.ms - gapStartMs)}s into the gap), ${where}:`;
 }
 
-function buildPrompt(rows: ScriptSegment[], slot: ScriptSegment, gapSeconds: number, audience = "general") {
+export function buildPrompt(rows: ScriptSegment[], slot: ScriptSegment, gapSeconds: number, audience = "general", characters: Character[] = []) {
   const idx = rows.findIndex((r) => r.id === slot.id);
   const line = (r: ScriptSegment) => `[${seconds(r.startMs)}s] ${r.speaker ? r.speaker + ": " : ""}${r.originalText}`;
   const dialogueBefore = rows.slice(0, idx).filter((r) => r.type === "dialog").slice(-3).map(line);
@@ -54,22 +59,26 @@ function buildPrompt(rows: ScriptSegment[], slot: ScriptSegment, gapSeconds: num
     .slice(-2)
     .map((r) => `[${seconds(r.startMs)}s] ${r.description}`);
   const speakers = Array.from(new Set(rows.map((r) => r.speaker).filter((s): s is string => !!s)));
+  const cast = castForPrompt(characters, slot.startMs);
 
   const system =
     NetflixADValidator.generateNetflixCompliantPrompt({
       genre: audience === "children" ? "children" : "general",
       duration: gapSeconds,
       sceneDescription: "Shown in the frames.",
-      knownCharacters: speakers,
+      knownCharacters: characters.length ? characters.map((c) => c.name) : speakers,
     }) +
     `
 
 You are given still frames from the video. Describe only what the frames
 show happening in the gap; frames marked BEFORE or AFTER are context only.
-Do not invent names: use a name only if the dialogue makes it clear who is on
-screen; otherwise describe the person briefly. Do not repeat what the
+Do not invent names: use a name only if the cast list below or the dialogue
+makes it clear who is on screen; otherwise describe the person briefly.
+Speaker names in the dialogue are for identification only: a name from the
+cast list marked "Not yet named" must not be used. Do not repeat what the
 dialogue already says. Reply with the description text only: no quotes, no
-labels, no timecodes. Length: ${promptLengthLimit(gapSeconds)}.`;
+labels, no timecodes. Length: ${promptLengthLimit(gapSeconds)}.` +
+    (cast ? `\n\n${cast}` : "");
 
   const text = [
     `Description gap: ${seconds(slot.startMs)}s to ${seconds(slot.endMs)}s (${gapSeconds.toFixed(1)} seconds).`,
@@ -84,13 +93,21 @@ labels, no timecodes. Length: ${promptLengthLimit(gapSeconds)}.`;
 }
 
 export class DraftError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly blockers: string[] = []) {
     super(message);
   }
 }
 
+/** Refuses (409) until the cast, and a low-confidence script, are approved. */
+async function assertReady(fileId: number): Promise<void> {
+  const r = await getReadiness(fileId);
+  if (!r) throw new DraftError("File not found", 404);
+  if (!r.ready) throw new DraftError(`Not ready for AI drafting: ${r.blockers.join(" ")}`, 409, r.blockers);
+}
+
 /** A draft for one slot. Nothing is saved. */
 export async function draftForSlot(fileId: number, segmentId: number, deps: DraftDeps = {}): Promise<Draft> {
+  if (!deps.skipReadinessCheck) await assertReady(fileId);
   const file = await storage.getFile(fileId);
   const rows = await getOrCreateScript(fileId);
   if (!file || rows === null) throw new DraftError("File not found", 404);
@@ -104,7 +121,7 @@ export async function draftForSlot(fileId: number, segmentId: number, deps: Draf
 
   const source = await (deps.resolveSource ?? getFileUrl)(file.s3Key);
   const frames = await (deps.grabFrames ?? framesForGap)(source, slot.startMs, slot.endMs, videoEndMs);
-  const { system, text } = buildPrompt(rows, slot, gapSeconds, file.audience);
+  const { system, text } = buildPrompt(rows, slot, gapSeconds, file.audience, (await getCharacters(fileId)) ?? []);
 
   const result = await (deps.describer ?? getDescriber()).describe({
     system,
@@ -142,6 +159,7 @@ export async function draftForSlot(fileId: number, segmentId: number, deps: Draf
 export async function draftEmptySlots(fileId: number, deps: DraftDeps = {}) {
   const rows = await getOrCreateScript(fileId);
   if (rows === null) throw new DraftError("File not found", 404);
+  await assertReady(fileId);
   const adSlots = rows.filter((r) => r.type === "ad");
   const empty = adSlots.filter((r) => r.description.trim() === "");
   const drafts: Draft[] = [];
@@ -150,7 +168,7 @@ export async function draftEmptySlots(fileId: number, deps: DraftDeps = {}) {
 
   for (const slot of empty) {
     try {
-      const d = await draftForSlot(fileId, slot.id, { ...deps, describer });
+      const d = await draftForSlot(fileId, slot.id, { ...deps, describer, skipReadinessCheck: true });
       // Re-check just before saving, in case the writer typed something meanwhile.
       const current = (await getOrCreateScript(fileId))?.find((r) => r.id === slot.id);
       if (current && current.description.trim() === "" && d.text) {

@@ -1,3 +1,4 @@
+import type { Character } from "@shared/characters";
 import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment } from "@shared/schema";
 
 export interface IStorage {
@@ -83,6 +84,9 @@ export class MemStorage implements IStorage {
       metadata: { duration: 132.024, confidence: 0.95 },
       audience: "general",
       aiTier: "fast",
+      characters: null,
+      castApprovedAt: null,
+      scriptApprovedAt: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -133,6 +137,9 @@ export class MemStorage implements IStorage {
       description: insertFile.description || null,
       audience: insertFile.audience || "general",
       aiTier: insertFile.aiTier || "fast",
+      characters: (insertFile.characters as Character[] | null | undefined) ?? null,
+      castApprovedAt: insertFile.castApprovedAt ?? null,
+      scriptApprovedAt: insertFile.scriptApprovedAt ?? null,
     };
     this.files.set(id, file);
     return file;
@@ -222,6 +229,7 @@ export class MemStorage implements IStorage {
       originalText: "",
       emotion: "neutral",
       speaker: null,
+      confidence: null,
       thumbnail: null,
       description: "",
       voice: null,
