@@ -1,3 +1,4 @@
+import { AI_MODELS } from "../config/ai-models";
 import { Router } from "express";
 import { OpenAI } from "openai";
 import { checkFit, promptLengthLimit } from "@shared/timing";
@@ -51,9 +52,8 @@ router.post("/generateAD", async (req, res) => {
         narrative: 'Use engaging, story-driven language while maintaining objectivity.'
       };
 
-      // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: AI_MODELS.chat,
         messages: [
           {
             role: "system",
@@ -132,8 +132,7 @@ router.post("/generateAD/segment", async (req, res) => {
     ].filter(Boolean).join('\n');
 
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-      messages: [
+      model: AI_MODELS.chat,      messages: [
         {
           role: "system",
           content: `You are a professional audio description writer following Netflix/Amazon standards. Only describe visual, non-verbal elements. Avoid describing what characters say.`

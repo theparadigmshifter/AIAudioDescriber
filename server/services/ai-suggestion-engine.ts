@@ -1,3 +1,4 @@
+import { AI_MODELS } from "../config/ai-models";
 import OpenAI from "openai";
 import { promises as fs } from "fs";
 import path from "path";
@@ -125,8 +126,7 @@ export class AISuggestionEngine {
     `;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-      messages: [{ role: "user", content: prompt }],
+      model: AI_MODELS.chat,      messages: [{ role: "user", content: prompt }],
       max_tokens: 200,
       temperature: 0.7
     });
@@ -188,8 +188,7 @@ export class AISuggestionEngine {
 
       try {
         const response = await openai.chat.completions.create({
-          model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-          messages: [{ role: "user", content: prompt }],
+          model: AI_MODELS.chat,          messages: [{ role: "user", content: prompt }],
           response_format: { type: "json_object" },
           max_tokens: 300,
           temperature: 0.8
@@ -329,8 +328,7 @@ export class AISuggestionEngine {
         const base64Image = thumbnailBuffer.toString('base64');
         
         const visionResponse = await openai.chat.completions.create({
-          model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-          messages: [
+          model: AI_MODELS.chat,          messages: [
             {
               role: "user",
               content: [
@@ -375,8 +373,7 @@ export class AISuggestionEngine {
 
     try {
       const response = await openai.chat.completions.create({
-        model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-        messages: [{ role: "user", content: prompt }],
+        model: AI_MODELS.chat,        messages: [{ role: "user", content: prompt }],
         response_format: { type: "json_object" },
         max_tokens: 400,
         temperature: 0.9

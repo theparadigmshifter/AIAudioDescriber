@@ -1,10 +1,10 @@
+import { AI_MODELS } from "../config/ai-models";
 import { estimateSpeakingSeconds } from "@shared/timing";
 import OpenAI from "openai";
 import fs from "fs";
 import path from "path";
 import { ReadStream } from "fs";
 
-// the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ 
   apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY_ENV_VAR || "default_key"
 });
@@ -22,7 +22,7 @@ export async function transcribeAudio(audioFilePath: string): Promise<{ text: st
 
     const transcription = await openai.audio.transcriptions.create({
       file: audioReadStream,
-      model: "whisper-1",
+      model: AI_MODELS.transcription,
     });
 
     return {
@@ -54,7 +54,7 @@ Transcription: "${transcription}"
 Respond with JSON in this format: { "description": "detailed description text", "confidence": 0.95, "keyElements": ["element1", "element2"] }`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+      model: AI_MODELS.chat,
       messages: [
         {
           role: "system",
@@ -112,7 +112,7 @@ export async function transcribeWithWhisper(filePath: string): Promise<WhisperVe
   const fileStream = fs.createReadStream(filePath) as ReadStream;
   const transcription = await openai.audio.transcriptions.create({
     file: fileStream,
-    model: "whisper-1",
+    model: AI_MODELS.transcription,
     response_format: "verbose_json",
     language: "en",
     timestamp_granularities: ["segment"]
@@ -124,8 +124,7 @@ export async function tagEmotion(line: string): Promise<string> {
   const prompt = `What is the emotion of this line of dialogue? Reply with just one word like "angry", "sad", "joyful", etc.\n\n"${line}"`;
 
   const result = await openai.chat.completions.create({
-    model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-    messages: [{ role: "user", content: prompt }],
+    model: AI_MODELS.chat,    messages: [{ role: "user", content: prompt }],
     temperature: 0.5
   });
 
@@ -135,7 +134,7 @@ export async function tagEmotion(line: string): Promise<string> {
 export async function testOpenAIConnection(): Promise<boolean> {
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+      model: AI_MODELS.chat,
       messages: [{ role: "user", content: "Test connection" }],
       max_tokens: 5,
     });
