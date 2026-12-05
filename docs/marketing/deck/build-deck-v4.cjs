@@ -81,9 +81,7 @@ async function icon(name, color, size = 256) {
   };
   const text = (s, name, t, o) => s.addText(t, { objectName: name, isTextBox: true, margin: 0, fontSize: 16, color: C.text1, valign: "top", ...o });
 
-  // ---------- Section: Why ----------
   pres.addSection({ title: "Why audio description" });
-
   // 1. Title: the countdown
   {
     const s = pres.addSlide({ masterName: "DARK", sectionTitle: "Why audio description" });
@@ -186,81 +184,7 @@ async function icon(name, color, size = 256) {
     s.addNotes(NOTES[2] + "\n\n" + "Where does description work take the most time for you today: writing, timing, recording or finishing? We would use that answer to choose pilot clips and decide who reviews them. Timed captions already mark when people speak, so the gaps are known before anyone writes a word.");
   }
 
-  // 4. Deadlines
-  pres.addSection({ title: "The opportunity" });
-  {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The opportunity" });
-    T(s, "Web deadlines and broadcast requirements", "The ADA web rule and the FCC broadcast rule cover different groups");
-    const stats = [
-      ["Apr 26, 2027", "ADA Title II web and app deadline: state and local governments with a population of 50,000+, except special districts", HEX.orange, "LuLandmark"],
-      ["Apr 26, 2028", "Same rule for smaller entities and special district governments", HEX.orange, "LuCalendar"],
-      ["87.5 hrs", "Described programming per quarter required of covered ABC, CBS, Fox and NBC affiliates", HEX.blue, "LuTv"],
-      ["Jan 1, 2027", "FCC description rules expand to TV markets 121–130", HEX.blue, "LuCalendar"],
-    ];
-    for (let i = 0; i < 4; i++) {
-      const col = i % 2, row = Math.floor(i / 2);
-      const x = 0.6 + col * 6.15, y = 2.1 + row * 2.2;
-      card(s, `Stat ${i + 1}`, x, y, 5.95, 2.0);
-      await iconDot(s, `Stat ${i + 1}`, stats[i][3], x + 0.3, y + 0.35, 0.6, stats[i][2]);
-      text(s, `Stat ${i + 1} number`, stats[i][0], { x: x + 1.1, y: y + 0.2, w: 4.6, h: 0.9, fontSize: 40, bold: true, color: col === 0 && row === 0 || i === 1 ? C.accent1 : C.accent2, valign: "middle" });
-      text(s, `Stat ${i + 1} label`, stats[i][1], { x: x + 1.1, y: y + 1.1, w: 4.6, h: 0.8, fontSize: 14 });
-    }
-    text(s, "Sources", "Sources: U.S. DOJ ADA Title II rule (WCAG 2.1 AA), interim final rule Apr 20, 2026; 47 CFR § 79.3; FCC compliance guide DA-24-190. Checked Dec 5, 2026.", { x: 0.6, y: 6.5, w: 12.1, h: 0.35, fontSize: 10, color: C.text1 });
-    s.addNotes(NOTES[3] + "\n\n" + "The DOJ's ADA Title II rule uses WCAG 2.1 Level AA, which includes audio description for covered prerecorded video. Updated deadlines: April 26, 2027 for state and local entities with a total population of 50,000 or more (except special district governments), and April 26, 2028 for smaller entities and special district governments. Public schools, community colleges and public universities are among the covered entities; review the rule's exceptions for each project. On the broadcast side, covered network affiliates must provide 87.5 hours of described programming per quarter, and the rule extends to markets 121–130 on January 1, 2027. Check each station's audio delivery specs before quoting broadcast work.\n\nSources (checked Dec 5, 2026):\nDOJ compliance guide: https://www.ada.gov/resources/small-entity-compliance-guide/\nInterim final rule: https://www.govinfo.gov/content/pkg/FR-2026-04-20/html/2026-07663.htm\n47 CFR 79.3: https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol4/pdf/CFR-2025-title47-vol4-sec79-3.pdf\nFCC guide: https://docs.fcc.gov/public/attachments/DA-24-190A1.pdf");
-  }
-
-  // 5. What writers can use today
   pres.addSection({ title: "The product" });
-  {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The product" });
-    T(s, "See the fit. Hear the take.", "Everything a writer needs to get each line right, today");
-    const rows = [
-      ["LuTimer", "See the time budget", "Every line shows how much time it has, and whether it fits"],
-      ["LuWandSparkles", "Too long? Get a shorter line", "One click asks the AI for a tighter version; nothing changes until you accept it"],
-      ["LuHeadphones", "Listen in context", "Hear the line with a moment of the scene before and after"],
-      ["LuAudioLines", "Try another take", "Slower, faster, or another voice, side by side"],
-      ["LuSpellCheck", "Fix a pronunciation", "Changes only what you hear; the written script stays intact"],
-    ];
-    for (let i = 0; i < rows.length; i++) {
-      const y = 2.05 + i * 0.93;
-      await iconDot(s, `Feature ${i + 1}`, rows[i][0], 0.6, y, 0.65, i === 1 ? HEX.orange : HEX.blue);
-      text(s, `Feature ${i + 1} heading`, rows[i][1], { x: 1.45, y: y - 0.05, w: 5.3, h: 0.4, fontSize: 17, bold: true, color: C.text2 });
-      text(s, `Feature ${i + 1} body`, rows[i][2], { x: 1.45, y: y + 0.35, w: 5.3, h: 0.45, fontSize: 14 });
-    }
-    // Mock editor card
-    const mx = 7.3, my = 2.05, mw = 5.4;
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "Mock editor card", x: mx, y: my, w: mw, h: 4.55, rectRadius: 0.12, fill: { color: C.background1 }, line: { color: C.background2, width: 1 }, shadow: shadow() });
-    text(s, "Mock gap time", "Gap  00:42 → 00:45   ·   2.6 s available", { x: mx + 0.35, y: my + 0.3, w: mw - 0.7, h: 0.4, fontSize: 14, bold: true, color: C.accent2 });
-    s.addText("“Now click here…”", { objectName: "Mock dialogue before", x: mx + 0.35, y: my + 0.85, w: mw - 0.7, h: 0.45, fontSize: 14, italic: true, color: C.text1, fill: { color: C.background2 }, margin: 8 });
-    s.addText("She selects the blue Save button.", { objectName: "Mock description draft", x: mx + 0.35, y: my + 1.45, w: mw - 0.7, h: 1.0, fontSize: 18, color: C.text2, fill: { color: C.background1 }, line: { color: C.accent1, width: 1.5 }, margin: 12, valign: "middle" });
-    await iconDot(s, "Mock fit", "LuCheck", mx + 0.35, my + 2.7, 0.4, HEX.green);
-    text(s, "Mock fit label", "Fits: about 2.1 s of 2.6 s", { x: mx + 0.9, y: my + 2.7, w: 3.5, h: 0.4, fontSize: 14, color: C.accent3, valign: "middle", bold: true });
-    s.addText("Listen", { objectName: "Mock listen button", shape: pres.shapes.ROUNDED_RECTANGLE, rectRadius: 0.08, x: mx + 0.35, y: my + 3.55, w: 1.5, h: 0.55, fill: { color: C.background2 }, color: C.text2, fontSize: 14, bold: true, align: "center", valign: "middle" });
-    s.addText("Approve", { objectName: "Mock approve button", shape: pres.shapes.ROUNDED_RECTANGLE, rectRadius: 0.08, x: mx + 2.0, y: my + 3.55, w: 1.6, h: 0.55, fill: { color: C.accent1 }, color: C.background1, fontSize: 14, bold: true, align: "center", valign: "middle" });
-    s.addNotes(NOTES[4] + "\n\n" + "For a live demo, use an original clip with an important visual and a short pause. Show the draft, edit it, listen back and approve it. The Netflix guide shapes how the tool drafts; your team applies its own editorial and client rules during review. The card on the right is an illustration of the editor, not a screenshot. Netflix guide: https://partnerhelp.netflixstudios.com/hc/en-us/articles/215510667-Audio-Description-Style-Guide-v2-5");
-  }
-
-  // 6. Today vs next
-  {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The product" });
-    T(s, "From script to mix-ready audio, today", "The pilot runs on what ships today; the rest is on the roadmap");
-    const cols = [
-      ["Ready today", HEX.green, "LuCircleCheck", ["Approved script, SRT and WebVTT description tracks", "Voice-over for mixing: full track, each line, cue sheet", "Stem player: original and AD, mute, solo, ducking", "Line review: status, locks, comments and takes"]],
-      ["Coming soon", HEX.blue, "LuClock", ["Automatic mix and video export at broadcast loudness", "Extended description (pauses the video when there is no gap)", "Ratings that teach the voice each writer’s taste", "Scripts in Spanish for Latin America (es-419) and US Spanish"]],
-    ];
-    for (let c = 0; c < 2; c++) {
-      const x = 0.6 + c * 6.15;
-      card(s, `${cols[c][0]} column`, x, 2.1, 5.95, 4.5);
-      text(s, `${cols[c][0]} heading`, cols[c][0], { x: x + 0.4, y: 2.35, w: 5, h: 0.6, fontSize: 24, bold: true, color: c === 0 ? C.accent3 : C.accent2, valign: "middle" });
-      for (let i = 0; i < 4; i++) {
-        const y = 3.15 + i * 0.84;
-        await iconDot(s, `${cols[c][0]} item ${i + 1}`, cols[c][2], x + 0.4, y + 0.08, 0.5, cols[c][1]);
-        text(s, `${cols[c][0]} item ${i + 1} text`, cols[c][3][i], { x: x + 1.15, y, w: 4.5, h: 0.66, fontSize: 16, valign: "middle" });
-      }
-    }
-    s.addNotes(NOTES[5] + "\n\n" + "Updated Dec 5, 2026: the voice-over for mixing, WebVTT description tracks and the stem player are now built. The app itself is also available in Spanish.\n\nEarlier note: Today the handoff is an approved script plus timed text. Writers can already fine-tune each line's voice: slower or faster takes, other voices, and a pronunciation list that changes only the sound, never the written text. A finished, mixed track needs a separate finishing step for now. For the pilot, if a listening sample is wanted, agree up front who records and mixes it. Mixed exports, WebVTT description tracks, per-writer ratings and translation into neutral Latin American Spanish (es-419, with a US Spanish variant that keeps US units) are on the roadmap; we would validate mixed exports against your delivery specs before you sell them.");
-  }
-
   // 6b. The full chain works (new in v3)
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The product" });
@@ -290,10 +214,9 @@ async function icon(name, color, size = 256) {
   }
 
   // 7. Review tools (real screenshot)
-  pres.addSection({ title: "Working together" });
   {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Working together" });
-    T(s, "Our reviewers control what ships", "Review works like a translation tool: every line has a status and its own comments");
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The product" });
+    T(s, "Our reviewers control what ships", "Every line shows whether it fits, plays in context, and waits for a person to approve it");
     const st = [["Draft", "E5E7EB", C.text1], ["Needs review", "FDE68A", C.text1], ["Approved", "BBF7D0", C.text1], ["Locked", HEX.ink, C.background1]];
     for (let i = 0; i < 4; i++) {
       const x = 0.6 + i * 1.62;
@@ -301,27 +224,50 @@ async function icon(name, color, size = 256) {
       if (i < 3) s.addShape(pres.shapes.RIGHT_ARROW, { objectName: `Status arrow ${i + 1}`, x: x + 1.4, y: 2.2, w: 0.2, h: 0.2, fill: { color: C.accent5 }, line: { color: C.accent5, width: 0 } });
     }
     const pts = [
-      ["LuMessageSquare", "Comments on every line", "Notes for the reviewer, resolved when done. Comments never change the text."],
-      ["LuLock", "Lock the exact take", "A locked line keeps the take the final render will use. Unlock to edit."],
+      ["LuTimer", "See the fit, fix the length", "Each line shows its time budget; one click offers a shorter version to accept or ignore."],
+      ["LuHeadphones", "Hear it in context", "Play the line with the scene around it; try a faster, slower or different voice."],
+      ["LuLock", "Comment, approve, lock", "Comments never change the text. A locked line keeps the exact take for the render."],
       ["LuUserCheck", "Nothing ships unapproved", "A person approves every line before it leaves the building."],
     ];
-    for (let i = 0; i < 3; i++) {
-      const y = 2.95 + i * 1.25;
+    for (let i = 0; i < 4; i++) {
+      const y = 2.9 + i * 1.0;
       await iconDot(s, `Point ${i + 1}`, pts[i][0], 0.6, y, 0.65, i === 1 ? HEX.orange : HEX.blue);
       text(s, `Point ${i + 1} heading`, pts[i][1], { x: 1.45, y: y - 0.05, w: 4.9, h: 0.4, fontSize: 17, bold: true, color: C.text2 });
-      text(s, `Point ${i + 1} body`, pts[i][2], { x: 1.45, y: y + 0.35, w: 4.9, h: 0.7, fontSize: 14 });
+      text(s, `Point ${i + 1} body`, pts[i][2], { x: 1.45, y: y + 0.33, w: 4.9, h: 0.6, fontSize: 13 });
     }
     // Real screenshot of the editor (1008 x 445 px)
     const iw = 6.0, ih = iw * 445 / 1008;
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "Screenshot frame", x: 6.6, y: 2.0, w: iw + 0.2, h: ih + 0.2, rectRadius: 0.08, fill: { color: C.background1 }, line: { color: C.background2, width: 1 }, shadow: shadow() });
     s.addImage({ objectName: "Editor screenshot", path: path.join(__dirname, "app-review-crop.png"), x: 6.7, y: 2.1, w: iw, h: ih, altText: "The NarrateCue editor: one description line marked Locked for the final render, another marked Needs review with one open comment." });
     text(s, "Screenshot caption", "The NarrateCue editor today: a locked line, and a line in review with an open comment.", { x: 6.6, y: 2.1 + ih + 0.25, w: iw + 0.2, h: 0.5, fontSize: 12, italic: true, color: C.text1 });
-    s.addNotes(NOTES[6]);
+    s.addNotes(NOTES[4] + " " + NOTES[6]);
   }
 
+  // 6. Today vs next
+  {
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The product" });
+    T(s, "From script to mix-ready audio, today", "The pilot runs on what ships today; the rest is on the roadmap");
+    const cols = [
+      ["Ready today", HEX.green, "LuCircleCheck", ["Approved script, SRT and WebVTT description tracks", "Voice-over for mixing: full track, each line, cue sheet", "Stem player: original and AD, mute, solo, ducking", "Line review: status, locks, comments and takes"]],
+      ["Coming soon", HEX.blue, "LuClock", ["Automatic mix and video export at broadcast loudness", "Extended description (pauses the video when there is no gap)", "Ratings that teach the voice each writer’s taste", "Scripts in Spanish for Latin America (es-419) and US Spanish"]],
+    ];
+    for (let c = 0; c < 2; c++) {
+      const x = 0.6 + c * 6.15;
+      card(s, `${cols[c][0]} column`, x, 2.1, 5.95, 4.5);
+      text(s, `${cols[c][0]} heading`, cols[c][0], { x: x + 0.4, y: 2.35, w: 5, h: 0.6, fontSize: 24, bold: true, color: c === 0 ? C.accent3 : C.accent2, valign: "middle" });
+      for (let i = 0; i < 4; i++) {
+        const y = 3.15 + i * 0.84;
+        await iconDot(s, `${cols[c][0]} item ${i + 1}`, cols[c][2], x + 0.4, y + 0.08, 0.5, cols[c][1]);
+        text(s, `${cols[c][0]} item ${i + 1} text`, cols[c][3][i], { x: x + 1.15, y, w: 4.5, h: 0.66, fontSize: 16, valign: "middle" });
+      }
+    }
+    s.addNotes(NOTES[5] + "\n\n" + "Updated Dec 5, 2026: the voice-over for mixing, WebVTT description tracks and the stem player are now built. The app itself is also available in Spanish.\n\nEarlier note: Today the handoff is an approved script plus timed text. Writers can already fine-tune each line's voice: slower or faster takes, other voices, and a pronunciation list that changes only the sound, never the written text. A finished, mixed track needs a separate finishing step for now. For the pilot, if a listening sample is wanted, agree up front who records and mixes it. Mixed exports, WebVTT description tracks, per-writer ratings and translation into neutral Latin American Spanish (es-419, with a US Spanish variant that keeps US units) are on the roadmap; we would validate mixed exports against your delivery specs before you sell them.");
+  }
+
+  pres.addSection({ title: "The numbers" });
   // 8. Two ways to offer it
   {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Working together" });
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The numbers" });
     T(s, "Sold under our name, finished in house", "Same clients, same caption files, one more line on the order. A standard mix is included");
     const opts = [
       ["LuPackage", "Our brand", "We quote, bill and deliver under our name. NarrateCue is the internal tool our writers use."],
@@ -350,7 +296,6 @@ async function icon(name, color, size = 256) {
   }
 
   // 8b. Client prices, margins and markups (v3)
-  pres.addSection({ title: "The numbers" });
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The numbers" });
     T(s, "Proposed prices, with room to spare", "Proposed client prices per finished minute, against our estimated direct cost");
@@ -379,42 +324,11 @@ async function icon(name, color, size = 256) {
     s.addNotes("These are suggested client prices per finished minute of program. Direct cost includes the software, about three minutes of writer review per finished minute at forty dollars an hour, and the mix time. Writer review is most of the cost, so the margin is highest on mixed audio, where the price goes up but the cost barely moves. For comparison: 3Play Media lists nine dollars a minute for a professional script with a synthetic voice and eighteen for a studio mix. Traditional AD runs fifteen to thirty dollars a minute and more. The costs are planning assumptions: the pilot measures the real writer and mix time.\n\nSources (checked Dec 5, 2026): https://www.3playmedia.com/pricing-list/ ; https://adp.acb.org/docs/Beginners-Guide-to-Audio-Description.pdf ; ROI model: docs/marketing/2026-12-05-014-narratecue-roi-projection.md");
   }
 
-  // 8c. 12-month ROI (v3)
-  {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The numbers" });
-    T(s, "Year one: what AD could add", "12 months at the suggested prices, three adoption scenarios from existing caption clients");
-    s.addChart(pres.charts.BAR, [
-      { name: "Estimated revenue", labels: ["Cautious", "Base", "Upside"], values: [8100, 46725, 139028] },
-      { name: "Estimated gross profit", labels: ["Cautious", "Base", "Upside"], values: [2888, 36223, 109118] },
-    ], {
-      objectName: "ROI chart", x: 0.6, y: 1.95, w: 7.4, h: 4.6, barDir: "col", barGapWidthPct: 60,
-      chartColors: [HEX.blue, HEX.orange], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "$#,##0", dataLabelFontSize: 11, dataLabelFontFace: "+mn-lt",
-      showLegend: true, legendPos: "t", legendFontSize: 12, legendFontFace: "+mn-lt",
-      catAxisLabelColor: HEX.text, catAxisLabelFontSize: 14, catAxisLabelFontFace: "+mn-lt",
-      valAxisLabelColor: HEX.text, valAxisLabelFontSize: 11, valAxisLabelFormatCode: "$#,##0", valAxisLabelFontFace: "+mn-lt",
-      valGridLine: { color: HEX.mist, size: 1 }, catGridLine: { style: "none" },
-    });
-    const stats = [
-      ["~200%", "return on added cost in the base case", "4,450 finished minutes; profit about $31k after setup and running costs", HEX.orange],
-      ["78%", "gross margin in the base case", "Most minutes delivered as mixed audio at $12", HEX.blue],
-      ["5 hours", "of writer time saved per 100 finished minutes", "Versus writing from scratch (3 vs 6 min per minute)", HEX.green],
-    ];
-    for (let i = 0; i < 3; i++) {
-      const y = 1.95 + i * 1.55;
-      card(s, `Stat ${i + 1}`, 8.3, y, 4.4, 1.4);
-      text(s, `Stat ${i + 1} number`, stats[i][0], { x: 8.5, y: y + 0.1, w: 4.0, h: 0.6, fontSize: 28, bold: true, color: i === 0 ? C.accent1 : i === 1 ? C.accent2 : C.accent3, valign: "middle" });
-      text(s, `Stat ${i + 1} label`, stats[i][1], { x: 8.5, y: y + 0.68, w: 4.0, h: 0.3, fontSize: 12, bold: true, color: C.text2 });
-      text(s, `Stat ${i + 1} body`, stats[i][2], { x: 8.5, y: y + 0.98, w: 4.0, h: 0.38, fontSize: 11 });
-    }
-    text(s, "Footnote", "Planning model, not a forecast. Finished minutes: 900 / 4,450 / 12,525 (cautious loses about $7k after setup). Assumes 100 eligible caption accounts, 2–12% buying AD; the pilot replaces these.", { x: 0.6, y: 6.6, w: 12.1, h: 0.35, fontSize: 9, color: C.text1 });
-    s.addNotes("This is a planning model, not a forecast. It keeps the adoption and cost assumptions from our ROI model and applies the suggested prices: six dollars for a script, twelve for mixed audio. In the base case, about one in eight eligible caption clients buys AD by month twelve, and the year brings about forty-seven thousand dollars in AD revenue and about thirty-six thousand in gross profit. After setup and running costs, that's about thirty-one thousand dollars of profit, roughly two dollars back for every dollar added. The cautious case loses money in year one, which is why we start with a three-week internal pilot: it replaces these assumptions with real timings, and a paid trial with real orders.\n\nWorking: revenue = minutes x (mixed share x $12 + script share x $6). Direct costs per scenario as in the ROI model (docs/marketing/2026-12-05-014-narratecue-roi-projection.md). Setup and running costs: $10,000 cautious, $5,000 base, $2,200 upside. Upside direct cost uses the same per-minute costs as the price table ($2.43 mixed, $2.15 script, 85% mixed): about $29,900, so gross profit is about $109,100 and profit about $106,900.");
-  }
-
-  // 9. Pilot
   pres.addSection({ title: "The pilot" });
+  // 9. Pilot
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The pilot" });
-    T(s, "Three clips. Three weeks.", "3 short English clips, 20–30 source minutes, with different amounts of room to narrate");
+    T(s, "Three clips. Three weeks.", "An internal pilot: 3 short, rights-cleared English clips, 20–30 source minutes, no client media");
     s.addShape(pres.shapes.LINE, { objectName: "Timeline line", x: 1.4, y: 2.75, w: 10.5, h: 0, line: { color: C.accent5, width: 3 } });
     const weeks = [
       ["Week 1", "Set up", "Name the reviewer, clear the clips, agree the quality checklist, time a manual baseline"],
@@ -446,7 +360,7 @@ async function icon(name, color, size = 256) {
     text(s, "Headline label", "less hands-on time per source minute, from intake to approved script (proposed target)", { x: 0.95, y: 4.3, w: 3.9, h: 1.6, fontSize: 17, color: C.background1, align: "center" });
     const gates = [
       ["LuShieldCheck", "Quality gate", "Every line approved by a person; no unresolved major errors or dialogue overlap"],
-      ["LuHeadphones", "Listening review", "A blind or low-vision reviewer can follow the key visual events"],
+      ["LuHeadphones", "Listening review (if arranged)", "A blind or low-vision reviewer can follow the key visual events"],
       ["LuScale", "Cost check", "Software, writer time and mix time per program, against our current approach"],
     ];
     for (let i = 0; i < 3; i++) {
@@ -477,8 +391,8 @@ async function icon(name, color, size = 256) {
     s.addNotes(NOTES[10] + "\n\n" + "One named support contact on each side during the pilot, with a clear fallback to the manual process if anything stalls. For a mixed sample, the finishing owner listens for clashes with dialogue and important sound, then checks the mix in the intended player. Human narration remains an option when a job calls for it.");
   }
 
-  // 12. Close
   pres.addSection({ title: "Next step" });
+  // 12. Close
   {
     const s = pres.addSlide({ masterName: "DARK", sectionTitle: "Next step" });
     T(s, "Today’s decision: a 3-week pilot", "Approve an internal pilot on three English clips, 20–30 source minutes. At the results review we decide: paid trial, adjust, or stop.");
@@ -492,6 +406,61 @@ async function icon(name, color, size = 256) {
     }
     s.addNotes(NOTES[11] + "\n\n" + "Say aloud: Can we approve this scope today and fill in these four fields?  I'll bring a short demo, the file checklist and a draft scorecard. At the results review we either move to a paid trial, adjust the scope, or stop, based on what the team measured.");
   }
+
+  pres.addSection({ title: "Appendix" });
+  // 4. Deadlines
+  {
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Appendix" });
+    T(s, "Web deadlines and broadcast requirements", "The ADA web rule and the FCC broadcast rule cover different groups");
+    const stats = [
+      ["Apr 26, 2027", "ADA Title II web and app deadline: state and local governments with a population of 50,000+, except special districts", HEX.orange, "LuLandmark"],
+      ["Apr 26, 2028", "Same rule for smaller entities and special district governments", HEX.orange, "LuCalendar"],
+      ["87.5 hrs", "Described programming per quarter required of covered ABC, CBS, Fox and NBC affiliates", HEX.blue, "LuTv"],
+      ["Jan 1, 2027", "FCC description rules expand to TV markets 121–130", HEX.blue, "LuCalendar"],
+    ];
+    for (let i = 0; i < 4; i++) {
+      const col = i % 2, row = Math.floor(i / 2);
+      const x = 0.6 + col * 6.15, y = 2.1 + row * 2.2;
+      card(s, `Stat ${i + 1}`, x, y, 5.95, 2.0);
+      await iconDot(s, `Stat ${i + 1}`, stats[i][3], x + 0.3, y + 0.35, 0.6, stats[i][2]);
+      text(s, `Stat ${i + 1} number`, stats[i][0], { x: x + 1.1, y: y + 0.2, w: 4.6, h: 0.9, fontSize: 40, bold: true, color: col === 0 && row === 0 || i === 1 ? C.accent1 : C.accent2, valign: "middle" });
+      text(s, `Stat ${i + 1} label`, stats[i][1], { x: x + 1.1, y: y + 1.1, w: 4.6, h: 0.8, fontSize: 14 });
+    }
+    text(s, "Sources", "Sources: U.S. DOJ ADA Title II rule (WCAG 2.1 AA), interim final rule Apr 20, 2026; 47 CFR § 79.3; FCC compliance guide DA-24-190. Checked Dec 5, 2026.", { x: 0.6, y: 6.5, w: 12.1, h: 0.35, fontSize: 10, color: C.text1 });
+    s.addNotes(NOTES[3] + "\n\n" + "The DOJ's ADA Title II rule uses WCAG 2.1 Level AA, which includes audio description for covered prerecorded video. Updated deadlines: April 26, 2027 for state and local entities with a total population of 50,000 or more (except special district governments), and April 26, 2028 for smaller entities and special district governments. Public schools, community colleges and public universities are among the covered entities; review the rule's exceptions for each project. On the broadcast side, covered network affiliates must provide 87.5 hours of described programming per quarter, and the rule extends to markets 121–130 on January 1, 2027. Check each station's audio delivery specs before quoting broadcast work.\n\nSources (checked Dec 5, 2026):\nDOJ compliance guide: https://www.ada.gov/resources/small-entity-compliance-guide/\nInterim final rule: https://www.govinfo.gov/content/pkg/FR-2026-04-20/html/2026-07663.htm\n47 CFR 79.3: https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol4/pdf/CFR-2025-title47-vol4-sec79-3.pdf\nFCC guide: https://docs.fcc.gov/public/attachments/DA-24-190A1.pdf");
+  }
+
+  // 8c. 12-month ROI (v3)
+  {
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Appendix" });
+    T(s, "Year one: what AD could add", "12 months at the suggested prices, three adoption scenarios from existing caption clients");
+    s.addChart(pres.charts.BAR, [
+      { name: "Estimated revenue", labels: ["Cautious", "Base", "Upside"], values: [8100, 46725, 139028] },
+      { name: "Estimated gross profit", labels: ["Cautious", "Base", "Upside"], values: [2888, 36223, 109118] },
+    ], {
+      objectName: "ROI chart", x: 0.6, y: 1.95, w: 7.4, h: 4.6, barDir: "col", barGapWidthPct: 60,
+      chartColors: [HEX.blue, HEX.orange], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "$#,##0", dataLabelFontSize: 11, dataLabelFontFace: "+mn-lt",
+      showLegend: true, legendPos: "t", legendFontSize: 12, legendFontFace: "+mn-lt",
+      catAxisLabelColor: HEX.text, catAxisLabelFontSize: 14, catAxisLabelFontFace: "+mn-lt",
+      valAxisLabelColor: HEX.text, valAxisLabelFontSize: 11, valAxisLabelFormatCode: "$#,##0", valAxisLabelFontFace: "+mn-lt",
+      valGridLine: { color: HEX.mist, size: 1 }, catGridLine: { style: "none" },
+    });
+    const stats = [
+      ["~200%", "return on added cost in the base case", "4,450 finished minutes; profit about $31k after setup and running costs", HEX.orange],
+      ["78%", "gross margin in the base case", "Most minutes delivered as mixed audio at $12", HEX.blue],
+      ["5 hours", "of writer time saved per 100 finished minutes", "Versus writing from scratch (3 vs 6 min per minute)", HEX.green],
+    ];
+    for (let i = 0; i < 3; i++) {
+      const y = 1.95 + i * 1.55;
+      card(s, `Stat ${i + 1}`, 8.3, y, 4.4, 1.4);
+      text(s, `Stat ${i + 1} number`, stats[i][0], { x: 8.5, y: y + 0.1, w: 4.0, h: 0.6, fontSize: 28, bold: true, color: i === 0 ? C.accent1 : i === 1 ? C.accent2 : C.accent3, valign: "middle" });
+      text(s, `Stat ${i + 1} label`, stats[i][1], { x: 8.5, y: y + 0.68, w: 4.0, h: 0.3, fontSize: 12, bold: true, color: C.text2 });
+      text(s, `Stat ${i + 1} body`, stats[i][2], { x: 8.5, y: y + 0.98, w: 4.0, h: 0.38, fontSize: 11 });
+    }
+    text(s, "Footnote", "Planning model, not a forecast. Finished minutes: 900 / 4,450 / 12,525 (cautious loses about $7k after setup). Assumes 100 eligible caption accounts, 2–12% buying AD; the pilot replaces these.", { x: 0.6, y: 6.6, w: 12.1, h: 0.35, fontSize: 9, color: C.text1 });
+    s.addNotes("This is a planning model, not a forecast. It keeps the adoption and cost assumptions from our ROI model and applies the suggested prices: six dollars for a script, twelve for mixed audio. In the base case, about one in eight eligible caption clients buys AD by month twelve, and the year brings about forty-seven thousand dollars in AD revenue and about thirty-six thousand in gross profit. After setup and running costs, that's about thirty-one thousand dollars of profit, roughly two dollars back for every dollar added. The cautious case loses money in year one, which is why we start with a three-week internal pilot: it replaces these assumptions with real timings, and a paid trial with real orders.\n\nWorking: revenue = minutes x (mixed share x $12 + script share x $6). Direct costs per scenario as in the ROI model (docs/marketing/2026-12-05-014-narratecue-roi-projection.md). Setup and running costs: $10,000 cautious, $5,000 base, $2,200 upside. Upside direct cost uses the same per-minute costs as the price table ($2.43 mixed, $2.15 script, 85% mixed): about $29,900, so gross profit is about $109,100 and profit about $106,900.");
+  }
+
 
   const out = path.resolve(OUT);
   await pres.writeFile({ fileName: out });

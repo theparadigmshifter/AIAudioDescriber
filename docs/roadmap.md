@@ -948,6 +948,14 @@ the founder profile drafts (job 8).
 #### Reused by both playbooks
 The deck (generic, no company name or logo), the ROI model and the pilot plan. A version of the deck that doesn't mention a localization team is a small edit for Playbook B.
 
+### AI listener check: a simulated blind-viewer pass (planned Dec 5, 2026, owner's request; build only if it can be arranged)
+- **What:** after a script is approved, a second AI listens to the program *without the picture*: only the dialogue track plus the description lines, in timing order. It writes what it thinks happened, then a separate step compares that account with what the frames show and gives a rating.
+- **Rating (draft):** a 1–5 "could you follow it?" score per scene, plus a short list of gaps ("who entered the room?", "what does the sign say?") and lines that over-describe or interpret (Netflix guide v2.5: describe, don't interpret). Each gap links to its moment in the editor.
+- **What it is not:** it never replaces a blind or low-vision reviewer and never edits text by itself. It only flags lines; a writer decides. Labelled in the app as "AI listener check (simulated)". Its score is a pre-check before a human listening review, not a quality certificate.
+- **How (cheap first):** step 1 text only: the transcript plus the AD lines go to a low-cost model (no audio or video sent), and the frame captions we already make are the "truth" to compare against. Step 2, later: feed the actual mixed audio to a model that listens, so timing, overlap with dialogue and voice clarity count too.
+- **Cost and limits:** about one cheap model call per scene; runs only when a writer asks for it. Known risk: an AI "listener" knows the world differently from a blind viewer, so the pilot should compare its scores with a real listening review before anyone trusts them.
+- **Owner's decisions:** whether the rating appears in client deliverables or stays internal; the score scale.
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
