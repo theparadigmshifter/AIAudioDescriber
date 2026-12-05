@@ -74,8 +74,11 @@ The repository is private, so CloudShell cannot download it directly:
 4. Paste:
 
 ```bash
-cd ~ && rm -rf AIAudioDescriber-*/ && unzip -q -o AIAudioDescriber-*.zip && rm AIAudioDescriber-*.zip && cd AIAudioDescriber-*/ && ls deploy/aws
+cd ~ && rm -rf AIAudioDescriber-*/ && unzip -q -o "$(ls -t AIAudioDescriber-*.zip | head -1)" && rm -f AIAudioDescriber-*.zip && cd AIAudioDescriber-*/ && ls deploy/aws
 ```
+
+This unpacks only the newest ZIP, so an earlier upload (or a browser
+copy named `… (2).zip`) can't confuse it, then deletes them all.
 
 You only need a fresh ZIP when the **scripts** change (I'll say so). New
 app versions don't need one: they ship by themselves (below).
