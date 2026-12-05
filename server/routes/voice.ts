@@ -4,6 +4,7 @@ import { getEngine, renderLine } from "../services/tts";
 import { storage } from "../storage";
 import { applyPronunciations } from "@shared/pronunciation";
 import type { Request } from "express";
+import { buildVoPackage, type VoLine } from "../services/vo-package";
 
 const userOf = (req: Request): number | null => req.session?.userId ?? null;
 /** Text the voice reads for this user: the description with their pronunciations applied. */
@@ -81,6 +82,45 @@ voiceRouter.get("/script/:fileId/segments/:segmentId/takes", async (req, res) =>
     durationMs: t.durationMs, availableMs: t.availableMs, fits: t.fits, text: t.text,
     pronunciationsUsed: t.spokenText !== t.text, createdAt: t.createdAt,
   })) });
+});
+
+// "Voice-over for mixing": a zip with the description voice-over placed on one
+// full-length track, each line as its own WAV, and a cue sheet. Each line uses
+// its locked take, else its newest take of the words as written now; a line with
+// neither is voiced for this download (?missing=skip leaves it out). Nothing is
+// stored, and voicing with the scratch voice costs nothing.
+voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const file = await storage.getFile(fileId);
+    const rows = await getOrCreateScript(fileId);
+    if (!file || rows === null) return res.status(404).json({ error: "File not found" });
+    const voiceMissing = req.query.missing !== "skip";
+    const lines: VoLine[] = [];
+    for (const row of rows.filter((r) => r.type === "ad").sort((a, b) => a.startMs - b.startMs)) {
+      const gapMs = row.endMs - row.startMs;
+      const takes = await storage.listTakes(row.id); // newest first
+      const take = (row.reviewStatus === "locked" && takes.find((t) => t.id === row.lockedTakeId))
+        || takes.find((t) => t.text === row.description && row.description.trim());
+      if (take) {
+        const line = await renderLine(take.spokenText, { gapMs, voice: take.voice, baseSpeed: take.baseSpeedMilli / 1000 });
+        lines.push({ row, source: row.reviewStatus === "locked" && take.id === row.lockedTakeId ? "locked take" : "newest take", wav: line.wav, voice: line.voice, durationMs: line.durationMs, fits: line.fits });
+      } else if (voiceMissing && row.description.trim()) {
+        const line = await renderLine(await spokenFor(req, row.description), { gapMs, voice: row.voice });
+        lines.push({ row, source: "voiced for this download", wav: line.wav, voice: line.voice, durationMs: line.durationMs, fits: line.fits });
+      } else {
+        lines.push({ row, source: "no audio", wav: null, voice: null, durationMs: null, fits: null });
+      }
+    }
+    const videoMs = Math.round(Number((file.metadata as { duration?: unknown } | null)?.duration) * 1000);
+    const programEndMs = Math.max(Number.isFinite(videoMs) ? videoMs : 0, ...rows.map((r) => r.endMs));
+    const { name, zip } = buildVoPackage(file, lines, programEndMs);
+    res.set({ "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
+    res.send(zip);
+  } catch (error) {
+    console.error("[voice] Voice-over package failed:", error);
+    res.status(500).json({ error: "Could not build the voice-over download" });
+  }
 });
 
 // Plays a take again: the same words, voice and speed give the same audio.

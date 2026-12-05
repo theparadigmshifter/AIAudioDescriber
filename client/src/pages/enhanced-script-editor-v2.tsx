@@ -657,6 +657,33 @@ export default function EnhancedScriptEditorV2() {
     }
   };
 
+  // "Voice-over for mixing": the description audio as one placed track, each
+  // line, and a cue sheet, for a manual mix. Lines without a take are voiced for it.
+  const [buildingVo, setBuildingVo] = useState(false);
+  const downloadVoiceOver = async () => {
+    setBuildingVo(true);
+    toast({ title: tx("Building the voice-over…"), description: tx("Each line is rendered with its locked or newest take. This can take a minute.") });
+    try {
+      const response = await fetch(`/api/script/${fileId}/vo-package`);
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `HTTP ${response.status}`);
+      const blob = await response.blob();
+      const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = match?.[1] || 'voice-over.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast({ title: tx("Voice-over downloaded"), description: tx("Put the full-length WAV on its own track at 00:00. README.txt lists lines that aren't locked yet.") });
+    } catch (error) {
+      toast({ title: tx("Download failed"), description: friendlyError(error), variant: "destructive" });
+    } finally {
+      setBuildingVo(false);
+    }
+  };
+
   // Utility functions
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -774,6 +801,9 @@ export default function EnhancedScriptEditorV2() {
                     <DropdownMenuItem onSelect={() => exportScript('srt')}>{tx("SRT (descriptions only)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('srt-full')}>{tx("SRT (with dialogue)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('json')}>{tx("JSON")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={downloadVoiceOver} disabled={buildingVo}>
+                      {buildingVo ? tx("Building the voice-over…") : tx("Voice-over for mixing (zip)")}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>

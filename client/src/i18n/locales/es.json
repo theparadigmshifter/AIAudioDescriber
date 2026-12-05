@@ -648,5 +648,10 @@
  "Too long for the gap": "Demasiado larga para la pausa",
  "Transcribe and name the cast": "Transcribe y nombra al reparto",
  "Upload your video": "Sube tu video",
- "Upload your video.": "Sube tu video."
+ "Upload your video.": "Sube tu video.",
+ "Building the voice-over…": "Creando la locución…",
+ "Each line is rendered with its locked or newest take. This can take a minute.": "Cada línea se renderiza con su toma bloqueada o más reciente. Esto puede tomar un minuto.",
+ "Put the full-length WAV on its own track at 00:00. README.txt lists lines that aren't locked yet.": "Pon el WAV completo en una pista aparte en 00:00. README.txt enumera las líneas que aún no están bloqueadas.",
+ "Voice-over downloaded": "Locución descargada",
+ "Voice-over for mixing (zip)": "Locución para mezcla (zip)"
 }
