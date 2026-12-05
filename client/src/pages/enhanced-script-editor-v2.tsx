@@ -14,6 +14,18 @@ import { NetflixCompliancePanel } from "@/components/netflix-compliance-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ApprovalsBar, useReadiness } from "@/components/cast-and-approvals";
 import { REVIEW } from "@shared/review";
+import { PREVIEW_ROLL } from "@shared/constants";
+import { cleanRoll, previewPlan, type Roll } from "@shared/preview";
+
+const ROLL_KEY = "aiad.previewRoll";
+function loadRoll(): Roll {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ROLL_KEY) || "{}");
+    return { preMs: cleanRoll(saved.preMs, PREVIEW_ROLL.PRE_MS), postMs: cleanRoll(saved.postMs, PREVIEW_ROLL.POST_MS) };
+  } catch {
+    return { preMs: PREVIEW_ROLL.PRE_MS, postMs: PREVIEW_ROLL.POST_MS };
+  }
+}
 import { MediaExpiryNotice } from "@/components/media-expiry-notice";
 import type { MediaStatus } from "@shared/media-retention";
 
@@ -63,7 +75,7 @@ export default function EnhancedScriptEditorV2() {
   const [showSpeakerList, setShowSpeakerList] = useState(false);
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
-  const [workflowMode, setWorkflowMode] = useState<'manual' | 'semi-auto' | 'full-auto'>('manual');
+  const [drafting, setDrafting] = useState(false);
   const [showExportPanel, setShowExportPanel] = useState(false);
   const scriptContainerRef = useRef<HTMLDivElement>(null);
 
@@ -105,6 +117,103 @@ export default function EnhancedScriptEditorV2() {
     }
   };
 
+  // ---- Preview one line in place: a little before, the voice-over, a little after ----
+  const [roll, setRoll] = useState<Roll>(loadRoll);
+  const updateRoll = (key: keyof Roll, seconds: string) => {
+    setRoll(prev => {
+      const next = { ...prev, [key]: cleanRoll(Number(seconds) * 1000, prev[key]) };
+      localStorage.setItem(ROLL_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+  const [previewingId, setPreviewingId] = useState<string | number | null>(null);
+  const preview = useRef<{ stop: () => void } | null>(null);
+  const stopPreview = () => {
+    preview.current?.stop();
+    preview.current = null;
+  };
+  useEffect(() => stopPreview, []);
+
+  const previewSegment = async (segment: ScriptSegment) => {
+    const video = videoRef.current;
+    if (!video) return;
+    stopPreview();
+    const edited = (segmentTexts as Record<string, string | undefined>)[String(segment.id)];
+    const words = (edited ?? segment.description ?? '').trim();
+    let voice: HTMLAudioElement | null = null;
+    let voiceUrl: string | null = null;
+    let cancelled = false;
+    let frame = 0;
+    const originalVolume = video.volume;
+    const stop = () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      voice?.pause();
+      if (voiceUrl) URL.revokeObjectURL(voiceUrl);
+      video.volume = originalVolume;
+      video.pause();
+      setPreviewingId(null);
+    };
+    preview.current = { stop };
+    setPreviewingId(segment.id);
+
+    try {
+      if (segment.type !== 'dialog' && words) {
+        // The server keeps rendered voice-overs, so a line already heard comes back at once.
+        const response = await fetch(`/api/script/${fileId}/segments/${segment.id}/listen`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(edited !== undefined ? { text: edited } : {}),
+        });
+        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Could not render this line');
+        voiceUrl = URL.createObjectURL(await response.blob());
+        voice = new Audio(voiceUrl);
+        await new Promise<void>((resolve, reject) => {
+          voice!.onloadedmetadata = () => resolve();
+          voice!.onerror = () => reject(new Error('Could not load the voice-over'));
+        });
+      }
+      if (cancelled) return;
+      const voiceMs = voice && Number.isFinite(voice.duration) ? Math.round(voice.duration * 1000) : null;
+      const plan = previewPlan(
+        Math.round(segment.startTime * 1000), Math.round(segment.endTime * 1000), voiceMs, roll,
+        Number.isFinite(video.duration) ? Math.round(video.duration * 1000) : undefined,
+      );
+      video.currentTime = plan.fromMs / 1000;
+      await video.play();
+      let voiceStarted = false;
+      const tick = () => {
+        if (cancelled) return;
+        const nowMs = video.currentTime * 1000;
+        if (voice && !voiceStarted && plan.voiceAtMs !== null && nowMs >= plan.voiceAtMs) {
+          voiceStarted = true;
+          video.volume = Math.min(originalVolume, 0.35); // dialogue underneath, like the final mix
+          voice.onended = () => { video.volume = originalVolume; };
+          voice.play().catch(() => {});
+        }
+        if (nowMs >= plan.stopAtMs || video.paused || video.ended) {
+          stop();
+          preview.current = null;
+          return;
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    } catch (error) {
+      stop();
+      preview.current = null;
+      toast({ title: 'Could not preview this line', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' });
+    }
+  };
+
+  // Clicking a line's card previews it, unless the click was on a control or the text box.
+  const onCardClick = (e: React.MouseEvent, segment: ScriptSegment) => {
+    if ((e.target as HTMLElement).closest('button, a, input, textarea, select, [role="combobox"], [role="listbox"], [contenteditable="true"]')) return;
+    if (window.getSelection()?.toString()) return; // selecting text, not clicking
+    if (segment.isEditing) return;
+    previewSegment(segment);
+  };
+
   const handleTimeUpdate = () => {
     if (videoRef.current && autoScroll) {
       const currentTime = videoRef.current.currentTime;
@@ -120,7 +229,7 @@ export default function EnhancedScriptEditorV2() {
         
         // Auto-scroll to current segment
         if (scriptContainerRef.current) {
-          const segmentElement = scriptContainerRef.current.children[currentSegment] as HTMLElement;
+          const segmentElement = scriptContainerRef.current.querySelector(`[data-segment-index="${currentSegment}"]`) as HTMLElement | null;
           if (segmentElement) {
             segmentElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
@@ -357,15 +466,11 @@ export default function EnhancedScriptEditorV2() {
     }
   };
 
-  // Auto-generate AD segments based on workflow mode
+  // Draft every empty description slot with AI (slots with text are left alone).
   const generateADSegments = async () => {
-    if (workflowMode === 'manual') return;
-
+    setDrafting(true);
     try {
-      const response = await apiRequest('POST', `/api/script/${fileId}/generate-ad`, {
-        mode: workflowMode,
-        style: 'concise'
-      });
+      const response = await apiRequest('POST', `/api/script/${fileId}/generate-ad`, {});
 
       const result = await response.json();
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
@@ -389,6 +494,8 @@ export default function EnhancedScriptEditorV2() {
           : "Failed to generate audio descriptions.",
         variant: "destructive"
       });
+    } finally {
+      setDrafting(false);
     }
   };
 
@@ -527,35 +634,17 @@ export default function EnhancedScriptEditorV2() {
             </div>
             
             <div className="flex items-center space-x-3">
-              {/* Workflow Mode Selector */}
-              <div className="flex items-center space-x-2">
-                <Settings className="h-4 w-4 text-gray-500" />
-                <Select value={workflowMode} onValueChange={(value: 'manual' | 'semi-auto' | 'full-auto') => setWorkflowMode(value)}>
-                  <SelectTrigger className="w-32 h-8 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="manual">Manual Edit</SelectItem>
-                    <SelectItem value="semi-auto">Semi-Auto</SelectItem>
-                    <SelectItem value="full-auto">Full Auto</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              {/* Generate AD Button */}
-              {workflowMode !== 'manual' && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={generateADSegments}
-                  disabled={!!readiness && !readiness.ready}
-                  title={readiness && !readiness.ready ? readiness.blockers.join(' ') : 'Draft every empty description slot with AI'}
-                  className="text-sm bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
-                >
-                  <Wand2 className="h-4 w-4 mr-1.5" />
-                  Generate AD
-                </Button>
-              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={generateADSegments}
+                disabled={drafting || (!!readiness && !readiness.ready)}
+                title={readiness && !readiness.ready ? readiness.blockers.join(' ') : 'Draft every empty description with AI. Descriptions that already have text are left alone.'}
+                className="text-sm bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
+              >
+                <Wand2 className="h-4 w-4 mr-1.5" />
+                {drafting ? 'Drafting…' : 'Draft all descriptions'}
+              </Button>
               
               <Button
                 variant="outline"
@@ -662,11 +751,12 @@ export default function EnhancedScriptEditorV2() {
               {scriptData.segments.map((segment, index) => (
                 <div
                   key={segment.id}
+                  data-segment-index={index}
                   className={`group relative transition-all duration-200 ${
                     currentSegmentIndex === index ? 'scale-[1.01]' : ''
                   }`}
                 >
-                  <Card className={`relative border-l-4 transition-all duration-200 ${
+                  <Card onClick={(e) => onCardClick(e, segment)} className={`relative cursor-pointer border-l-4 transition-all duration-200 ${
                     segment.type === 'dialog' 
                       ? 'border-l-blue-500 bg-blue-50/30 dark:bg-blue-900/10' 
                       : segment.type === 'ad'
@@ -719,10 +809,11 @@ export default function EnhancedScriptEditorV2() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => jumpToTime(segment.startTime)}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
+                            onClick={() => (previewingId === segment.id ? stopPreview() : previewSegment(segment))}
+                            className="text-xs px-2 py-1 h-7"
+                            title={`Play this moment: ${(roll.preMs / 1000).toFixed(1)} s before, the line${segment.type !== 'dialog' ? ' with its voice-over' : ''}, then ${(roll.postMs / 1000).toFixed(1)} s after`}
                           >
-                            Jump
+                            {previewingId === segment.id ? <><Pause className="h-3 w-3 mr-1" />Stop</> : <><Play className="h-3 w-3 mr-1" />Play</>}
                           </Button>
                           
                           {segment.type === 'ad' && (
@@ -988,6 +1079,33 @@ export default function EnhancedScriptEditorV2() {
                   <div>Current: {formatTime(currentTime)}</div>
                   <div>Segment: {currentSegmentIndex + 1} of {scriptData.segments.length}</div>
                   <div>Auto-scroll: {autoScroll ? 'Active' : 'Disabled'}</div>
+                </div>
+              </div>
+
+              <div className="text-sm">
+                <div className="font-medium text-gray-900 dark:text-white mb-1">Line preview</div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">Click a line (or Play) to hear it in place.</p>
+                <div className="flex items-center gap-3 text-xs text-gray-700 dark:text-gray-300">
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="number" min={0} max={PREVIEW_ROLL.MAX_MS / 1000} step={0.5}
+                      value={roll.preMs / 1000}
+                      onChange={(e) => updateRoll('preMs', e.target.value)}
+                      className="w-14 rounded border border-gray-300 px-1 py-0.5"
+                      aria-label="Seconds before the line"
+                    />
+                    s before
+                  </label>
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="number" min={0} max={PREVIEW_ROLL.MAX_MS / 1000} step={0.5}
+                      value={roll.postMs / 1000}
+                      onChange={(e) => updateRoll('postMs', e.target.value)}
+                      className="w-14 rounded border border-gray-300 px-1 py-0.5"
+                      aria-label="Seconds after the line"
+                    />
+                    s after
+                  </label>
                 </div>
               </div>
               

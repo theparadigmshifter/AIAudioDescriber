@@ -349,6 +349,8 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
 
       // Delete its thumbnails: working copies and S3 copies
       if (file.thumbnailMap) await removeThumbnails(Object.values(file.thumbnailMap as Record<string, string>));
+      const frames = (file.metadata as { speakerFrames?: unknown } | null)?.speakerFrames;
+      if (Array.isArray(frames)) await removeThumbnails(frames as string[]);
 
       // Delete from storage
       await storage.deleteFile(fileId);

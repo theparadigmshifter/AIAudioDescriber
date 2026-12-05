@@ -3,6 +3,8 @@ export default {
   testEnvironment: "node",
   roots: ["<rootDir>/shared", "<rootDir>/server"],
   testMatch: ["**/__tests__/**/*.test.ts"],
+  // Tests never touch the real bucket or AWS (see the file).
+  setupFiles: ["<rootDir>/server/test-support/no-real-aws.ts"],
   transform: {
     "^.+\\.tsx?$": ["ts-jest", { tsconfig: "tsconfig.test.json" }],
   },
