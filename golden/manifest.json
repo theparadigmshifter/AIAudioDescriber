@@ -1,0 +1,26 @@
+{
+  "clips": [
+    {
+      "id": "elephants-dream",
+      "title": "Elephants Dream (2006)",
+      "video": {
+        "url": "https://download.blender.org/ED/elephantsdream-480-h264-st-aac.mov",
+        "sha256": "a7dbacae5fa2bc345dbd7b10588575f3e2bba36012e9a93df5346467053b0634",
+        "durationMs": 658320
+      },
+      "credits": [
+        "Film: Elephants Dream, (c) 2006 Netherlands Media Art Institute / Blender Foundation, CC BY 2.5, https://orange.blender.org",
+        "Reference description: Silvia Pfeiffer, CC BY 4.0, https://gingertech.net/blog/2015/webvtt-audio-descriptions-for-elephants-dream/"
+      ],
+      "reference": "elephants-dream/reference.ad.vtt",
+      "referenceQuality": "careful amateur (written from the plot), not professional",
+      "audience": "general",
+      "skipCues": [1, 3, 55, 56, 57, 58, 59, 60, 61, 62, 63],
+      "skipReason": "on-screen titles and credits read aloud, not scene description",
+      "cast": [
+        { "id": "proog", "name": "Proog", "note": "the older man, carries a cane", "speakerLabel": null, "nameFromMs": null },
+        { "id": "emo", "name": "Emo", "note": "the younger, less experienced man", "speakerLabel": null, "nameFromMs": null }
+      ]
+    }
+  ]
+}

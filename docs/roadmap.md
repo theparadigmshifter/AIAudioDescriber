@@ -221,6 +221,12 @@ programme alongside the quality gain on the golden set.
     "Perspectives" sample description track (licence to check). Research
     datasets (MAD, CMD-AD, LSMDC) use commercial films, so not for us. Every model or prompt change is scored against them
     before it ships. This is how quality stops being a matter of opinion.
+    🟡 Groundwork done: Elephants Dream reference is in `golden/` (52
+    description gaps, titles and credits skipped) and `npm run golden`
+    scores Haiku and Opus drafts for fit, Netflix style, word overlap and
+    (optional `--judge`) a 1–5 rating. Dry run by default; a full run is
+    about $1.28. Still to come: the first real run (needs the new
+    `ANTHROPIC_API_KEY`), and 2–4 of your professional clips.
 11. ✅ "Download project" button: one zip per AD project with
     everything useful — `.ad.srt`, `.full.srt`, the script as JSON (times
     in milliseconds, for re-opening later), a readable descriptive
