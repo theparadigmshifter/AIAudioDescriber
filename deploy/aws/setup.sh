@@ -28,6 +28,12 @@ ensure_role() { # name, trusted service
   fi
 }
 
+say "AWS's own helper roles for ECS, the load balancer and scaling (new accounts lack them)"
+for svc in ecs.amazonaws.com elasticloadbalancing.amazonaws.com ecs.application-autoscaling.amazonaws.com; do
+  aws iam create-service-linked-role --aws-service-name "$svc" --query Role.RoleName --output text 2>/dev/null \
+    || echo "exists: $svc"
+done
+
 say "Image repository (ECR), scanned on push, keeps the last 10 images"
 aws ecr describe-repositories --repository-names "$APP" >/dev/null 2>&1 || \
   aws ecr create-repository --repository-name "$APP" --image-scanning-configuration scanOnPush=true --query repository.repositoryUri --output text
@@ -75,7 +81,7 @@ aws iam put-role-policy --role-name "$BUILD_ROLE" --policy-name build-image --po
     {\"Effect\":\"Allow\",\"Action\":[\"logs:CreateLogStream\",\"logs:PutLogEvents\"],
      \"Resource\":\"arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:/codebuild/${BUILD_PROJECT}:*\"}]}"
 
-say "Waiting 15 s for the new roles to reach every AWS region server"
+say "Waiting 15 s for the new roles to take effect"
 sleep 15
 
 say "CodeBuild project: builds the image from GitHub, ARM64"
