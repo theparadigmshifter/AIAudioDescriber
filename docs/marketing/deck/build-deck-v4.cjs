@@ -87,15 +87,29 @@ async function icon(name, color, size = 256) {
   // 1. Title: the countdown
   {
     const s = pres.addSlide({ masterName: "DARK", sectionTitle: "Why audio description" });
-    T(s, "Under five months to the first deadline",
-      "Audio description, drafted with AI and approved by your writers. A proposal to add audio description to what we already sell.");
+    T(s, "Our clients’ content needs audio description now",
+      "Under five months to the first ADA deadline. We can deliver it from the captions we already make, below market price.");
+    // Price comparison: mixed AD, per finished minute
+    text(s, "Price strip heading", "Mixed AD, delivered, per finished minute", { x: 0.7, y: 4.95, w: 6.6, h: 0.35, fontSize: 13, bold: true, color: C.accent5 });
+    const prices = [
+      ["Traditional AD", "$15–30+", "human writer and narrator", false],
+      ["3Play Media", "$18", "studio mix, the market leader", false],
+      ["Us, with NarrateCue", "$12", "writer-approved, mixed in house", true],
+    ];
+    prices.forEach(([who, p, sub, ours], k) => {
+      const x = 0.7 + k * 2.25, bg = ours ? C.accent1 : C.background1;
+      s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: `Price card ${k + 1}`, x, y: 5.35, w: 2.1, h: 1.45, rectRadius: 0.12, fill: { color: bg }, line: { color: bg, width: 0 } });
+      text(s, `Price card ${k + 1} who`, who, { x: x + 0.15, y: 5.45, w: 1.8, h: 0.3, fontSize: 12, bold: true, color: ours ? C.background1 : C.text1, align: "center" });
+      text(s, `Price card ${k + 1} price`, p, { x: x + 0.1, y: 5.75, w: 1.9, h: 0.6, fontSize: 30, bold: true, color: ours ? C.background1 : C.text2, align: "center", valign: "middle" });
+      text(s, `Price card ${k + 1} note`, sub, { x: x + 0.1, y: 6.37, w: 1.9, h: 0.35, fontSize: 10, color: ours ? C.background1 : C.text1, align: "center" });
+    });
     const x0 = 7.9, w = 4.8;
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "Countdown card", x: x0, y: 1.5, w, h: 4.3, rectRadius: 0.15, fill: { color: C.background1 }, line: { color: C.background1, width: 0 } });
-    text(s, "Countdown number", "142", { x: x0, y: 1.75, w, h: 1.7, fontSize: 110, bold: true, color: C.accent1, align: "center", valign: "middle" });
-    text(s, "Countdown unit", "days", { x: x0, y: 3.4, w, h: 0.5, fontSize: 26, bold: true, color: C.text2, align: "center" });
-    text(s, "Countdown label", "until April 26, 2027: the first ADA Title II deadline for web video", { x: x0 + 0.4, y: 4.05, w: w - 0.8, h: 0.9, fontSize: 16, color: C.text1, align: "center" });
-    text(s, "Countdown date", "Counted from December 5, 2026", { x: x0 + 0.4, y: 5.1, w: w - 0.8, h: 0.4, fontSize: 11, color: C.text1, align: "center", italic: true });
-    s.addNotes(NOTES[0] + "\n\nSource: DOJ ADA Title II compliance guide (checked Dec 5, 2026): https://www.ada.gov/resources/small-entity-compliance-guide/");
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "Countdown card", x: x0, y: 2.5, w, h: 4.3, rectRadius: 0.15, fill: { color: C.background1 }, line: { color: C.background1, width: 0 } });
+    text(s, "Countdown number", "142", { x: x0, y: 2.75, w, h: 1.7, fontSize: 110, bold: true, color: C.accent1, align: "center", valign: "middle" });
+    text(s, "Countdown unit", "days", { x: x0, y: 4.4, w, h: 0.5, fontSize: 26, bold: true, color: C.text2, align: "center" });
+    text(s, "Countdown label", "until April 26, 2027: the first ADA Title II deadline for web video", { x: x0 + 0.4, y: 5.05, w: w - 0.8, h: 0.9, fontSize: 16, color: C.text1, align: "center" });
+    text(s, "Countdown date", "Counted from December 5, 2026", { x: x0 + 0.4, y: 6.1, w: w - 0.8, h: 0.4, fontSize: 11, color: C.text1, align: "center", italic: true });
+    s.addNotes(NOTES[0] + "\n\nPrices: mixed audio description per finished minute. Traditional human-voiced AD commonly runs fifteen to thirty dollars a minute and more (ACB AD Project; Cooper Hewitt toolkit). 3Play Media lists eighteen dollars for its studio mix and nine for a pro script with a synthetic voice (3Play price list, checked Dec 5, 2026). Software-only tools such as Synchrogen charge about three to five dollars per finished minute, but the client does the writing review and mixing; our twelve dollars includes writer approval and the mix. Our prices are suggestions to test in the pilot.\n\nSource: DOJ ADA Title II compliance guide (checked Dec 5, 2026): https://www.ada.gov/resources/small-entity-compliance-guide/");
   }
 
   // 2. What AD is
