@@ -55,13 +55,21 @@ function formatClock(ms: number | null): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function ApprovalsBar({ fileId, videoSrc }: { fileId: string | number; videoSrc?: string | null }) {
+export function ApprovalsBar({ fileId, videoSrc, castOpen: castOpenProp, onCastOpenChange }: {
+  fileId: string | number;
+  videoSrc?: string | null;
+  /** Optional: let the page open the Cast window too (e.g. a toolbar button). */
+  castOpen?: boolean;
+  onCastOpenChange?: (open: boolean) => void;
+}) {
   const { data: r } = useReadiness(fileId);
   const [reviewOpen, setReviewOpen] = useState(false);
   const { data: before } = useQuery<{ descriptions: BeforeCast[] }>({ queryKey: [`/api/files/${fileId}/descriptions-before-cast`] });
   const waiting = before?.descriptions.length ?? 0;
   // The Library's Cast button opens the editor with ?cast=1.
-  const [castOpen, setCastOpen] = useState(() => new URLSearchParams(window.location.search).get("cast") === "1");
+  const [castOpenOwn, setCastOpenOwn] = useState(() => new URLSearchParams(window.location.search).get("cast") === "1");
+  const castOpen = castOpenProp ?? castOpenOwn;
+  const setCastOpen = onCastOpenChange ?? setCastOpenOwn;
   const queryClient = useQueryClient();
   const { toast } = useToast();
   if (!r) return null;
