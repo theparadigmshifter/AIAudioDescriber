@@ -12,6 +12,10 @@ AI audio description platform. See docs/migration-brief.md for full context.
   the reference for all description output.
 - S3 objects are private. Presigned URLs only. Never public-read.
 
+## Voice-overs
+- Spoken scripts follow docs/marketing/vo-style.md (e.g. say-it spelling
+  "Narrate Cue", acronyms as "A.D.A.").
+
 ## Owner
 Not a coder. Explain in plain language, flag decisions that are mine,
 and propose before making structural changes.
