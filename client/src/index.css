@@ -13,29 +13,31 @@
 }
 
 :root {
+  /* CaptionLabs-matched theme. Buttons and links use the deeper shades so
+     text keeps WCAG AA contrast; the exact brand colours are decoration. */
   --background: hsl(0, 0%, 100%);
-  --foreground: hsl(20, 14.3%, 4.1%);
-  --muted: hsl(60, 4.8%, 95.9%);
-  --muted-foreground: hsl(25, 5.3%, 44.7%);
+  --foreground: hsl(0, 0%, 20%);           /* #333333, CaptionLabs body text */
+  --muted: hsl(190, 33%, 96%);             /* #f2f8f9 */
+  --muted-foreground: hsl(0, 0%, 38%);
   --popover: hsl(0, 0%, 100%);
-  --popover-foreground: hsl(20, 14.3%, 4.1%);
+  --popover-foreground: hsl(0, 0%, 20%);
   --card: hsl(0, 0%, 100%);
-  --card-foreground: hsl(20, 14.3%, 4.1%);
-  --border: hsl(20, 5.9%, 90%);
-  --input: hsl(20, 5.9%, 90%);
-  --primary: hsl(217, 91%, 60%);
-  --primary-foreground: hsl(211, 100%, 99%);
-  --secondary: hsl(60, 4.8%, 95.9%);
-  --secondary-foreground: hsl(24, 9.8%, 10%);
-  --accent: hsl(60, 4.8%, 95.9%);
-  --accent-foreground: hsl(24, 9.8%, 10%);
-  --destructive: hsl(0, 84.2%, 60.2%);
-  --destructive-foreground: hsl(60, 9.1%, 97.8%);
-  --ring: hsl(20, 14.3%, 4.1%);
-  --radius: 0.5rem;
-  --success: hsl(149, 80%, 40%);
+  --card-foreground: hsl(0, 0%, 20%);
+  --border: hsl(190, 15%, 88%);
+  --input: hsl(190, 15%, 82%);
+  --primary: hsl(14, 76%, 44%);            /* #c4441b, deeper CaptionLabs orange */
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(195, 100%, 95%);
+  --secondary-foreground: hsl(196, 100%, 25%);
+  --accent: hsl(190, 33%, 96%);
+  --accent-foreground: hsl(0, 0%, 20%);
+  --destructive: hsl(0, 72%, 45%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --ring: hsl(196, 100%, 33%);             /* #007aa6 brand blue, strong */
+  --radius: 0.375rem;
+  --success: hsl(149, 80%, 32%);
   --warning: hsl(38, 92%, 50%);
-  --error: hsl(0, 72%, 51%);
+  --error: hsl(0, 72%, 45%);
 }
 
 .dark {
@@ -70,12 +72,21 @@
   }
 
   body {
-    @apply font-sans antialiased bg-gray-50 text-foreground;
-    font-family: 'Inter', system-ui, sans-serif;
+    @apply font-sans antialiased bg-brand-tint text-foreground;
+  }
+
+  h1, h2, h3 {
+    @apply font-display;
   }
 }
 
 @layer utilities {
+  /* The four-colour stripe across the top, as on captionlabs.com */
+  .brand-stripe {
+    background: linear-gradient(90deg,
+      #8dc640 0 25%, #f4af14 25% 50%, #e95824 50% 75%, #23bde0 75% 100%);
+  }
+
   .text-success {
     color: hsl(var(--success));
   }

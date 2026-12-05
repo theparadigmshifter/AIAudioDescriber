@@ -70,7 +70,7 @@ export function StatusCards() {
             </p>
           </div>
           <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-            <Database className="w-4 h-4 text-primary" />
+            <Database className="w-4 h-4 text-brand-blue-strong" />
           </div>
         </div>
       </Card>

@@ -28,6 +28,8 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
+        {/* The four-colour brand stripe across the top of every page */}
+        <div className="brand-stripe h-1.5 w-full" aria-hidden="true" />
         <AuthGate>
           <Router />
         </AuthGate>

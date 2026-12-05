@@ -145,8 +145,9 @@ export function LibraryView() {
   };
 
   const formatDuration = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    const whole = Math.round(seconds); // e.g. 132.024 s -> "2:12"
+    const mins = Math.floor(whole / 60);
+    const secs = whole % 60;
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
@@ -175,7 +176,7 @@ export function LibraryView() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Media Library</h2>
+        <h2 className="text-2xl font-medium text-brand-orange-strong">Media Library</h2>
         <p className="text-sm text-gray-500">{files.length} files in library</p>
       </div>
 
