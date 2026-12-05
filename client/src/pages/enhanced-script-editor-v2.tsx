@@ -333,9 +333,9 @@ export default function EnhancedScriptEditorV2() {
     });
   };
 
-  const handleSave = async (segmentId: number | string, voice?: string) => {
+  const handleSave = async (segmentId: number | string, voice?: string, quiet = false): Promise<boolean> => {
     const newText = segmentTexts[segmentId];
-    if (!newText?.trim()) return;
+    if (!newText?.trim()) return false;
 
     try {
       // Description slots keep their words in `description`; dialogue lines in `text`.
@@ -354,17 +354,31 @@ export default function EnhancedScriptEditorV2() {
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/files/${fileId}/readiness`] });
       
-      toast({
+      if (!quiet) toast({
         title: tx("Segment Updated"),
         description: tx("The segment has been saved successfully."),
       });
+      return true;
     } catch (error) {
       toast({
         title: tx("Save Failed"),
         description: friendlyError(error),
         variant: "destructive"
       });
+      return false;
     }
+  };
+
+  /** "Save all": saves every line that is open for editing, one after another. */
+  const [savingAll, setSavingAll] = useState(false);
+  const saveAll = async () => {
+    const open = Array.from(editingSegments);
+    if (!open.length) return;
+    setSavingAll(true);
+    let saved = 0;
+    for (const id of open) if (await handleSave(id, undefined, true)) saved++;
+    setSavingAll(false);
+    if (saved) toast({ title: saved === 1 ? tx("1 line saved") : tx("{{saved}} lines saved", { saved }) });
   };
 
   // AI Suggestions functionality
@@ -596,20 +610,20 @@ export default function EnhancedScriptEditorV2() {
 
   // Export functionality
   // srt = audio descriptions only; srt-full = dialogue + descriptions; json = full script
-  const exportScript = async (format: 'srt' | 'srt-full' | 'json') => {
+  const exportScript = async (format: 'srt' | 'srt-full' | 'json' | 'vtt') => {
     try {
       const response = await apiRequest('GET', `/api/script/${fileId}/export?format=${format}`);
       const data = await response.json();
       
       const blob = new Blob([format === 'json' ? JSON.stringify(data, null, 2) : data.content], {
-        type: format === 'json' ? 'application/json' : 'text/plain'
+        type: format === 'json' ? 'application/json' : format === 'vtt' ? 'text/vtt' : 'text/plain'
       });
       
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       const baseName = scriptData?.fileName?.replace(/\.[^/.]+$/, '') || 'script';
-      const fileSuffix = format === 'srt' ? 'ad.srt' : format === 'srt-full' ? 'full.srt' : 'json';
+      const fileSuffix = format === 'srt' ? 'ad.srt' : format === 'srt-full' ? 'full.srt' : format === 'vtt' ? 'descriptions.vtt' : 'json';
       a.download = `${baseName}.${fileSuffix}`;
       document.body.appendChild(a);
       a.click();
@@ -800,6 +814,7 @@ export default function EnhancedScriptEditorV2() {
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => exportScript('srt')}>{tx("SRT (descriptions only)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('srt-full')}>{tx("SRT (with dialogue)")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => exportScript('vtt')}>{tx("WebVTT descriptions (for web players)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('json')}>{tx("JSON")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={downloadVoiceOver} disabled={buildingVo}>
                       {buildingVo ? tx("Building the voice-over…") : tx("Voice-over for mixing (zip)")}
@@ -852,9 +867,15 @@ export default function EnhancedScriptEditorV2() {
               </DropdownMenu>
 
               
-              <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
+              <Button
+                size="sm"
+                className="bg-blue-600 hover:bg-blue-700 text-white"
+                onClick={saveAll}
+                disabled={savingAll || editingSegments.size === 0}
+                title={editingSegments.size ? tx("Save every line that is open for editing") : tx("Nothing to save: lines open for editing appear here")}
+              >
                 <Save className="h-4 w-4 mr-1.5" />
-                {tx("Save All")}
+                {savingAll ? tx("Saving…") : editingSegments.size ? tx("Save all ({{count}})", { count: editingSegments.size }) : tx("Save all")}
               </Button>
             </ToolbarScroller>
           </div>

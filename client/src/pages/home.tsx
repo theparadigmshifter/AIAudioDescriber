@@ -1,6 +1,7 @@
 import { StatusCards } from "@/components/status-cards";
 import { BRAND } from "@shared/brand";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { WhyNow } from "@/components/why-now";
 import { MediaDropzone } from "@/components/media-dropzone-clean";
 import { SettingsPreviewPanel } from "@/components/settings-preview-panel";
 import { LibraryView } from "@/components/library-view";
@@ -84,6 +85,8 @@ export default function Home() {
             <IntroTour />
           </div>
         </section>
+
+        <WhyNow />
 
         <StatusCards />
         <LibraryView />

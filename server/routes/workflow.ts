@@ -1,7 +1,7 @@
 import { speakerFrames } from '../services/speaker-frames';
 import { Router } from "express";
 import { IStorage } from "../storage";
-import { buildSrt, toEditorSegment } from "@shared/script";
+import { buildSrt, buildWebVttDescriptions, toEditorSegment } from "@shared/script";
 import { buildProjectZip, buildScriptJson } from "../services/project-package";
 import { suggestShorter } from "../services/shorten";
 import { getCharacters, saveCharacters, lineCounts, descriptionsBeforeCast, keepDescription } from "../services/character-store";
@@ -175,12 +175,13 @@ export function createWorkflowRoutes(storage: IStorage) {
   // Export the saved script.
   //   format=srt       audio descriptions only (the description track)
   //   format=srt-full  dialogue and descriptions together
+  //   format=vtt       descriptions as a WebVTT "descriptions" track
   //   format=json      the full script
   // Files are generated on request and downloaded; nothing is stored.
   router.get('/script/:fileId/export', async (req, res) => {
     try {
       const fileId = parseInt(req.params.fileId);
-      const format = req.query.format as 'srt' | 'srt-full' | 'json';
+      const format = req.query.format as 'srt' | 'srt-full' | 'json' | 'vtt';
 
       const file = await storage.getFile(fileId);
       const rows = await getOrCreateScript(fileId);
@@ -188,12 +189,14 @@ export function createWorkflowRoutes(storage: IStorage) {
         return res.status(404).json({ error: 'File not found' });
       }
 
-      if (format === 'srt' || format === 'srt-full') {
+      if (format === 'vtt') {
+        res.json({ content: buildWebVttDescriptions(rows) });
+      } else if (format === 'srt' || format === 'srt-full') {
         res.json({ content: buildSrt(rows, format === 'srt' ? 'ad' : 'full') });
       } else if (format === 'json') {
         res.json(buildScriptJson(file, rows));
       } else {
-        res.status(400).json({ error: 'Unsupported export format. Use "srt", "srt-full" or "json".' });
+        res.status(400).json({ error: 'Unsupported export format. Use "srt", "srt-full", "vtt" or "json".' });
       }
     } catch (error) {
       console.error('[EXPORT] Error exporting script:', error);

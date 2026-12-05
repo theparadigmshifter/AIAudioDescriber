@@ -1,4 +1,4 @@
-import { buildScriptFromTranscript, buildSrt, formatSrtTime, secondsToMs, toEditorSegment, msToSeconds } from "../script";
+import { buildScriptFromTranscript, buildSrt, buildWebVttDescriptions, formatSrtTime, secondsToMs, toEditorSegment, msToSeconds } from "../script";
 import type { ScriptSegment } from "../schema";
 
 const asRows = (inserts: ReturnType<typeof buildScriptFromTranscript>): ScriptSegment[] =>
@@ -152,6 +152,16 @@ describe("SRT export", () => {
       "2\n00:00:02,500 --> 00:00:04,250\nAna: Hello.\n\n" +
       "3\n00:00:04,250 --> 00:00:06,000\n[AD] Ana turns to the door.\n\n" +
       "4\n00:00:06,000 --> 00:00:07,000\nHi.\n",
+    );
+  });
+
+  test("WebVTT descriptions track: header, dotted times, written text only, escaped", () => {
+    const withAmp = rows.map((r) => ({ ...r }));
+    withAmp[2].description = "Ana & Leo <whisper>.";
+    expect(buildWebVttDescriptions(withAmp)).toBe(
+      "WEBVTT\n\n" +
+      "1\n00:00:00.000 --> 00:00:02.500\nA dim kitchen at night.\n\n" +
+      "2\n00:00:04.250 --> 00:00:06.000\nAna &amp; Leo &lt;whisper&gt;.\n",
     );
   });
 

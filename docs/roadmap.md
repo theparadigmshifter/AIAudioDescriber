@@ -12,6 +12,9 @@ description (AD) technology turned up, and slots it into that order.
 | Safety gap before dialogue resumes | **0.2 seconds** | Dec 4, 2026 |
 | Editing a locked line | **Blocked until "Unlock to edit"**, which sends it back to Needs review | Dec 5, 2026 |
 | Who can approve or lock lines | **Anyone on the project, for now** (roles later) | Dec 5, 2026 |
+| App language | **Spanish only for now, with "tú"**; automatic translation kept until a later polish | Dec 5, 2026 |
+| First pilot | **The owner is the tester and the mixer**; no cost for the owner's own time | Dec 5, 2026 |
+| Lines with no take in the voice-over download | **Voiced for the download** (not left silent) | Dec 5, 2026 |
 | Minimum usable gap | 0.5 seconds (from the brief) | — |
 | Times in the database | Integer milliseconds | Brief |
 | Description slots in the editor | Every gap of 0.5 s or more, opening and closing included | Dec 4, 2026 |
@@ -58,8 +61,8 @@ video previews and play controls, warm and professional copy).
   "Pronunciation" marker on lines that use a fix. Exports (SRT, script)
   are built from the written text only, so they never contain the
   sounds-like spelling.
-- **Regulation selling points on the home page** (ADA Title II dates, FCC
-  quarter-hours), moving later to the landing page.
+- **Regulation selling points on the home page (built):** a "Why now" band with a live countdown to
+  Apr 26, 2027, the three key dates (`shared/regulation.ts`) and three reasons to choose NarrateCue.
 - **Logo (built, in the next PR):** "the cue in the gap": two dialogue
   bars with an orange description cue between them, inside the four-colour
   ring. App header, favicon, Slack icon (512 px) and a wordmark are in

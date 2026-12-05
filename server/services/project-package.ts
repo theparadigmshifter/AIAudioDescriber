@@ -3,6 +3,7 @@
  * the saved script on request. Nothing is stored and nothing costs money.
  *
  *   <name>.ad.srt           description track only
+ *   <name>.descriptions.vtt the descriptions as a WebVTT track for web players
  *   <name>.full.srt         dialogue and descriptions together
  *   <name>.transcript.txt   readable descriptive transcript
  *   <name>.script.json      the full script (times in milliseconds), for re-import later
@@ -11,7 +12,7 @@
  */
 import { AD_TIMING } from "@shared/constants";
 import type { File, ScriptSegment } from "@shared/schema";
-import { buildDescriptiveTranscript, buildSrt, toEditorSegment } from "@shared/script";
+import { buildDescriptiveTranscript, buildSrt, buildWebVttDescriptions, toEditorSegment } from "@shared/script";
 import { buildZip } from "./zip";
 import { characterSheet } from "@shared/characters";
 
@@ -50,6 +51,7 @@ export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Dat
     "",
     "Files:",
     `  ${base}.ad.srt          description track only (for voicing or a description subtitle track)`,
+    `  ${base}.descriptions.vtt the descriptions for web players: <track kind="descriptions">, read by a screen reader`,
     `  ${base}.full.srt        dialogue and descriptions together; descriptions start with [AD]`,
     `  ${base}.transcript.txt  readable descriptive transcript for review`,
     `  ${base}.script.json     the full script, times in milliseconds (keep this to re-open the project later)`,
@@ -60,6 +62,7 @@ export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Dat
   const zip = buildZip(
     [
       { name: `${base}.ad.srt`, data: buildSrt(rows, "ad") },
+      { name: `${base}.descriptions.vtt`, data: buildWebVttDescriptions(rows) },
       { name: `${base}.full.srt`, data: buildSrt(rows, "full") },
       { name: `${base}.transcript.txt`, data: buildDescriptiveTranscript(rows, file.filename) },
       {
