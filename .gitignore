@@ -12,3 +12,7 @@ golden/renders/
 .env.*
 !.env.example
 .neon
+
+# Server working copies of media (the real copies live in the private S3 bucket)
+uploads/
+thumbnails/
