@@ -115,7 +115,7 @@ async function icon(name, color, size = 256) {
   // 2. What AD is
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Why audio description" });
-    T(s, "Hear what the captions leave out", "A short line in the pause tells blind and low-vision viewers what happens on screen");
+    T(s, "Hear what the dialogue leaves out", "A short line in the pause tells blind and low-vision viewers what happens on screen");
     // Timeline: a 20-second scene, four tracks
     const y = 1.95, X0 = 2.55, PX = 0.495; // inches per second
     const at = (sec) => X0 + sec * PX;
