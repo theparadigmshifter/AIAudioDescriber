@@ -42,3 +42,10 @@ maybe("error messages never contain the video link", async () => {
   const link = "https://bucket.example.invalid/video.mp4?X-Amz-Signature=secret";
   await expect(grabFrame(link, 1_000)).rejects.toThrow(/^(?!.*X-Amz-Signature).*$/s);
 });
+
+maybe("the last gap works even when the video's length is unknown", async () => {
+  // Gap 5.0–6.0 s ends at the end of the clip; the "after" moment (6.5 s) has no picture.
+  const frames = await framesForGap(clip, 5_000, 6_000);
+  expect(frames.length).toBeGreaterThan(0);
+  for (const f of frames) expect(f.jpeg.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+});
