@@ -211,12 +211,14 @@ export function MediaDropzone() {
               {...getRootProps()}
               className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer ${
                 isDragActive
-                  ? 'border-primary bg-primary/5'
-                  : 'border-gray-300 hover:border-gray-400'
+                  ? 'border-brand-blue bg-blue-50'
+                  : 'border-gray-300 bg-white hover:border-brand-blue'
               } ${uploadMutation.isPending ? 'pointer-events-none opacity-50' : ''}`}
             >
               <input {...getInputProps()} />
-              <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+              <div className="w-20 h-20 rounded-full bg-[#f0f1f1] mx-auto mb-4 flex items-center justify-center" aria-hidden="true">
+                <Upload className="w-9 h-9 text-brand-cyan" />
+              </div>
               <h3 className="text-lg font-medium text-gray-900 mb-2">
                 {isDragActive ? 'Drop your media file here' : 'Upload your media file'}
               </h3>

@@ -14,6 +14,7 @@ inside the AWS website, already signed in as you). Everything runs in
 | ECS Express Mode service `aiaudiodescriber` | Runs the app: one copy, 1 vCPU, 2 GB, ARM (Graviton) | ~$29/month always on |
 | Load balancer + HTTPS certificate (made by Express Mode) | The public `https://…` address | ~$18/month + ~$11 for public IP addresses |
 | CloudWatch logs (30 days) | The app's log lines | ~$1–2 |
+| Amazon Transcribe | Turns each upload's speech into the script's lines | $0.006–0.024 a minute of programme (≤ $0.36 for 15 min); 60 free minutes a month in your first year |
 
 **About $60/month always on; about $25/month if you `stop.sh` it between test
 sessions** (the address stays; only the running copy stops). No AWS credits
@@ -24,8 +25,9 @@ Four permission roles are created, each allowed only what it needs:
 - **execution** role: fetch the image, write logs, read *only* the
   `aiaudiodescriber/production` secret;
 - **infrastructure** role: lets ECS build the load balancer and scaling;
-- **app** role: read/write/delete only `uploads/` and `thumbnails/` in the
-  media bucket, which stays private;
+- **app** role: read/write/delete only `uploads/`, `thumbnails/` and
+  `transcripts/` in the media bucket, which stays private, and run Amazon
+  Transcribe jobs;
 - **codebuild** role: read the GitHub connection and push to the one image repository.
 
 ## One-time set-up
@@ -187,6 +189,16 @@ bash deploy/aws/custom-domain.sh app.yourstudio.com
 attached and re-attaches it if not.
 
 ## Good to know
+
+- **Transcription uses Amazon Transcribe** (since the release that added it).
+  It reads the private video straight from the bucket, detects the language
+  by itself, labels who is speaking (SPEAKER_1, SPEAKER_2…) and times each
+  line to the hundredth of a second. Its working files go in `transcripts/`
+  and are deleted as soon as they're read (S3 removes any leftovers after a
+  day). **Once, after merging that release:** from a fresh ZIP, run
+  `bash deploy/aws/setup.sh <connection ARN>` (gives the app permission) and
+  `bash deploy/aws/media-retention.sh` (adds the one-day clean-up rule).
+  If a transcription fails, the Library card says why and offers **Try again**.
 
 - **Media and thumbnails are safe across updates.** Uploads and speaker
   thumbnails are kept in the private S3 bucket; the server's own disk is

@@ -6,6 +6,38 @@ import fs from "fs";
 import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
 import { SpeakerDetectionService } from "../services/speaker-detection";
+import { transcribeMedia } from "../services/transcription";
+
+/**
+ * Transcribes in the background (a long programme takes minutes); the
+ * library polls the project's status. The transcript is the engine's words,
+ * unchanged. Failures are kept as a plain message in metadata.transcribeError.
+ */
+export async function runTranscription(storage: IStorage, id: number, transcribe = transcribeMedia): Promise<void> {
+  const file = await storage.getFile(id);
+  if (!file) return;
+  const metadata = (file.metadata && typeof file.metadata === "object" ? file.metadata : {}) as Record<string, unknown>;
+  let lastShown = 0;
+  try {
+    const outcome = await transcribe(file, (percent) => {
+      if (percent - lastShown < 5) return; // don't write to the database on every tick
+      lastShown = percent;
+      storage.updateFile(id, { processingProgress: percent }).catch(() => {});
+    });
+    const { transcribeError: _old, ...rest } = metadata;
+    await storage.updateFile(id, {
+      transcript: outcome.lines,
+      status: "transcribed",
+      processingProgress: 100,
+      metadata: { ...rest, transcribedWith: outcome.engine, language: outcome.language ?? null, transcribedAt: new Date().toISOString() },
+    });
+    console.log(`[transcribe] project ${id}: ${outcome.lines.length} lines (${outcome.engine}, ${outcome.language ?? "language unknown"})`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[transcribe] project ${id} failed:`, message);
+    await storage.updateFile(id, { status: "failed", processingProgress: 0, metadata: { ...metadata, transcribeError: message } });
+  }
+}
 
 interface MulterRequest extends Request {
   file?: Express.Multer.File;
@@ -120,36 +152,14 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         return res.json({ message: "File already has custom transcript" });
       }
 
-      // Update status to transcribing
-      await storage.updateFile(id, { 
-        status: "transcribing",
-        processingProgress: 10
-      });
+      // A job older than this was cut off (e.g. by a release restarting the server): allow a retry.
+      const stale = Date.now() - new Date(file.updatedAt).getTime() > 50 * 60 * 1000;
+      if (file.status === "transcribing" && !stale) {
+        return res.status(409).json({ error: "Transcription is already running for this project." });
+      }
 
-      // Simulate transcription process (in real implementation, call Whisper API)
-      setTimeout(async () => {
-        try {
-          // Mock transcript data
-          const mockTranscript = [
-            { start: 0, end: 5, text: "You clearly don't know who you're talking to, so let me clue you in.", speaker: null },
-            { start: 5, end: 10, text: "I am not in danger, Skyler. I am the danger!", speaker: null },
-            { start: 15, end: 20, text: "A guy opens his door and gets shot, and you think that of me?", speaker: null },
-            { start: 25, end: 30, text: "No. I am the one who knocks!", speaker: null }
-          ];
-
-          await storage.updateFile(id, {
-            transcript: mockTranscript,
-            status: "transcribed",
-            processingProgress: 100
-          });
-        } catch (error) {
-          console.error("Transcription error:", error);
-          await storage.updateFile(id, { 
-            status: "failed",
-            processingProgress: 0
-          });
-        }
-      }, 3000);
+      await storage.updateFile(id, { status: "transcribing", processingProgress: 5 });
+      runTranscription(storage, id).catch((e) => console.error("[transcribe] unexpected:", e));
 
       res.json({ message: "Transcription started" });
     } catch (error) {

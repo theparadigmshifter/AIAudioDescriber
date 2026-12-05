@@ -23,7 +23,8 @@ interface LibraryFile {
   hasCustomTranscript: boolean;
   mimeType: string;
   size: number;
-  metadata?: { duration?: number };
+  processingProgress?: number | null;
+  metadata?: { duration?: number; transcribeError?: string; language?: string | null; transcribedWith?: string };
   createdAt: string;
   media?: MediaStatus;
   ownerName?: string; // only in the owner's view: whose project it is
@@ -41,6 +42,18 @@ export function LibraryView() {
 
   const { data: files = [], isLoading } = useQuery<LibraryFile[]>({
     queryKey: ['/api/files'],
+    // While a transcription runs (minutes, on the server), check back every few seconds.
+    refetchInterval: (query) =>
+      (query.state.data as LibraryFile[] | undefined)?.some((f) => f.status === 'transcribing') ? 4000 : false,
+  });
+
+  const retryTranscription = useMutation({
+    mutationFn: async (fileId: number) => {
+      const res = await fetch(`/api/files/${fileId}/transcribe`, { method: 'POST' });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not start transcription');
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/files'] }),
+    onError: (error: Error) => toast({ title: "Transcription didn't start", description: error.message, variant: "destructive" }),
   });
 
   const openSpeakerDetection = (fileId: number) => {
@@ -145,8 +158,9 @@ export function LibraryView() {
   };
 
   const formatDuration = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    const whole = Math.round(seconds); // e.g. 132.024 s -> "2:12"
+    const mins = Math.floor(whole / 60);
+    const secs = whole % 60;
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
@@ -157,6 +171,7 @@ export function LibraryView() {
       transcribed: { label: "Transcribed", variant: "outline" as const },
       speakers_detected: { label: "Speakers Ready", variant: "default" as const },
       completed: { label: "Complete", variant: "default" as const },
+      failed: { label: "Failed", variant: "destructive" as const },
     };
     
     const config = statusMap[status as keyof typeof statusMap] || { label: status, variant: "secondary" as const };
@@ -175,7 +190,7 @@ export function LibraryView() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Media Library</h2>
+        <h2 className="text-2xl font-medium text-brand-orange-strong">Media Library</h2>
         <p className="text-sm text-gray-500">{files.length} files in library</p>
       </div>
 
@@ -211,6 +226,27 @@ export function LibraryView() {
                 <div>Size: {formatFileSize(file.size)}</div>
                 <div>Duration: {file.metadata?.duration ? formatDuration(file.metadata.duration) : 'Unknown'}</div>
               </div>
+
+              {file.status === 'transcribing' && (
+                <div className="flex items-center gap-2 text-xs text-gray-600" role="status">
+                  <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                  Transcribing… {file.processingProgress ? `${file.processingProgress}%` : ''}
+                </div>
+              )}
+              {file.status === 'failed' && (
+                <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800" role="alert">
+                  <p>{file.metadata?.transcribeError || 'Transcription failed.'}</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2 h-7"
+                    onClick={() => retryTranscription.mutate(file.id)}
+                    disabled={retryTranscription.isPending}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              )}
 
               {/* Transcript Status */}
               <div className="flex items-center justify-between">

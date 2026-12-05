@@ -33,6 +33,18 @@ export interface UploadResult {
   size: number;
 }
 
+/** The media bucket's name (for services that hand AWS an s3:// address). */
+export function bucketName(): string {
+  return BUCKET_NAME;
+}
+
+/** Reads a small text object (e.g. a JSON result) into memory. */
+export async function readText(key: string): Promise<string> {
+  const res = await s3Client.send(new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+  if (!res.Body) throw new Error(`S3 object ${key} has no body`);
+  return await (res.Body as { transformToString(): Promise<string> }).transformToString();
+}
+
 /** True when a bucket is configured, so media can be kept in S3. */
 export function s3Configured(): boolean {
   return !!process.env.S3_BUCKET_NAME?.trim();

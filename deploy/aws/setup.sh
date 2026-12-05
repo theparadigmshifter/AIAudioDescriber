@@ -57,14 +57,17 @@ say "Role: ECS infrastructure (load balancer, certificate, scaling)"
 ensure_role "$INFRA_ROLE" ecs.amazonaws.com
 aws iam attach-role-policy --role-name "$INFRA_ROLE" --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSInfrastructureRoleforExpressGatewayServices
 
-say "Role: the app (its own bucket's media folders only)"
+say "Role: the app (its own bucket's media folders, and Amazon Transcribe)"
 ensure_role "$TASK_ROLE" ecs-tasks.amazonaws.com
 aws iam put-role-policy --role-name "$TASK_ROLE" --policy-name media-bucket --policy-document "{
   \"Version\":\"2012-10-17\",
   \"Statement\":[
     {\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\",\"s3:PutObject\",\"s3:DeleteObject\"],
-     \"Resource\":[\"arn:aws:s3:::${BUCKET}/uploads/*\",\"arn:aws:s3:::${BUCKET}/thumbnails/*\"]},
-    {\"Effect\":\"Allow\",\"Action\":\"s3:ListBucket\",\"Resource\":\"arn:aws:s3:::${BUCKET}\"}]}"
+     \"Resource\":[\"arn:aws:s3:::${BUCKET}/uploads/*\",\"arn:aws:s3:::${BUCKET}/thumbnails/*\",\"arn:aws:s3:::${BUCKET}/transcripts/*\"]},
+    {\"Effect\":\"Allow\",\"Action\":\"s3:ListBucket\",\"Resource\":\"arn:aws:s3:::${BUCKET}\"},
+    {\"Sid\":\"Transcription\",\"Effect\":\"Allow\",
+     \"Action\":[\"transcribe:StartTranscriptionJob\",\"transcribe:GetTranscriptionJob\",\"transcribe:DeleteTranscriptionJob\"],
+     \"Resource\":\"*\"}]}"
 
 say "Role: CodeBuild (read the GitHub connection, push to this one repository, write build logs, switch the live app)"
 ensure_role "$BUILD_ROLE" codebuild.amazonaws.com
