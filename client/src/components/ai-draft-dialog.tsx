@@ -42,12 +42,19 @@ export function AiDraftDialog({ fileId, segment, onClose }: {
     try {
       const res = await fetch(`/api/script/${fileId}/segments/${segment.id}/draft`, { method: "POST" });
       const out = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(out.blockers?.join(" ") || out.error || `The server answered ${res.status}`);
+      if (!res.ok) {
+        const ref = out.ref ? ` (Reference: ${out.ref})` : "";
+        if (out.reason) {
+          setError(out.reason + ref);
+          return;
+        }
+        throw Object.assign(new Error(out.blockers?.join(" ") || out.error || `The server answered ${res.status}`), { ref });
+      }
       setDraft(out.draft);
       setText(out.draft.text);
     } catch (e) {
       console.error(e);
-      setError(friendlyError(e, "Could not draft"));
+      setError(friendlyError(e, "Could not draft") + ((e as { ref?: string })?.ref ?? ""));
     } finally {
       setLoading(false);
     }

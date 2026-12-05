@@ -1,4 +1,4 @@
-import { parseTimedScript, timecodeToMs, parseTimecode, placeCues } from "@shared/script-import";
+import { parseTimedScript, timecodeToMs, parseTimecode, placeCues, msToTimecode, formatTimecode, matchScriptOffset } from "@shared/script-import";
 import { storage } from "../storage";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 import { getCharacters } from "../services/character-store";
@@ -113,5 +113,55 @@ describe("importing a script into a project", () => {
     expect(out).toMatchObject({ ok: true, carriedDescriptions: 1 });
     const rows = (await getOrCreateScript(id))!;
     expect(rows.filter((r) => r.description === "He bows his head.")).toHaveLength(1);
+  });
+});
+
+describe("finding where the video starts from its words", () => {
+  const rate = { fps: 30000 / 1001 };
+
+  it("turns a time back into the same drop-frame timecode", () => {
+    for (const tc of ["00;28;09;00", "00;01;00;02", "01;00;00;00", "00;09;59;29", "00;10;00;00"]) {
+      expect(formatTimecode(msToTimecode(timecodeToMs(parseTimecode(tc)!, rate), rate, true))).toBe(tc);
+    }
+    expect(formatTimecode(msToTimecode(1480, { fps: 25 }, false))).toBe("00:00:01:12");
+  });
+
+  it("matches the script to the automatic transcript, even when lines are split differently", () => {
+    const script = [
+      { startMs: 1_692_200, text: "Let's pray." },
+      { startMs: 1_696_000, text: "Our gracious Lord, please give us wisdom." },
+      { startMs: 1_700_500, text: "You've said in your word that if we lack wisdom we could ask in faith." },
+      { startMs: 1_730_000, text: "Amen." },
+    ];
+    // The video starts at 28:09.0 on the script's clock (1,689,000 ms).
+    const heard = [
+      { startMs: 3_100, endMs: 4_000, text: "Lets pray" },
+      { startMs: 7_000, endMs: 20_000, text: "our gracious lord please give us wisdom youve said in your word that if we lack wisdom we could ask in faith" },
+      { startMs: 41_000, endMs: 41_600, text: "amen" },
+    ];
+    const m = matchScriptOffset(script, heard)!;
+    expect(m.matches).toBeGreaterThanOrEqual(2);
+    expect(Math.abs(m.offsetMs - 1_689_000)).toBeLessThan(1000);
+  });
+
+  it("says nothing when the words don't match", () => {
+    expect(matchScriptOffset([{ startMs: 5000, text: "Welcome to the evening news." }], [{ startMs: 0, endMs: 3000, text: "Let us pray together now." }])).toBeNull();
+  });
+
+  it("places an imported script by itself when the video has no timecode", async () => {
+    const f = await storage.createFile({
+      filename: "m.mp4", originalName: "m.mp4", fileName: "m.mp4", size: 1, mimeType: "video/mp4",
+      s3Key: "uploads/m.mp4", s3Url: null, status: "transcribed", processingProgress: 100,
+      transcript: [
+        { start: 3.1, end: 4, text: "Lets pray", speaker: "SPEAKER_1" },
+        { start: 11, end: 15.4, text: "Join us next week same time", speaker: "SPEAKER_2" },
+        { start: 21, end: 22, text: "Amen", speaker: "SPEAKER_1" },
+      ],
+      metadata: { duration: 60 },
+    } as any);
+    await getOrCreateScript(f.id);
+    const out = await importTimedScript(f.id, PREMIERE, { clock: async () => ({ fps: 30000 / 1001, startTimecode: null, durationMs: 60000 }) });
+    expect(out).toMatchObject({ ok: true, offsetFrom: "matched" });
+    expect((out as { startTimecode: string }).startTimecode).toMatch(/^00;28;0[89];/);
   });
 });

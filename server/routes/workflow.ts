@@ -8,7 +8,7 @@ import { getCharacters, saveCharacters, lineCounts, descriptionsBeforeCast, keep
 import { approve, getReadiness } from "../services/readiness";
 import { AI_MODELS } from "../config/ai-models";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
-import { DraftError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
+import { DraftError, DraftStageError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
 
 export function createWorkflowRoutes(storage: IStorage) {
   const router = Router();
@@ -136,6 +136,11 @@ export function createWorkflowRoutes(storage: IStorage) {
       res.json({ success: true, draft });
     } catch (error) {
       if (error instanceof DraftError) return res.status(error.status).json({ error: error.message, blockers: error.blockers });
+      if (error instanceof DraftStageError) {
+        // The real error goes to the log; the reply carries only the fixed reason (kept when errors are hidden).
+        console.error(`[AD DRAFT] ${error.stage} step failed:`, error.cause);
+        return res.status(502).json({ error: error.reason, reason: error.reason, stage: error.stage });
+      }
       console.error('[AD DRAFT] Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to draft description' });
     }

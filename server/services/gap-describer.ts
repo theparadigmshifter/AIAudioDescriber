@@ -114,6 +114,38 @@ export class DraftError extends Error {
   }
 }
 
+/** Which step of drafting failed, with a fixed, safe sentence for the screen. */
+export type DraftStage = "storage" | "frames" | "ai";
+export class DraftStageError extends Error {
+  constructor(readonly stage: DraftStage, readonly reason: string, readonly cause: unknown) {
+    super(reason);
+  }
+}
+
+/** A plain reason for a failed step. Never includes the raw error text. */
+export function explainStageFailure(stage: DraftStage, error: unknown): string {
+  const raw = error instanceof Error ? `${error.name} ${error.message} ${(error as { status?: number }).status ?? ""}` : String(error);
+  if (stage === "storage") return "Couldn't open the video in storage, so no pictures could be taken.";
+  if (stage === "frames") return "Couldn't take still pictures from the video for the AI to look at.";
+  if (/\b401\b|authentication|invalid x-api-key|api key|not configured|missing.*key/i.test(raw))
+    return "The AI service refused the app's key. The owner needs to check the AI key.";
+  if (/credit|billing|insufficient|quota/i.test(raw)) return "The AI service account is out of credit. Tell the owner.";
+  if (/\b429\b|\b529\b|rate.?limit|overloaded/i.test(raw)) return "The AI service is busy right now. Try again in a minute.";
+  if (/timed? ?out|timeout|ETIMEDOUT/i.test(raw)) return "The AI service took too long to answer. Try again.";
+  if (/\b404\b|not_found|model/i.test(raw)) return "The AI service didn't recognise the model the app asked for. Tell the owner.";
+  if (/\b400\b|invalid_request|image/i.test(raw)) return "The AI service rejected the request (often the pictures). Tell the owner.";
+  return "The AI service answered with an error. Try again; if it keeps happening, tell the owner.";
+}
+
+async function step<T>(stage: DraftStage, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof DraftError || e instanceof DraftStageError) throw e;
+    throw new DraftStageError(stage, explainStageFailure(stage, e), e);
+  }
+}
+
 /** Refuses (409) until the cast, and a low-confidence script, are approved. */
 async function assertReady(fileId: number): Promise<void> {
   const r = await getReadiness(fileId);
@@ -135,16 +167,18 @@ export async function draftForSlot(fileId: number, segmentId: number, deps: Draf
   const durationSec = (file.metadata as { duration?: number } | null)?.duration;
   const videoEndMs = typeof durationSec === "number" ? Math.round(durationSec * 1000) : undefined;
 
-  const source = await (deps.resolveSource ?? getFileUrl)(file.s3Key);
-  const frames = await (deps.grabFrames ?? framesForGap)(source, slot.startMs, slot.endMs, videoEndMs);
+  const source = await step("storage", () => (deps.resolveSource ?? getFileUrl)(file.s3Key));
+  const frames = await step("frames", () => (deps.grabFrames ?? framesForGap)(source, slot.startMs, slot.endMs, videoEndMs));
   const { system, text } = buildPrompt(rows, slot, gapSeconds, file.audience, (await getCharacters(fileId)) ?? []);
 
-  const result = await (deps.describer ?? getDescriber()).describe({
-    system,
-    text,
-    frames: frames.map((f) => ({ label: frameLabel(f, slot.startMs), jpeg: f.jpeg })),
-    model: AI_MODELS.claudeFor(file.aiTier),
-  });
+  const result = await step("ai", () =>
+    (deps.describer ?? getDescriber()).describe({
+      system,
+      text,
+      frames: frames.map((f) => ({ label: frameLabel(f, slot.startMs), jpeg: f.jpeg })),
+      model: AI_MODELS.claudeFor(file.aiTier),
+    }),
+  );
   const style = NetflixADValidator.validateCharacterDescription(result.text, NETFLIX_AD_STANDARDS);
   const costUsd = estimateCostUsd(result.model, result.inputTokens, result.outputTokens);
   console.log(

@@ -3,7 +3,7 @@ jest.mock("@anthropic-ai/sdk");
 
 import { storage } from "../storage";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
-import { draftEmptySlots, draftForSlot, DraftError } from "../services/gap-describer";
+import { draftEmptySlots, draftForSlot, DraftError, DraftStageError, explainStageFailure } from "../services/gap-describer";
 import type { DescribeRequest, Describer } from "../services/describers";
 import type { GapFrame } from "../services/frames";
 import { approve } from "../services/readiness";
@@ -127,5 +127,33 @@ describe("draftEmptySlots", () => {
     const after = (await getOrCreateScript(file.id))!;
     expect(after.find((r) => r.id === slots[1].id)!.description).toBe("Written by hand.");
     expect(after.filter((r) => r.type === "ad" && r.description === "Just this one.")).toHaveLength(1);
+  });
+});
+
+describe("when a draft fails, the writer is told which step", () => {
+  test("names the storage, picture or AI step, without the raw error", async () => {
+    const { file, slots } = await newFile();
+    const slot = slots.find((s) => s.startMs === 2000)!;
+    const ok = fakeDescriber("x").describer;
+    const boom = (msg: string) => async () => { throw new Error(msg); };
+
+    await expect(draftForSlot(file.id, slot.id, { ...deps(ok), resolveSource: boom("AccessDenied secret-bucket") }))
+      .rejects.toMatchObject({ stage: "storage" });
+    await expect(draftForSlot(file.id, slot.id, { ...deps(ok), grabFrames: boom("ffmpeg exited 1") }))
+      .rejects.toMatchObject({ stage: "frames" });
+    const bad: Describer = { describe: boom("401 invalid x-api-key") };
+    const err = await draftForSlot(file.id, slot.id, deps(bad)).catch((e) => e);
+    expect(err).toBeInstanceOf(DraftStageError);
+    expect(err.stage).toBe("ai");
+    expect(err.reason).toMatch(/refused the app's key/);
+    expect(err.reason).not.toMatch(/x-api-key/);
+  });
+
+  test("gives a plain reason for common AI service problems", () => {
+    expect(explainStageFailure("ai", new Error("Your credit balance is too low"))).toMatch(/out of credit/);
+    expect(explainStageFailure("ai", new Error("529 overloaded_error"))).toMatch(/busy/);
+    expect(explainStageFailure("ai", new Error("Request timed out."))).toMatch(/too long/);
+    expect(explainStageFailure("ai", new Error("404 not_found_error model: claude-x"))).toMatch(/model/);
+    expect(explainStageFailure("ai", new Error("weird"))).toMatch(/answered with an error/);
   });
 });

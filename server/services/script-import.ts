@@ -9,7 +9,7 @@
  */
 import { spawn } from "child_process";
 import { buildScriptFromTranscript, type TranscriptLine } from "@shared/script";
-import { parseTimedScript, parseTimecode, placeCues, timecodeToMs, formatTimecode, type FrameRate, type Timecode } from "@shared/script-import";
+import { parseTimedScript, parseTimecode, placeCues, timecodeToMs, formatTimecode, msToTimecode, matchScriptOffset, type FrameRate, type Timecode } from "@shared/script-import";
 import { seedCharacters, type Character } from "@shared/characters";
 import type { InsertScriptSegment, ScriptSegment } from "@shared/schema";
 import { storage } from "../storage";
@@ -46,8 +46,11 @@ export function probeMediaClock(mediaPath: string): Promise<MediaClock> {
 }
 
 export type ImportResult =
-  | { ok: true; lines: number; speakers: string[]; offsetMs: number; offsetFrom: "video" | "typed" | "none"; carriedDescriptions: number }
-  | { ok: false; status: number; error: string; needsStartTimecode?: boolean };
+  | { ok: true; lines: number; speakers: string[]; offsetMs: number; offsetFrom: OffsetFrom; startTimecode: string | null; carriedDescriptions: number }
+  | { ok: false; status: number; error: string; needsStartTimecode?: boolean; suggestedStartTimecode?: string };
+
+/** Where the video's start came from: its own timecode, typed by the writer, matched by words, or none needed. */
+type OffsetFrom = "video" | "typed" | "matched" | "none";
 
 export interface ImportOptions {
   /** Typed by the writer when the video has no start timecode, e.g. "00;28;09;00". */
@@ -84,7 +87,7 @@ export async function importTimedScript(fileId: number, content: string, opts: I
 
   // Where the video's first frame sits on the script's clock.
   let startTc: Timecode | null = null;
-  let offsetFrom: "video" | "typed" | "none" = "none";
+  let offsetFrom: OffsetFrom = "none";
   if (opts.startTimecode?.trim()) {
     startTc = parseTimecode(opts.startTimecode.trim());
     if (!startTc) return { ok: false, status: 400, error: `"${opts.startTimecode}" isn't a timecode. Use hh:mm:ss:ff, e.g. 00:28:09:00.` };
@@ -95,17 +98,36 @@ export async function importTimedScript(fileId: number, content: string, opts: I
   }
   // The video's timecode is written in the same style as the script's (drop-frame or not).
   if (startTc && !startTc.ms) startTc = { ...startTc, dropFrame: cues[0].start.dropFrame };
-  const offsetMs = startTc ? timecodeToMs(startTc, rate) : 0;
-  const placed = placeCues(cues, rate, offsetMs);
+  let offsetMs = startTc ? timecodeToMs(startTc, rate) : 0;
+  let placed = placeCues(cues, rate, offsetMs);
 
   const firstAt = formatTimecode(cues[0].start);
   const fits = (l: { startMs: number; endMs: number }) => l.startMs >= -500 && (durationMs === null || l.endMs <= durationMs + 1000);
+
+  // No start timecode and the times don't fit: match the script's words to
+  // the video's own transcript (the automatic one, or an earlier import).
+  const dropFrame = cues[0].start.dropFrame;
+  let matched: number | null = null;
+  if (!placed.every(fits) || offsetFrom === "typed") {
+    const heard = (Array.isArray(file.transcript) ? (file.transcript as TranscriptLine[]) : [])
+      .filter((l) => typeof l.start === "number" && typeof l.text === "string")
+      .map((l) => ({ startMs: Math.round(l.start * 1000), endMs: Math.round((l.end ?? l.start) * 1000), text: String(l.text) }));
+    const m = matchScriptOffset(placeCues(cues, rate, 0), heard);
+    if (m && placeCues(cues, rate, m.offsetMs).every(fits)) matched = m.offsetMs;
+  }
+  const suggestion = matched !== null ? formatTimecode(msToTimecode(matched, rate, dropFrame)) : undefined;
+  if (!placed.every(fits) && offsetFrom === "none" && matched !== null) {
+    offsetMs = matched;
+    placed = placeCues(cues, rate, offsetMs);
+    offsetFrom = "matched";
+  }
   if (!placed.every(fits)) {
     return {
-      ok: false, status: 422, needsStartTimecode: offsetFrom !== "typed",
+      ok: false, status: 422, needsStartTimecode: true, suggestedStartTimecode: suggestion,
       error: offsetFrom === "typed"
-        ? `With the video starting at ${opts.startTimecode}, some lines fall outside the video. Check the start timecode (the timecode of the video's first frame).`
-        : `The script's times start at ${firstAt}, past the end of this ${Math.round((durationMs ?? 0) / 1000)}-second video, and the video file doesn't record its own start timecode. Type the timecode of the video's first frame (often burned into the picture, e.g. 00;28;09;00).`,
+        ? `With the video starting at ${opts.startTimecode}, some lines fall outside the video.` +
+          (suggestion ? ` The script's words match the video if it starts at ${suggestion}.` : " Check the start timecode (the timecode of the video's first frame).")
+        : `The script's times start at ${firstAt}, past the end of this ${Math.round((durationMs ?? 0) / 1000)}-second video, the video file doesn't record its own start timecode, and its words couldn't be matched to the video's transcript. Type the timecode of the video's first frame (often burned into the picture, e.g. 00;28;09;00).`,
     };
   }
 
@@ -175,6 +197,7 @@ export async function importTimedScript(fileId: number, content: string, opts: I
     speakers: characters.map((c) => c.name),
     offsetMs,
     offsetFrom,
+    startTimecode: offsetMs ? formatTimecode(msToTimecode(offsetMs, rate, dropFrame)) : null,
     carriedDescriptions: written.length,
   };
 }
