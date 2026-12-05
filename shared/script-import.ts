@@ -136,3 +136,80 @@ export function placeCues(cues: ScriptCue[], rate: FrameRate, videoStartMs: numb
     }))
     .sort((a, b) => a.startMs - b.startMs);
 }
+
+/** The timecode for a point in time (the inverse of timecodeToMs), in the same style. */
+export function msToTimecode(ms: number, rate: FrameRate, dropFrame: boolean): Timecode {
+  const nominal = dropFrame ? 30 : Math.round(rate.fps) || 30;
+  const real = dropFrame ? 30000 / 1001 : rate.fps || nominal;
+  let frames = Math.max(0, Math.round((ms * real) / 1000));
+  if (dropFrame) {
+    // Frame numbers ;00 and ;01 are skipped each minute, except every tenth minute.
+    const per10 = 17982, perMin = 1798;
+    const tens = Math.floor(frames / per10), rest = frames % per10;
+    frames += 18 * tens + (rest > 1 ? 2 * Math.floor((rest - 2) / perMin) : 0);
+  }
+  const f = frames % nominal;
+  const totalS = Math.floor(frames / nominal);
+  return { h: Math.floor(totalS / 3600), m: Math.floor(totalS / 60) % 60, s: totalS % 60, f, ms: false, dropFrame };
+}
+
+const words = (t: string) =>
+  t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/['\u2019]/g, "").replace(/[^a-z0-9\u00c0-\u024f\s']/g, " ").split(/\s+/).filter((w) => w.length > 1);
+
+/**
+ * How alike two lines are (0..1): shared words over the shorter line's words,
+ * so a short script line inside a long transcript line still matches. Lines
+ * under 3 words only match exactly, to avoid "yes"/"amen" coincidences.
+ */
+export function lineSimilarity(a: string, b: string): number {
+  const A = new Set(words(a)), B = new Set(words(b));
+  const small = Math.min(A.size, B.size);
+  if (!small) return 0;
+  let both = 0;
+  A.forEach((w) => { if (B.has(w)) both++; });
+  if (small < 3) return A.size === B.size && both === A.size ? 1 : 0;
+  return both / small;
+}
+
+/** Roughly when, inside a heard line, the script line's first words are spoken. */
+function startWithin(scriptText: string, heard: { startMs: number; endMs: number; text: string }): number {
+  const hw = words(heard.text), sw = words(scriptText).slice(0, 3);
+  if (!hw.length || !sw.length) return heard.startMs;
+  let at = 0;
+  for (let i = 0; i < hw.length; i++) {
+    if (sw.every((w, k) => hw[i + k] === w)) { at = i; break; }
+  }
+  return heard.startMs + ((heard.endMs - heard.startMs) * at) / hw.length;
+}
+
+/**
+ * Where the video's first frame sits on the script's clock, found by matching
+ * the script's lines to a transcript of the video (e.g. the automatic one).
+ * Each pair of alike lines votes for an offset; the biggest group of votes
+ * that agree (within 1.5 s) wins. Returns null when the match is unclear.
+ */
+export function matchScriptOffset(
+  script: Array<{ startMs: number; text: string }>,
+  heard: Array<{ startMs: number; endMs: number; text: string }>,
+): { offsetMs: number; matches: number } | null {
+  const votes: Array<{ offset: number; weight: number }> = [];
+  for (const s of script) {
+    for (const h of heard) {
+      const sim = lineSimilarity(s.text, h.text);
+      if (sim >= 0.6) votes.push({ offset: s.startMs - startWithin(s.text, h), weight: sim });
+    }
+  }
+  if (!votes.length) return null;
+  let best: { offsets: number[]; weight: number } | null = null;
+  for (const v of votes) {
+    const group = votes.filter((o) => Math.abs(o.offset - v.offset) <= 1500);
+    const weight = group.reduce((n, o) => n + o.weight, 0);
+    if (!best || weight > best.weight) best = { offsets: group.map((o) => o.offset), weight };
+  }
+  const offsets = best!.offsets.sort((a, b) => a - b);
+  // Most of the matching lines must agree, and more than one unless the script is tiny.
+  const agree = offsets.length / votes.length >= 0.5;
+  const enough = offsets.length >= 2 || (script.length <= 2 && best!.weight >= 0.9);
+  if (!agree || !enough) return null;
+  return { offsetMs: Math.round(offsets[Math.floor(offsets.length / 2)]), matches: offsets.length };
+}

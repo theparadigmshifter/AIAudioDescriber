@@ -109,7 +109,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       if (scriptFile && script?.ok) {
         discardUpload(scriptFile);
         const imported = await importTimedScript(savedFile.id, script.text);
-        if (!imported.ok) scriptWarning = `The video was uploaded, but its script wasn't applied: ${imported.error} Use "Upload Script" on the project to try again.`;
+        if (!imported.ok) scriptWarning = `The video was uploaded, but its script wasn't applied: ${imported.error} Once transcription finishes, use "Upload Script" on the project: the app can then match the script's words to the video and place it by itself.`;
       }
 
       res.json({ ...((await storage.getFile(savedFile.id)) ?? savedFile), scriptWarning });
@@ -179,7 +179,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       const startTimecode = typeof req.body?.startTimecode === "string" ? req.body.startTimecode : undefined;
       const imported = await importTimedScript(id, script.text, { startTimecode });
       if (!imported.ok) {
-        return res.status(imported.status).json({ error: imported.error, needsStartTimecode: imported.needsStartTimecode ?? false });
+        return res.status(imported.status).json({ error: imported.error, needsStartTimecode: imported.needsStartTimecode ?? false, suggestedStartTimecode: imported.suggestedStartTimecode });
       }
 
       res.json({ message: "Script applied", ...imported });

@@ -87,13 +87,13 @@ export function LibraryView() {
       });
       const out = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw Object.assign(new Error(out.error || 'Upload failed'), { needsStartTimecode: !!out.needsStartTimecode, fileId, scriptFile });
+        throw Object.assign(new Error(out.error || 'Upload failed'), { needsStartTimecode: !!out.needsStartTimecode, suggested: out.suggestedStartTimecode as string | undefined, fileId, scriptFile });
       }
-      return out as { lines: number; speakers: string[]; offsetMs: number; offsetFrom: string; carriedDescriptions: number };
+      return out as { lines: number; speakers: string[]; offsetMs: number; offsetFrom: string; startTimecode: string | null; carriedDescriptions: number };
     },
     onSuccess: (out) => {
       const start = out.offsetMs
-        ? ` Times measured from the video's first frame (${out.offsetFrom === 'video' ? 'its own start timecode' : 'the timecode you typed'}).`
+        ? ` The video starts at ${out.startTimecode ?? 'its first frame'} (${out.offsetFrom === 'video' ? "from the video's own timecode" : out.offsetFrom === 'matched' ? "found by matching the script's words to the video" : 'the timecode you typed'}).`
         : '';
       toast({
         title: "Script applied",
@@ -106,9 +106,10 @@ export function LibraryView() {
       setUploadingScript(null);
       setAskTimecode(null);
     },
-    onError: (error: Error & { needsStartTimecode?: boolean; fileId?: number; scriptFile?: File }) => {
+    onError: (error: Error & { needsStartTimecode?: boolean; suggested?: string; fileId?: number; scriptFile?: File }) => {
       setUploadingScript(null);
       if (error.needsStartTimecode && error.fileId && error.scriptFile) {
+        if (error.suggested) setTimecode(error.suggested);
         setAskTimecode({ fileId: error.fileId, scriptFile: error.scriptFile, message: error.message });
         return;
       }
