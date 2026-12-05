@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { BRAND } from "@shared/brand";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { LogOut, Users } from "lucide-react";
 import { Link } from "wouter";
@@ -49,7 +50,8 @@ function SignIn() {
     <main className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">AI Audio Describer</CardTitle>
+          <CardTitle className="text-xl">{BRAND.NAME}</CardTitle>
+          <p className="text-sm text-gray-600">{BRAND.TAGLINE}</p>
           <p className="text-sm text-gray-600">Sign in to continue.</p>
         </CardHeader>
         <CardContent>
