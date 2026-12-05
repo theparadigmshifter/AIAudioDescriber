@@ -140,3 +140,29 @@ export function buildSrt(rows: ScriptSegment[], mode: "ad" | "full"): string {
     .map(({ r, text }, i) => `${i + 1}\n${formatSrtTime(r.startMs)} --> ${formatSrtTime(r.endMs)}\n${text}\n`)
     .join("\n");
 }
+
+/** Readable clock time, e.g. 01:02:03.450 (hours always shown). */
+function clock(ms: number): string {
+  return formatSrtTime(ms).replace(",", ".");
+}
+
+/**
+ * A plain-text descriptive transcript: dialogue and descriptions in time
+ * order, for reviewers and clients who don't use subtitle tools. Description
+ * text is copied exactly as written; empty slots are left out.
+ */
+export function buildDescriptiveTranscript(rows: ScriptSegment[], title: string): string {
+  const lines = [...rows]
+    .sort((a, b) => a.startMs - b.startMs || a.order - b.order)
+    .flatMap((r) => {
+      const when = `[${clock(r.startMs)} - ${clock(r.endMs)}]`;
+      if (r.type === "ad") {
+        const text = r.description.trim();
+        return text ? [`${when}  AUDIO DESCRIPTION: ${text}`] : [];
+      }
+      const text = r.originalText.trim();
+      if (!text) return [];
+      return [`${when}  ${r.speaker ? r.speaker.toUpperCase() : "DIALOGUE"}: ${text}`];
+    });
+  return [`Descriptive transcript: ${title}`, "", ...lines, ""].join("\n");
+}

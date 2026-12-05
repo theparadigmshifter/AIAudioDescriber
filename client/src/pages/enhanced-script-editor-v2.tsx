@@ -363,6 +363,34 @@ export default function EnhancedScriptEditorV2() {
     }
   };
 
+  // "Download project": both SRTs, a readable transcript and the script in one zip.
+  // Built from the saved script, so lines still open for editing aren't included.
+  const downloadProject = async () => {
+    try {
+      const response = await fetch(`/api/script/${fileId}/package`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = match?.[1] || 'project.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      const open = editingSegments.size;
+      toast({
+        title: "Project downloaded",
+        description: open
+          ? `Downloaded ${a.download}. ${open} line${open === 1 ? ' is' : 's are'} still open for editing and not included until saved.`
+          : `Downloaded ${a.download}`,
+      });
+    } catch (error) {
+      toast({ title: "Download failed", description: "Could not build the project zip.", variant: "destructive" });
+    }
+  };
+
   // Utility functions
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -485,6 +513,15 @@ export default function EnhancedScriptEditorV2() {
 
               {/* Export Button */}
               <div className="flex items-center">
+                <Button
+                  size="sm"
+                  onClick={downloadProject}
+                  className="text-sm mr-2"
+                  title="Both SRTs, a readable transcript and the script, in one zip"
+                >
+                  <Download className="h-4 w-4 mr-1.5" />
+                  Download project
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"

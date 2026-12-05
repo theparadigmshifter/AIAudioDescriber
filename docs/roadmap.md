@@ -195,11 +195,13 @@ programme alongside the quality gain on the golden set.
 10. **new** A small "golden set": 3–5 short clips you have described
     professionally. Every model or prompt change is scored against them
     before it ships. This is how quality stops being a matter of opinion.
-11. **new** "Download project" button: one zip per AD project with
-    everything useful — `.ad.srt`, `.full.srt`, the script as JSON, a
-    readable descriptive transcript, and (once Phase 3 exists) the rendered
-    description audio and mixed track. No cloud cost and no new
-    credentials; built from the saved script.
+11. ✅ "Download project" button: one zip per AD project with
+    everything useful — `.ad.srt`, `.full.srt`, the script as JSON (times
+    in milliseconds, for re-opening later), a readable descriptive
+    transcript and a README with a quick count. Still to come: the
+    rendered description audio and mixed track (Phase 3). No cloud cost
+    and no new credentials; built from the saved script. Uses Node's
+    built-in compression, so no new library.
 12. ✅ "Children's content" switch per project, in the editor header. When
     on, strong language in a description is an error (and fails the
     check), and AI drafts are written with children's-content wording.
