@@ -43,7 +43,7 @@ function frameLabel(f: GapFrame, gapStartMs: number): string {
   return `Frame at ${seconds(f.ms)}s (${seconds(f.ms - gapStartMs)}s into the gap), ${where}:`;
 }
 
-function buildPrompt(rows: ScriptSegment[], slot: ScriptSegment, gapSeconds: number) {
+function buildPrompt(rows: ScriptSegment[], slot: ScriptSegment, gapSeconds: number, audience = "general") {
   const idx = rows.findIndex((r) => r.id === slot.id);
   const line = (r: ScriptSegment) => `[${seconds(r.startMs)}s] ${r.speaker ? r.speaker + ": " : ""}${r.originalText}`;
   const dialogueBefore = rows.slice(0, idx).filter((r) => r.type === "dialog").slice(-3).map(line);
@@ -57,7 +57,7 @@ function buildPrompt(rows: ScriptSegment[], slot: ScriptSegment, gapSeconds: num
 
   const system =
     NetflixADValidator.generateNetflixCompliantPrompt({
-      genre: "general",
+      genre: audience === "children" ? "children" : "general",
       duration: gapSeconds,
       sceneDescription: "Shown in the frames.",
       knownCharacters: speakers,
@@ -104,7 +104,7 @@ export async function draftForSlot(fileId: number, segmentId: number, deps: Draf
 
   const source = await (deps.resolveSource ?? getFileUrl)(file.s3Key);
   const frames = await (deps.grabFrames ?? framesForGap)(source, slot.startMs, slot.endMs, videoEndMs);
-  const { system, text } = buildPrompt(rows, slot, gapSeconds);
+  const { system, text } = buildPrompt(rows, slot, gapSeconds, file.audience);
 
   const result = await (deps.describer ?? getDescriber()).describe({
     system,

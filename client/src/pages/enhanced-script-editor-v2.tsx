@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { TimingValidator } from "@/components/timing-validator";
 import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -210,6 +211,22 @@ export default function EnhancedScriptEditorV2() {
         [selectedSegmentForAI.id]: description 
       }));
       handleSave(selectedSegmentForAI.id);
+    }
+  };
+
+  // Children's content switch (per project)
+  const setChildrensContent = async (on: boolean) => {
+    try {
+      await apiRequest('PUT', `/api/files/${fileId}/audience`, { audience: on ? 'children' : 'general' });
+      queryClient.invalidateQueries({ queryKey: [`/api/files/${fileId}`] });
+      toast({
+        title: on ? "Children's content: on" : "Children's content: off",
+        description: on
+          ? 'Strong language in a description is now an error, and AI drafts use children\'s-content wording.'
+          : 'Strong language is now a note to check, not an error.',
+      });
+    } catch {
+      toast({ title: 'Could not change the setting', variant: 'destructive' });
     }
   };
 
@@ -456,6 +473,16 @@ export default function EnhancedScriptEditorV2() {
                 Speakers
               </Button>
               
+              {/* Children's content: strong language in a description becomes an error */}
+              <label className="flex items-center space-x-2 text-sm mr-2 cursor-pointer" title="When on, strong language in a description is an error, and AI drafts use children's-content wording.">
+                <Switch
+                  checked={(fileData as { audience?: string } | undefined)?.audience === 'children'}
+                  onCheckedChange={setChildrensContent}
+                  aria-label="Children's content"
+                />
+                <span>Children's content</span>
+              </label>
+
               {/* Export Button */}
               <div className="flex items-center">
                 <Button
@@ -870,6 +897,8 @@ export default function EnhancedScriptEditorV2() {
               <NetflixCompliancePanel
                 description={selectedSegmentForCompliance.text || selectedSegmentForCompliance.description || ''}
                 duration={selectedSegmentForCompliance.endTime - selectedSegmentForCompliance.startTime}
+                fileId={Number(fileId)}
+                segmentId={selectedSegmentForCompliance.id}
                 onValidationComplete={(result) => {
                   console.log('Netflix compliance result:', result);
                 }}

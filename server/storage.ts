@@ -81,6 +81,7 @@ export class MemStorage implements IStorage {
       },
       hasCustomTranscript: false,
       metadata: { duration: 132.024, confidence: 0.95 },
+      audience: "general",
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -128,7 +129,8 @@ export class MemStorage implements IStorage {
       createdAt: now,
       updatedAt: now,
       metadata: insertFile.metadata || null,
-      description: insertFile.description || null
+      description: insertFile.description || null,
+      audience: insertFile.audience || "general",
     };
     this.files.set(id, file);
     return file;

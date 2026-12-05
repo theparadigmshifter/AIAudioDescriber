@@ -7,6 +7,18 @@ import { DraftError, draftEmptySlots, draftForSlot } from "../services/gap-descr
 export function createWorkflowRoutes(storage: IStorage) {
   const router = Router();
 
+  // Who the programme is for: "general" or "children" (per project).
+  router.put('/files/:fileId/audience', async (req, res) => {
+    const fileId = parseInt(req.params.fileId);
+    const { audience } = req.body ?? {};
+    if (audience !== 'general' && audience !== 'children') {
+      return res.status(400).json({ error: 'audience must be "general" or "children"' });
+    }
+    if (!(await storage.getFile(fileId))) return res.status(404).json({ error: 'File not found' });
+    const file = await storage.updateFile(fileId, { audience });
+    res.json({ success: true, audience: file.audience });
+  });
+
   // Draft every EMPTY description slot from the video frames and save the
   // drafts. Slots that already have text are never touched.
   router.post('/script/:fileId/generate-ad', async (req, res) => {

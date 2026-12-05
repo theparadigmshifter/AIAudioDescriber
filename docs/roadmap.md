@@ -200,11 +200,16 @@ programme alongside the quality gain on the golden set.
     readable descriptive transcript, and (once Phase 3 exists) the rendered
     description audio and mixed track. No cloud cost and no new
     credentials; built from the saved script.
-12. **new** "Children's content" switch per project. When it is on, strong
-    language in a description is an error instead of a note. (The rule is
-    already built in Phase 1; this adds the switch.)
-13. Connect the professional rule set (`server/services/ad-validation.ts`)
-    to the editor's checks, alongside the Netflix checker.
+12. ✅ "Children's content" switch per project, in the editor header. When
+    on, strong language in a description is an error (and fails the
+    check), and AI drafts are written with children's-content wording.
+13. ✅ The professional rule set now shows in the editor's check, next to
+    the Netflix results: subjective wording, repeating the dialogue,
+    passive voice, strong language, very short gaps. Timing and present
+    tense are left to the Netflix check so nothing is reported twice.
+    Fixed on the way: "subjective" matched inside words ("lawful") and
+    was an error; "repeats the dialogue" fired on any three common words
+    ("at the door"). Both are now whole-word warnings, four words minimum.
 
 ### Phase 2 — Close the security gap (unchanged)
 
