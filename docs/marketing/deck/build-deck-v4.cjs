@@ -275,18 +275,18 @@ async function icon(name, color, size = 256) {
       text(s, `Chain ${i + 1} label`, chain[i][1], { x: x - 0.05, y: 2.8, w: 1.12, h: 0.6, fontSize: 12, bold: true, color: C.text2, align: "center" });
     }
     card(s, "Mix time stat", 0.6, 3.65, 6.5, 2.95, C.text2);
-    text(s, "Mix time number", "8 min", { x: 0.9, y: 3.8, w: 3.0, h: 1.3, fontSize: 60, bold: true, color: C.accent4, valign: "middle" });
+    text(s, "Mix time number", "~17 min", { x: 0.9, y: 3.8, w: 3.4, h: 1.3, fontSize: 54, bold: true, color: C.accent4, valign: "middle" });
     text(s, "Mix time label", [
-      { text: "to mix the first program by hand", options: { bold: true, breakLine: true } },
-      { text: "The voice-over zip dropped in at 00:00:00:00, already in place. With Pro Tools and Premiere templates, we expect about half that." },
+      { text: "from captions to a mixed 3-minute program", options: { bold: true, breakLine: true } },
+      { text: "About 9 min of script review in the app (estimate: 3 min per finished minute) plus 8 min to mix by hand in Premiere (measured). With mix templates, the mix could take about half that." },
     ], { x: 0.9, y: 5.05, w: 6.0, h: 1.45, fontSize: 15, color: C.background1 });
-    text(s, "Mix time side", "First run, Dec 5, 2026", { x: 4.0, y: 4.1, w: 2.9, h: 0.6, fontSize: 13, italic: true, color: C.background2, valign: "middle" });
+    text(s, "Mix time side", "First run, Dec 5, 2026 · 3-min test clip", { x: 4.3, y: 4.1, w: 2.6, h: 0.6, fontSize: 13, italic: true, color: C.background2, valign: "middle" });
     // Real screenshot (772 x 840 px)
     const ih = 4.5, iw = ih * 772 / 840;
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "Stems screenshot frame", x: 8.1, y: 1.95, w: iw + 0.2, h: ih + 0.2, rectRadius: 0.08, fill: { color: C.background1 }, line: { color: C.background2, width: 1 }, shadow: shadow() });
-    s.addImage({ objectName: "Stems screenshot", path: path.join(__dirname, "app-stems-v3.png"), x: 8.2, y: 2.05, w: iw, h: ih, altText: "The NarrateCue editor video with a description shown as a subtitle, the Original only / With AD switch, and the stem player with original and AD lanes, mute, solo, volume and ducking." });
-    text(s, "Stems caption", "Preview the mix in the editor: original and AD lanes, ducking, subtitles. (Test clip and test voice.)", { x: 7.3, y: 6.62, w: 5.4, h: 0.3, fontSize: 10, italic: true, color: C.text1, align: "right" });
-    s.addNotes("The whole chain now works. Captions come in, the AI drafts, a writer approves, and NarrateCue exports a voice-over package. That package has one full-length track already placed in time, a file for each line, and a cue sheet. In the first test, the program was mixed by hand in Premiere in about eight minutes, and with templates we expect about four. In the editor, the team can preview the mix before exporting: the original sound and the AD on separate lanes, with mute, solo, volume, and the original ducked under each description. The screenshot uses the built-in test clip and a silent test voice.");
+    s.addImage({ objectName: "Stems screenshot", path: path.join(__dirname, "app-stems-v4.png"), x: 8.2, y: 2.05, w: iw, h: ih, altText: "The NarrateCue editor video with a description shown as a subtitle, the Original only / With AD switch, and the stem player with original and AD lanes, mute, solo, volume and ducking." });
+    text(s, "Stems caption", "Preview the mix in the editor: original and AD lanes, ducking, subtitles. (Video frame illustrated.)", { x: 7.3, y: 6.62, w: 5.4, h: 0.3, fontSize: 10, italic: true, color: C.text1, align: "right" });
+    s.addNotes("The whole chain now works. Captions come in, the AI drafts, a writer approves, and NarrateCue exports a voice-over package. That package has one full-length track already placed in time, a file for each line, and a cue sheet. In the first test, a three-minute program took about seventeen minutes from captions to mix: roughly nine minutes of script review in the app, an estimate at three minutes per finished minute, plus eight minutes to mix it by hand in Premiere, and with templates the mix could take about four. In the editor, the team can preview the mix before exporting: the original sound and the AD on separate lanes, with mute, solo, volume, and the original ducked under each description. The screenshot shows the real editor controls; the video frame is an illustration of the lighthouse scene.");
   }
 
   // 7. Review tools (real screenshot)
