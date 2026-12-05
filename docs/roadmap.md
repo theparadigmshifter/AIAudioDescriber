@@ -219,7 +219,16 @@ programme alongside the quality gain on the golden set.
    checked against its docs the same day; uploads once, asks per gap;
    whole-film, ±20 s window and "agentic" variants; requests not stored by
    Google; text kept exactly as written; failed or cut-short answers are
-   errors, never drafts). Model: Gemini 3.8 Flash (owner's choice; $0.75 / $3.75 per million
+   errors, never drafts).
+   🟡 First 5-cue run Dec 5, 2026 (`golden/results/2026-12-05-03-07-*`,
+   $0.40): the ±20 s window variant drafted 5/5 at $4.10 per programme
+   hour (about Opus's cost) and caught motion stills missed; whole-film
+   variants cost about 3× more per hour and lost 3 drafts to Google
+   "high demand" (HTTP 503) errors. Too few cues to decide.
+   ⏳ Pending (owner, Dec 5): (a) automatic retry in the golden script when
+   Gemini answers 503 "high demand" (wait and retry up to 3 times);
+   (b) a full 52-gap run with Haiku, Opus and Gemini-window only, about
+   $2 and 20–30 min, asked for before it starts. Model: Gemini 3.8 Flash (owner's choice; $0.75 / $3.75 per million
    tokens until Dec 31, 2026, then $1.50 / $7.50: revisit then). `npm run golden -- --models gemini` prices it first:
    about $5.50 whole film and $1.40 window for Elephants Dream. Not wired
    into the app. Owner has added `GEMINI_API_KEY` and allowed Google's hosts;

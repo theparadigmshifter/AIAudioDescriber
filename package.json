@@ -10,7 +10,8 @@
     "check": "tsc",
     "db:push": "drizzle-kit push",
     "test": "jest",
-    "golden": "tsx scripts/golden-eval.ts"
+    "golden": "tsx scripts/golden-eval.ts",
+    "golden:render": "tsx scripts/golden-render.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
