@@ -211,6 +211,16 @@ programme alongside the quality gain on the golden set.
    It starts from the transcript's speakers; renaming a speaker relabels
    their dialogue lines (owner decision). Every AI draft gets the cast, and
    the zip has a `characters.txt`.
+   Cast cards (Dec 2026): a picture of each person (3 to pick from; click
+   to play that moment), line counts, and **merge** ("Same person as…",
+   or type a name another card already has and confirm). Merged people's
+   lines move to the one card. The Library's old "Detect speakers" (a
+   pause-based guess that counted stretches of speech as speakers, e.g.
+   "29 speakers" for a 3-person clip, and overwrote Transcribe's labels)
+   is retired: the Library shows Transcribe's real count and a Cast button.
+   After a cast change, descriptions written before it are listed for
+   review: a fresh draft side by side, and the writer picks "Use new" or
+   "Keep as written". Nothing is replaced without a click.
 8b. ✅ **Approvals before AI drafting** (owner rule, to keep generative
    cost under control). AI drafting is locked until (1) the cast is
    approved and (2) the dialogue script is approved **if** the

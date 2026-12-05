@@ -10,7 +10,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckCircle, AlertTriangle, Users, Plus, Trash2 } from "lucide-react";
+import { CheckCircle, AlertTriangle, Users, Plus, Trash2, Play, GitMerge, Undo2 } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -54,9 +55,13 @@ function formatClock(ms: number | null): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function ApprovalsBar({ fileId }: { fileId: string | number }) {
+export function ApprovalsBar({ fileId, videoSrc }: { fileId: string | number; videoSrc?: string | null }) {
   const { data: r } = useReadiness(fileId);
-  const [castOpen, setCastOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const { data: before } = useQuery<{ descriptions: BeforeCast[] }>({ queryKey: [`/api/files/${fileId}/descriptions-before-cast`] });
+  const waiting = before?.descriptions.length ?? 0;
+  // The Library's Cast button opens the editor with ?cast=1.
+  const [castOpen, setCastOpen] = useState(() => new URLSearchParams(window.location.search).get("cast") === "1");
   const queryClient = useQueryClient();
   const { toast } = useToast();
   if (!r) return null;
@@ -94,36 +99,84 @@ export function ApprovalsBar({ fileId }: { fileId: string | number }) {
         {r.script.needsApproval && r.script.approved && " (approved)"}
       </span>
 
+      {r.cast.approved && waiting > 0 && (
+        <Button size="sm" variant="outline" className="h-7 text-xs border-amber-400 text-amber-800" onClick={() => setReviewOpen(true)}
+          title="These descriptions were written before the cast last changed. Get fresh drafts to compare, or keep them.">
+          {waiting} description{waiting === 1 ? "" : "s"} written before the cast changed: review
+        </Button>
+      )}
+
       <span className={`ml-auto font-medium ${r.ready ? "text-green-700" : "text-amber-700"}`}>
         {r.ready ? "AI drafting unlocked" : "AI drafting locked"}
       </span>
 
-      <CastDialog fileId={fileId} open={castOpen} onOpenChange={setCastOpen} />
+      <CastDialog fileId={fileId} open={castOpen} onOpenChange={setCastOpen} videoSrc={videoSrc ?? null}
+        onApproved={() => setReviewOpen(true)} />
+      <ReviewBeforeCastDialog fileId={fileId} open={reviewOpen && waiting > 0} onOpenChange={setReviewOpen} items={before?.descriptions ?? []} />
     </div>
   );
 }
 
-/** The chosen picture large, the choices small underneath. */
-function SpeakerPictures({ frames, loading, chosenMs, name, onChoose }: {
+interface BeforeCast {
+  id: number;
+  startMs: number;
+  endMs: number;
+  description: string;
+}
+
+type Row = Character & { from: string };
+
+/** A short clip around `atMs`, played inline where the picture was. */
+function MomentPlayer({ src, atMs, onDone }: { src: string; atMs: number; onDone: () => void }) {
+  return (
+    <video
+      src={src}
+      autoPlay
+      className="w-[150px] h-[84px] rounded border bg-black object-contain"
+      onLoadedMetadata={(e) => { e.currentTarget.currentTime = Math.max(0, atMs - 2000) / 1000; }}
+      onTimeUpdate={(e) => { if (e.currentTarget.currentTime * 1000 >= atMs + 3000) { e.currentTarget.pause(); onDone(); } }}
+      onEnded={onDone}
+      onError={onDone}
+      aria-label={`Video around ${formatClock(atMs)}`}
+    />
+  );
+}
+
+/** The chosen picture large (click to play that moment), the choices small underneath. */
+function SpeakerPictures({ frames, loading, chosenMs, name, videoSrc, onChoose }: {
   frames: SpeakerFrame[];
   loading: boolean;
   chosenMs: number | null;
   name: string;
+  videoSrc: string | null;
   onChoose: (ms: number) => void;
 }) {
-  if (loading) return <div className="h-[84px] rounded bg-gray-100 animate-pulse" aria-label="Loading pictures" />;
-  if (!frames.length) return <div className="h-[84px] rounded bg-gray-100 text-[11px] text-gray-500 flex items-center justify-center text-center p-1">No picture (no spoken lines)</div>;
+  const [playing, setPlaying] = useState(false);
+  if (loading) return <div className="h-[84px] w-[150px] rounded bg-gray-100 animate-pulse" aria-label="Loading pictures" />;
+  if (!frames.length) return <div className="h-[84px] w-[150px] rounded bg-gray-100 text-[11px] text-gray-500 flex items-center justify-center text-center p-1">No picture (no spoken lines)</div>;
   const chosen = frames.find((f) => f.atMs === chosenMs) ?? frames[0];
   return (
     <div>
-      <img src={chosen.url} alt={`${name} at ${formatClock(chosen.atMs)}`} className="w-[150px] h-[84px] object-cover rounded border" />
+      {playing && videoSrc ? (
+        <MomentPlayer src={videoSrc} atMs={chosen.atMs} onDone={() => setPlaying(false)} />
+      ) : (
+        <button type="button" className="relative block group" onClick={() => videoSrc && setPlaying(true)} disabled={!videoSrc}
+          title={videoSrc ? `Play a few seconds around ${formatClock(chosen.atMs)}` : undefined}>
+          <img src={chosen.url} alt={`${name} at ${formatClock(chosen.atMs)}`} className="w-[150px] h-[84px] object-cover rounded border" />
+          {videoSrc && (
+            <span className="absolute inset-0 flex items-center justify-center opacity-80 group-hover:opacity-100">
+              <span className="rounded-full bg-black/60 p-1.5"><Play className="h-4 w-4 text-white" aria-hidden="true" /></span>
+            </span>
+          )}
+        </button>
+      )}
       {frames.length > 1 && (
         <div className="flex gap-1 mt-1" role="group" aria-label={`Choose a picture of ${name}`}>
           {frames.map((f) => (
             <button
               key={f.atMs}
               type="button"
-              onClick={() => onChoose(f.atMs)}
+              onClick={() => { setPlaying(false); onChoose(f.atMs); }}
               aria-pressed={f.atMs === chosen.atMs}
               title={`Picture from ${formatClock(f.atMs)}`}
               className={`rounded overflow-hidden border-2 ${f.atMs === chosen.atMs ? "border-brand-blue" : "border-transparent opacity-70 hover:opacity-100"}`}
@@ -137,29 +190,76 @@ function SpeakerPictures({ frames, loading, chosenMs, name, onChoose }: {
   );
 }
 
-function CastDialog({ fileId, open, onOpenChange }: { fileId: string | number; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { data } = useQuery<{ characters: Character[] }>({ queryKey: [`/api/files/${fileId}/characters`], enabled: open });
+function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
+  fileId: string | number;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  videoSrc: string | null;
+  onApproved: () => void;
+}) {
+  const { data } = useQuery<{ characters: Character[]; lineCounts?: Record<string, number> }>({ queryKey: [`/api/files/${fileId}/characters`], enabled: open });
   // Pictures from moments each person speaks (made the first time, a few seconds).
   const { data: frameData, isLoading: framesLoading } = useQuery<{ frames: Record<string, SpeakerFrame[]> }>({
     queryKey: [`/api/files/${fileId}/speaker-frames`],
     enabled: open,
     staleTime: Infinity,
   });
-  const [rows, setRows] = useState<Array<Character & { from: string }>>([]);
+  const [rows, setRows] = useState<Row[]>([]);
+  /** Characters merged into another, applied on Save: from id -> into id. */
+  const [merges, setMerges] = useState<Record<string, string>>({});
+  /** Asked when a name is typed that another character already has. */
+  const [askMerge, setAskMerge] = useState<{ from: string; into: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   useEffect(() => {
-    if (open && data) setRows(data.characters.map((c) => ({ ...c, from: formatClock(c.nameFromMs) })));
+    if (open && data) {
+      setRows(data.characters.map((c) => ({ ...c, from: formatClock(c.nameFromMs) })));
+      setMerges({});
+    }
   }, [open, data]);
 
-  const update = (i: number, patch: Partial<Character & { from: string }>) =>
-    setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const original = (id: string) => data?.characters.find((c) => c.id === id);
+  const update = (id: string, patch: Partial<Row>) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const active = rows.filter((r) => !merges[r.id]);
+  const nameOf = (id: string) => rows.find((r) => r.id === id)?.name || "that character";
+
+  /** Another (not merged) character already called `name`? */
+  const sameName = (id: string, name: string) =>
+    active.find((r) => r.id !== id && name.trim() && r.name.trim().toLowerCase() === name.trim().toLowerCase());
+
+  const checkName = (id: string) => {
+    const r = rows.find((x) => x.id === id);
+    const other = r && sameName(id, r.name);
+    if (other) setAskMerge({ from: id, into: other.id });
+  };
+
+  const merge = (from: string, into: string) => {
+    // The merged card goes back to its old name (it no longer exists on its own); its look fills an empty one.
+    const old = original(from);
+    setRows((prev) => prev.map((r) => {
+      if (r.id === from && old) return { ...r, name: old.name };
+      if (r.id === into && !r.note.trim()) return { ...r, note: prev.find((x) => x.id === from)?.note ?? "" };
+      return r;
+    }));
+    // Anything already merged into `from` now goes to `into`.
+    setMerges((m) => {
+      const next: Record<string, string> = {};
+      for (const [k, v] of Object.entries(m)) next[k] = v === from ? into : v;
+      next[from] = into;
+      return next;
+    });
+  };
 
   const save = async (andApprove: boolean) => {
     const characters: Character[] = [];
-    for (const r of rows) {
+    for (const r of active) {
+      const dup = sameName(r.id, r.name);
+      if (dup) {
+        setAskMerge({ from: r.id, into: dup.id });
+        return;
+      }
       const nameFromMs = parseClock(r.from);
       if (nameFromMs === undefined) {
         toast({ title: `${r.name || "A character"}: "name from" isn't a time`, description: "Use m:ss, e.g. 1:05, or leave it empty.", variant: "destructive" });
@@ -167,26 +267,31 @@ function CastDialog({ fileId, open, onOpenChange }: { fileId: string | number; o
       }
       characters.push({ id: r.id, name: r.name, note: r.note, speakerLabel: r.speakerLabel, nameFromMs, pictureMs: r.pictureMs ?? null });
     }
+    // Only characters that existed before can be merged on the server; a new, unsaved one is simply dropped.
+    const mergeList = Object.entries(merges).filter(([from]) => original(from)).map(([from, into]) => ({ from, into }));
     setSaving(true);
     try {
       const res = await fetch(`/api/files/${fileId}/characters`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ characters }),
+        body: JSON.stringify({ characters, merges: mergeList }),
       });
       const out = await res.json();
       if (!res.ok) throw new Error(out.error || "Could not save the cast");
       if (andApprove) await apiRequest("POST", `/api/files/${fileId}/approve/cast`);
-      for (const key of [`/api/files/${fileId}/characters`, `/api/files/${fileId}/readiness`, `/api/script/${fileId}`]) {
+      for (const key of [`/api/files/${fileId}/characters`, `/api/files/${fileId}/readiness`, `/api/script/${fileId}`,
+        `/api/files/${fileId}/speaker-frames`, `/api/files/${fileId}/descriptions-before-cast`]) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
       toast({
         title: andApprove ? "Cast saved and approved" : "Cast saved",
         description:
+          (out.merged ? `${out.merged} merged. ` : "") +
           (out.relabelledLines ? `${out.relabelledLines} dialogue line(s) now show the new names. ` : "") +
           (!andApprove && out.approvalWithdrawn ? "The cast changed, so it needs approving again before AI drafting." : ""),
       });
       onOpenChange(false);
+      if (andApprove) onApproved();
     } catch (e) {
       toast({ title: "Could not save the cast", description: e instanceof Error ? e.message : "", variant: "destructive" });
     } finally {
@@ -194,49 +299,83 @@ function CastDialog({ fileId, open, onOpenChange }: { fileId: string | number; o
     }
   };
 
+  const counts = data?.lineCounts ?? {};
+  const linesOf = (id: string) => (counts[id] ?? 0) + Object.entries(merges).filter(([, into]) => into === id).reduce((n, [from]) => n + (counts[from] ?? 0), 0);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl">
+      <DialogContent className="max-w-5xl">
         <DialogHeader>
           <DialogTitle>Cast</DialogTitle>
           <DialogDescription>
-            Names and a one-line look for each character. Every AI draft uses this list. "Name from" is when the programme
-            first gives the name: before that, the AI describes the person instead (Netflix rule). Leave it empty to use the
-            name from the start. Renaming a speaker also updates their dialogue lines. The pictures come from moments that person speaks;
-            pick the one that shows them.
+            One card per person. Every AI draft uses these names and looks. Click a picture to play that moment; pick the picture
+            that shows them. If two cards are the same person, merge them (or give them the same name). "Name from" is when the
+            programme first gives the name: before that, the AI describes the person instead (Netflix rule).
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-2 max-h-[55vh] overflow-y-auto">
-          <div className="grid grid-cols-[150px_1fr_2fr_90px_32px] gap-2 text-xs font-medium text-gray-500">
-            <span>Picture</span><span>Name</span><span>Looks (one line)</span><span>Name from</span><span />
-          </div>
-          {rows.map((r, i) => (
-            <div key={r.id} className="grid grid-cols-[150px_1fr_2fr_90px_32px] gap-2 items-center">
-              <SpeakerPictures
-                frames={frameData?.frames?.[r.id] ?? []}
-                loading={framesLoading}
-                chosenMs={r.pictureMs ?? null}
-                name={r.name || "this character"}
-                onChoose={(ms) => update(i, { pictureMs: ms })}
-              />
-              <div>
-                <Input value={r.name} maxLength={60} onChange={(e) => update(i, { name: e.target.value })} aria-label="Name" />
-                {r.speakerLabel && r.speakerLabel !== r.name && <div className="text-[11px] text-gray-500 mt-0.5">transcript: {r.speakerLabel}</div>}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[60vh] overflow-y-auto pr-1">
+          {active.map((r) => {
+            const mergedHere = Object.entries(merges).filter(([, into]) => into === r.id).map(([from]) => from);
+            return (
+              <div key={r.id} className="rounded-lg border p-3 flex gap-3" data-testid={`cast-card-${r.id}`}>
+                <SpeakerPictures
+                  frames={[...(frameData?.frames?.[r.id] ?? []), ...mergedHere.flatMap((f) => frameData?.frames?.[f] ?? [])]}
+                  loading={framesLoading}
+                  chosenMs={r.pictureMs ?? null}
+                  name={r.name || "this character"}
+                  videoSrc={videoSrc}
+                  onChoose={(ms) => update(r.id, { pictureMs: ms })}
+                />
+                <div className="flex-1 space-y-2 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Input value={r.name} maxLength={60} onChange={(e) => update(r.id, { name: e.target.value })} onBlur={() => checkName(r.id)} aria-label="Name" />
+                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={() => setRows((p) => p.filter((x) => x.id !== r.id))} aria-label={`Remove ${r.name}`} title="Remove from the cast (their lines keep their label)">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="text-[11px] text-gray-600">
+                    {linesOf(r.id)} line{linesOf(r.id) === 1 ? "" : "s"}
+                    {r.speakerLabel && r.speakerLabel !== r.name && <> · transcript: {r.speakerLabel}</>}
+                  </div>
+                  <Input value={r.note} maxLength={200} placeholder="Looks, e.g. bald, goatee, wire glasses" onChange={(e) => update(r.id, { note: e.target.value })} aria-label="Looks" />
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs text-gray-600 flex items-center gap-1">
+                      Name from
+                      <Input className="h-8 w-20" value={r.from} placeholder="start" onChange={(e) => update(r.id, { from: e.target.value })} aria-label="Name from" />
+                    </label>
+                    {active.length > 1 && (
+                      <select
+                        className="h-8 rounded border border-gray-300 text-xs px-1 ml-auto max-w-[160px]"
+                        value=""
+                        onChange={(e) => e.target.value && setAskMerge({ from: r.id, into: e.target.value })}
+                        aria-label={`Merge ${r.name} into another character`}
+                      >
+                        <option value="">Same person as…</option>
+                        {active.filter((o) => o.id !== r.id).map((o) => <option key={o.id} value={o.id}>{o.name || "(no name)"}</option>)}
+                      </select>
+                    )}
+                  </div>
+                  {mergedHere.length > 0 && (
+                    <div className="text-[11px] text-gray-700 flex flex-wrap items-center gap-1">
+                      <GitMerge className="h-3 w-3" aria-hidden="true" /> Merging in:
+                      {mergedHere.map((f) => (
+                        <button key={f} type="button" className="underline inline-flex items-center gap-0.5"
+                          onClick={() => setMerges((m) => { const n = { ...m }; delete n[f]; return n; })} title="Undo this merge">
+                          {nameOf(f)} <Undo2 className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-              <Input value={r.note} maxLength={200} placeholder="e.g. bald, goatee, wire glasses" onChange={(e) => update(i, { note: e.target.value })} aria-label="Looks" />
-              <Input value={r.from} placeholder="start" onChange={(e) => update(i, { from: e.target.value })} aria-label="Name from" />
-              <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => setRows((p) => p.filter((_, j) => j !== i))} aria-label="Remove">
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
+            );
+          })}
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              setRows((p) => [...p, { id: `c${Date.now()}`, name: "", note: "", speakerLabel: null, nameFromMs: null, from: "" }])
-            }
+            className="self-start"
+            onClick={() => setRows((p) => [...p, { id: `c${Date.now()}`, name: "", note: "", speakerLabel: null, nameFromMs: null, from: "" }])}
           >
             <Plus className="h-4 w-4 mr-1" /> Add a character
           </Button>
@@ -245,6 +384,117 @@ function CastDialog({ fileId, open, onOpenChange }: { fileId: string | number; o
         <DialogFooter>
           <Button variant="outline" disabled={saving} onClick={() => save(false)}>Save</Button>
           <Button disabled={saving} onClick={() => save(true)}>Save and approve</Button>
+        </DialogFooter>
+      </DialogContent>
+
+      <AlertDialog open={!!askMerge} onOpenChange={(o) => !o && setAskMerge(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Same person?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {askMerge && <>Merge <strong>{original(askMerge.from)?.name ?? nameOf(askMerge.from)}</strong> into <strong>{nameOf(askMerge.into)}</strong>? Their dialogue lines
+              will show {nameOf(askMerge.into)}, and the cast keeps one card. Nothing changes until you click Save; you can undo it before then.</>}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No, keep them separate</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (askMerge) merge(askMerge.from, askMerge.into); setAskMerge(null); }}>Merge</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Dialog>
+  );
+}
+
+/**
+ * Descriptions written before the cast changed: a fresh draft next to each,
+ * and the writer chooses. Nothing is replaced without a click.
+ */
+function ReviewBeforeCastDialog({ fileId, open, onOpenChange, items }: {
+  fileId: string | number;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  items: BeforeCast[];
+}) {
+  const [drafts, setDrafts] = useState<Record<number, string | { error: string } | "loading">>({});
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: [`/api/files/${fileId}/descriptions-before-cast`] });
+    queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+  };
+
+  const draft = async (id: number) => {
+    setDrafts((d) => ({ ...d, [id]: "loading" }));
+    try {
+      const res = await fetch(`/api/script/${fileId}/segments/${id}/draft`, { method: "POST" });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error || "Could not draft");
+      setDrafts((d) => ({ ...d, [id]: out.draft.text as string }));
+    } catch (e) {
+      setDrafts((d) => ({ ...d, [id]: { error: e instanceof Error ? e.message : "Could not draft" } }));
+    }
+  };
+  const draftAll = async () => {
+    for (const it of items) if (typeof drafts[it.id] !== "string") await draft(it.id); // skips done and in-progress
+  };
+  const useNew = async (id: number, text: string) => {
+    await apiRequest("PUT", `/api/script/${fileId}/segments/${id}`, { description: text });
+    refresh();
+  };
+  const keep = async (id: number) => {
+    await apiRequest("POST", `/api/script/${fileId}/segments/${id}/keep`);
+    refresh();
+  };
+  const keepAll = async () => {
+    for (const it of items) await apiRequest("POST", `/api/script/${fileId}/segments/${it.id}/keep`);
+    refresh();
+    toast({ title: "Kept as written", description: `${items.length} description(s) unchanged.` });
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>Descriptions written before the cast changed</DialogTitle>
+          <DialogDescription>
+            These were written with the old names or looks. Get a fresh draft that uses the new cast and choose which to keep.
+            Your text is only replaced when you click "Use new". Each fresh draft costs a little AI.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+          {items.map((it) => {
+            const d = drafts[it.id];
+            const ready = typeof d === "string" && d !== "loading";
+            return (
+              <div key={it.id} className="rounded border p-3 text-sm" data-testid={`review-${it.id}`}>
+                <div className="text-xs text-gray-600 mb-1 font-mono">{formatClock(it.startMs)} → {formatClock(it.endMs)}</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-[11px] font-medium text-gray-600">Now</div>
+                    <p>{it.description}</p>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-gray-600">Fresh draft</div>
+                    {d === undefined && <p className="text-gray-500">Not drafted yet.</p>}
+                    {d === "loading" && <p className="text-gray-500">Drafting…</p>}
+                    {ready && <p>{d}</p>}
+                    {d && typeof d === "object" && <p className="text-red-700">{d.error}</p>}
+                  </div>
+                </div>
+                <div className="flex gap-2 mt-2">
+                  {!ready && <Button size="sm" variant="outline" className="h-7 text-xs" disabled={d === "loading"} onClick={() => draft(it.id)}>Draft fresh</Button>}
+                  {ready && <Button size="sm" className="h-7 text-xs" onClick={() => useNew(it.id, d as string)}>Use new</Button>}
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => keep(it.id)}>Keep as written</Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={keepAll}>Keep all as written</Button>
+          <Button onClick={draftAll}>Draft fresh for all</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

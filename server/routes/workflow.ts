@@ -4,7 +4,7 @@ import { IStorage } from "../storage";
 import { buildSrt, toEditorSegment } from "@shared/script";
 import { buildProjectZip, buildScriptJson } from "../services/project-package";
 import { suggestShorter } from "../services/shorten";
-import { getCharacters, saveCharacters } from "../services/character-store";
+import { getCharacters, saveCharacters, lineCounts, descriptionsBeforeCast, keepDescription } from "../services/character-store";
 import { approve, getReadiness } from "../services/readiness";
 import { AI_MODELS } from "../config/ai-models";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
@@ -27,9 +27,10 @@ export function createWorkflowRoutes(storage: IStorage) {
 
   // The character bank: names and one-line looks, used by every AI draft.
   router.get('/files/:fileId/characters', async (req, res) => {
-    const characters = await getCharacters(parseInt(req.params.fileId));
+    const fileId = parseInt(req.params.fileId);
+    const characters = await getCharacters(fileId);
     if (characters === null) return res.status(404).json({ error: 'File not found' });
-    res.json({ characters });
+    res.json({ characters, lineCounts: await lineCounts(fileId) });
   });
   // A few pictures of each cast member, from moments they speak (made on first ask).
   router.get('/files/:fileId/speaker-frames', async (req, res) => {
@@ -44,9 +45,22 @@ export function createWorkflowRoutes(storage: IStorage) {
   });
   // Replace the whole cast list. Renamed characters also relabel their dialogue lines.
   router.put('/files/:fileId/characters', async (req, res) => {
-    const result = await saveCharacters(parseInt(req.params.fileId), req.body?.characters);
+    const result = await saveCharacters(parseInt(req.params.fileId), req.body?.characters, req.body?.merges ?? []);
     if (!result.ok) return res.status(result.status).json({ error: result.error });
-    res.json({ success: true, characters: result.characters, relabelledLines: result.relabelledLines, approvalWithdrawn: result.approvalWithdrawn });
+    res.json({ success: true, characters: result.characters, relabelledLines: result.relabelledLines, approvalWithdrawn: result.approvalWithdrawn, merged: result.merged });
+  });
+
+  // Descriptions written before the cast last changed (offered a fresh draft).
+  router.get('/files/:fileId/descriptions-before-cast', async (req, res) => {
+    const list = await descriptionsBeforeCast(parseInt(req.params.fileId));
+    if (list === null) return res.status(404).json({ error: 'File not found' });
+    res.json({ descriptions: list });
+  });
+  // Keep a description as it is under the new cast (no words change).
+  router.post('/script/:fileId/segments/:segmentId/keep', async (req, res) => {
+    const ok = await keepDescription(parseInt(req.params.fileId), parseInt(req.params.segmentId));
+    if (!ok) return res.status(404).json({ error: 'Description not found in this script' });
+    res.json({ success: true });
   });
 
   // Approvals before AI drafting: what's approved, and what still blocks drafting.
