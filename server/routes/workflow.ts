@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { IStorage } from "../storage";
-import { toEditorSegment } from "@shared/script";
+import { buildSrt, toEditorSegment } from "@shared/script";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 
 export function createWorkflowRoutes(storage: IStorage) {
@@ -88,12 +88,15 @@ export function createWorkflowRoutes(storage: IStorage) {
     }
   });
 
-  // Export the saved script. SRT holds the audio description cues (the
-  // description track); JSON holds the full script, dialogue included.
+  // Export the saved script.
+  //   format=srt       audio descriptions only (the description track)
+  //   format=srt-full  dialogue and descriptions together
+  //   format=json      the full script
+  // Files are generated on request and downloaded; nothing is stored.
   router.get('/script/:fileId/export', async (req, res) => {
     try {
       const fileId = parseInt(req.params.fileId);
-      const format = req.query.format as 'srt' | 'json';
+      const format = req.query.format as 'srt' | 'srt-full' | 'json';
 
       const file = await storage.getFile(fileId);
       const rows = await getOrCreateScript(fileId);
@@ -101,12 +104,8 @@ export function createWorkflowRoutes(storage: IStorage) {
         return res.status(404).json({ error: 'File not found' });
       }
 
-      if (format === 'srt') {
-        const cues = rows.filter(r => r.type === 'ad' && r.description.trim() !== '');
-        const srtContent = cues
-          .map((r, i) => `${i + 1}\n${formatSRTTime(r.startMs)} --> ${formatSRTTime(r.endMs)}\n${r.description.trim()}\n`)
-          .join('\n');
-        res.json({ content: srtContent });
+      if (format === 'srt' || format === 'srt-full') {
+        res.json({ content: buildSrt(rows, format === 'srt' ? 'ad' : 'full') });
       } else if (format === 'json') {
         const metadata = (file.metadata ?? {}) as { duration?: number };
         res.json({
@@ -118,7 +117,7 @@ export function createWorkflowRoutes(storage: IStorage) {
           format: 'json'
         });
       } else {
-        res.status(400).json({ error: 'Unsupported export format. Use "srt" or "json".' });
+        res.status(400).json({ error: 'Unsupported export format. Use "srt", "srt-full" or "json".' });
       }
     } catch (error) {
       console.error('[EXPORT] Error exporting script:', error);
@@ -127,16 +126,6 @@ export function createWorkflowRoutes(storage: IStorage) {
   });
 
   return router;
-}
-
-// SRT timestamp from whole milliseconds (no floating-point drift)
-function formatSRTTime(totalMs: number): string {
-  const ms = Math.max(0, Math.round(totalMs));
-  const hours = Math.floor(ms / 3_600_000);
-  const minutes = Math.floor((ms % 3_600_000) / 60_000);
-  const secs = Math.floor((ms % 60_000) / 1000);
-  const millis = ms % 1000;
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(millis).padStart(3, '0')}`;
 }
 
 // Generate contextual AD descriptions

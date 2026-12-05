@@ -1,4 +1,4 @@
-import { buildScriptFromTranscript, secondsToMs, toEditorSegment, msToSeconds } from "../script";
+import { buildScriptFromTranscript, buildSrt, formatSrtTime, secondsToMs, toEditorSegment, msToSeconds } from "../script";
 import type { ScriptSegment } from "../schema";
 
 const asRows = (inserts: ReturnType<typeof buildScriptFromTranscript>): ScriptSegment[] =>
@@ -119,5 +119,43 @@ describe("toEditorSegment", () => {
     expect(line.text).toBe("Hi");
     expect(line.maxChars).toBeUndefined();
     expect(line.speaker).toBe("");
+  });
+});
+
+describe("SRT export", () => {
+  const rows = asRows(
+    buildScriptFromTranscript(1, [
+      { start: 2.5, end: 4.25, text: "Hello.", speaker: "Ana" },
+      { start: 6, end: 7, text: "Hi." },
+    ], { totalSeconds: 3725.5 }),
+  );
+  rows[0].description = "A dim kitchen at night.";
+  rows[2].description = "Ana turns to the door.";
+  // rows[4] (closing slot) stays empty
+
+  test("formats times from milliseconds, including hours", () => {
+    expect(formatSrtTime(0)).toBe("00:00:00,000");
+    expect(formatSrtTime(4250)).toBe("00:00:04,250");
+    expect(formatSrtTime(3725500)).toBe("01:02:05,500");
+  });
+
+  test("AD-only file holds just the written descriptions", () => {
+    expect(buildSrt(rows, "ad")).toBe(
+      "1\n00:00:00,000 --> 00:00:02,500\nA dim kitchen at night.\n\n" +
+      "2\n00:00:04,250 --> 00:00:06,000\nAna turns to the door.\n",
+    );
+  });
+
+  test("full file interleaves dialogue and descriptions in time order", () => {
+    expect(buildSrt(rows, "full")).toBe(
+      "1\n00:00:00,000 --> 00:00:02,500\n[AD] A dim kitchen at night.\n\n" +
+      "2\n00:00:02,500 --> 00:00:04,250\nAna: Hello.\n\n" +
+      "3\n00:00:04,250 --> 00:00:06,000\n[AD] Ana turns to the door.\n\n" +
+      "4\n00:00:06,000 --> 00:00:07,000\nHi.\n",
+    );
+  });
+
+  test("a script with no descriptions gives an empty AD file", () => {
+    expect(buildSrt(asRows(buildScriptFromTranscript(1, [{ start: 1, end: 2, text: "x" }])), "ad")).toBe("");
   });
 });

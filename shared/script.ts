@@ -107,3 +107,36 @@ export function toEditorSegment(row: ScriptSegment) {
     maxChars: row.type === "ad" ? maxCharsForGap(duration) : undefined,
   };
 }
+
+/** SRT timestamp from whole milliseconds (no floating-point drift). */
+export function formatSrtTime(totalMs: number): string {
+  const ms = Math.max(0, Math.round(totalMs));
+  const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+  return `${pad(Math.floor(ms / 3_600_000))}:${pad(Math.floor((ms % 3_600_000) / 60_000))}:${pad(Math.floor((ms % 60_000) / 1000))},${pad(ms % 1000, 3)}`;
+}
+
+/**
+ * Build an SRT file from the saved script.
+ * - "ad": only the written audio descriptions (the description track).
+ * - "full": dialogue and descriptions together, in time order. Description
+ *   cues start with "[AD] "; dialogue cues start with the speaker's name
+ *   when it is known.
+ * Empty description slots are always left out.
+ */
+export function buildSrt(rows: ScriptSegment[], mode: "ad" | "full"): string {
+  const cues = [...rows]
+    .sort((a, b) => a.startMs - b.startMs || a.order - b.order)
+    .flatMap((r) => {
+      if (r.type === "ad") {
+        const text = r.description.trim();
+        return text ? [{ r, text: mode === "full" ? `[AD] ${text}` : text }] : [];
+      }
+      if (mode !== "full") return [];
+      const text = r.originalText.trim();
+      if (!text) return [];
+      return [{ r, text: r.speaker ? `${r.speaker}: ${text}` : text }];
+    });
+  return cues
+    .map(({ r, text }, i) => `${i + 1}\n${formatSrtTime(r.startMs)} --> ${formatSrtTime(r.endMs)}\n${text}\n`)
+    .join("\n");
+}
