@@ -138,6 +138,10 @@ export default function EnhancedScriptEditorV2() {
   // ---- Preview one line in place: a little before, the voice-over, a little after ----
   const [roll, setRoll] = useState<Roll>(loadRoll);
   const [clickPlay, setClickPlay] = useState<ClickPlay>(loadClickPlay);
+  // Pre/post-roll on or off for Play (remembered). Off plays just the line, with its voice-over.
+  const [rollOn, setRollOn] = useState(() => localStorage.getItem('aiad.rollOn') !== '0');
+  const toggleRoll = () => setRollOn(v => { localStorage.setItem('aiad.rollOn', v ? '0' : '1'); return !v; });
+  const playRoll: Roll = rollOn ? roll : { preMs: 0, postMs: 0 };
   const lastClickedId = useRef<number | string | null>(null);
   const changeClickPlay = (v: ClickPlay) => {
     setClickPlay(v);
@@ -200,7 +204,7 @@ export default function EnhancedScriptEditorV2() {
       if (cancelled) return;
       const voiceMs = voice && Number.isFinite(voice.duration) ? Math.round(voice.duration * 1000) : null;
       const plan = previewPlan(
-        Math.round(segment.startTime * 1000), Math.round(segment.endTime * 1000), voiceMs, roll,
+        Math.round(segment.startTime * 1000), Math.round(segment.endTime * 1000), voiceMs, playRoll,
         Number.isFinite(video.duration) ? Math.round(video.duration * 1000) : undefined,
       );
       video.currentTime = plan.fromMs / 1000;
@@ -911,10 +915,24 @@ export default function EnhancedScriptEditorV2() {
                             size="sm"
                             onClick={() => (previewingId === segment.id ? stopPreview() : previewSegment(segment))}
                             className="text-xs px-2 py-1 h-7"
-                            title={`Play this moment: ${(roll.preMs / 1000).toFixed(1)} s before, the line${segment.type !== 'dialog' ? ' with its voice-over' : ''}, then ${(roll.postMs / 1000).toFixed(1)} s after`}
+                            title={`Play this moment: ${(playRoll.preMs / 1000).toFixed(1)} s before, the line${segment.type !== 'dialog' ? ' with its voice-over' : ''}, then ${(playRoll.postMs / 1000).toFixed(1)} s after`}
                           >
                             {previewingId === segment.id ? <><Pause className="h-3 w-3 mr-1" />Stop</> : <><Play className="h-3 w-3 mr-1" />Play</>}
                           </Button>
+                          {segment.type === 'ad' && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => { e.stopPropagation(); toggleRoll(); }}
+                              aria-pressed={rollOn}
+                              className={`text-xs px-2 py-1 h-7 ${rollOn ? 'text-blue-700' : 'text-gray-500'}`}
+                              title={rollOn
+                                ? `Play includes ${(roll.preMs / 1000).toFixed(1)} s before and ${(roll.postMs / 1000).toFixed(1)} s after. Click to play just the line.`
+                                : 'Play is just the line. Click to add the moments before and after.'}
+                            >
+                              Pre/post-roll: {rollOn ? 'on' : 'off'}
+                            </Button>
+                          )}
                           
                           {segment.type === 'ad' && (
                             <>
