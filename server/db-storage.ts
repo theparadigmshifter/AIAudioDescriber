@@ -3,9 +3,10 @@
  * but kept across restarts. Times stay in integer milliseconds; description
  * text is stored exactly as written.
  */
-import { asc, desc, eq, getTableColumns, type Table } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, isNull, type Table } from "drizzle-orm";
 import {
-  files, processingConfigs, scriptSegments, users,
+  files, processingConfigs, pronunciations, scriptSegments, users, voiceTakes,
+  type InsertVoiceTake, type PronunciationRow, type VoiceTake,
   type File, type InsertFile, type InsertProcessingConfig, type InsertScriptSegment, type InsertUser,
   type ProcessingConfig, type ScriptSegment, type User,
 } from "@shared/schema";
@@ -124,5 +125,34 @@ export class DbStorage implements IStorage {
 
   async deleteScriptSegments(fileId: number): Promise<void> {
     await this.db().delete(scriptSegments).where(eq(scriptSegments.fileId, fileId));
+  }
+
+  // Pronunciations
+  private ofUser(userId: number | null) {
+    return userId === null ? isNull(pronunciations.userId) : eq(pronunciations.userId, userId);
+  }
+  async listPronunciations(userId: number | null): Promise<PronunciationRow[]> {
+    return this.db().select().from(pronunciations).where(this.ofUser(userId)).orderBy(asc(pronunciations.id));
+  }
+  async addPronunciation(userId: number | null, word: string, sayAs: string): Promise<PronunciationRow> {
+    const [row] = await this.db().insert(pronunciations).values({ userId, word, sayAs }).returning();
+    return row;
+  }
+  async deletePronunciation(id: number, userId: number | null): Promise<boolean> {
+    const gone = await this.db().delete(pronunciations).where(and(eq(pronunciations.id, id), this.ofUser(userId))).returning({ id: pronunciations.id });
+    return gone.length > 0;
+  }
+
+  // Voice takes
+  async createTake(take: InsertVoiceTake): Promise<VoiceTake> {
+    const [row] = await this.db().insert(voiceTakes).values(columnsOf(voiceTakes, take) as InsertVoiceTake).returning();
+    return row;
+  }
+  async getTake(id: number): Promise<VoiceTake | undefined> {
+    const [row] = await this.db().select().from(voiceTakes).where(eq(voiceTakes.id, id));
+    return row;
+  }
+  async listTakes(segmentId: number, limit = 20): Promise<VoiceTake[]> {
+    return this.db().select().from(voiceTakes).where(eq(voiceTakes.segmentId, segmentId)).orderBy(desc(voiceTakes.id)).limit(limit);
   }
 }

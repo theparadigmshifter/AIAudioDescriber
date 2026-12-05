@@ -2,7 +2,7 @@ import type { Character } from "@shared/characters";
 import { databaseUrl, getDb } from "./db";
 import { DbStorage } from "./db-storage";
 import { afterTranscriptChange } from "./storage-rules";
-import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment } from "@shared/schema";
+import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment, type PronunciationRow, type VoiceTake, type InsertVoiceTake } from "@shared/schema";
 
 export interface IStorage {
   // User methods
@@ -38,6 +38,18 @@ export interface IStorage {
    * Returns the saved script either way.
    */
   createScriptIfEmpty(fileId: number, rows: InsertScriptSegment[]): Promise<ScriptSegment[]>;
+
+  // Pronunciations (per user; null = no signed-in user, development only)
+  listPronunciations(userId: number | null): Promise<PronunciationRow[]>;
+  addPronunciation(userId: number | null, word: string, sayAs: string): Promise<PronunciationRow>;
+  /** Deletes only the user's own entry. */
+  deletePronunciation(id: number, userId: number | null): Promise<boolean>;
+
+  // Voice takes
+  createTake(take: InsertVoiceTake): Promise<VoiceTake>;
+  getTake(id: number): Promise<VoiceTake | undefined>;
+  /** Newest first. */
+  listTakes(segmentId: number, limit?: number): Promise<VoiceTake[]>;
 }
 
 /** Data kept in memory: development and tests only (lost on restart). */
@@ -299,6 +311,36 @@ export class MemStorage implements IStorage {
       for (const row of rows) await this.createScriptSegment(row);
     }
     return this.getScriptSegments(fileId);
+  }
+
+  private pronunciationRows = new Map<number, PronunciationRow>();
+  private takes = new Map<number, VoiceTake>();
+  private nextPronunciationId = 1;
+  private nextTakeId = 1;
+
+  async listPronunciations(userId: number | null): Promise<PronunciationRow[]> {
+    return Array.from(this.pronunciationRows.values()).filter((p) => p.userId === userId).sort((a, b) => a.id - b.id);
+  }
+  async addPronunciation(userId: number | null, word: string, sayAs: string): Promise<PronunciationRow> {
+    const row: PronunciationRow = { id: this.nextPronunciationId++, userId, word, sayAs, createdAt: new Date() };
+    this.pronunciationRows.set(row.id, row);
+    return row;
+  }
+  async deletePronunciation(id: number, userId: number | null): Promise<boolean> {
+    const row = this.pronunciationRows.get(id);
+    if (!row || row.userId !== userId) return false;
+    return this.pronunciationRows.delete(id);
+  }
+  async createTake(take: InsertVoiceTake): Promise<VoiceTake> {
+    const row: VoiceTake = { ...take, id: this.nextTakeId++, createdAt: new Date() };
+    this.takes.set(row.id, row);
+    return row;
+  }
+  async getTake(id: number): Promise<VoiceTake | undefined> {
+    return this.takes.get(id);
+  }
+  async listTakes(segmentId: number, limit = 20): Promise<VoiceTake[]> {
+    return Array.from(this.takes.values()).filter((t) => t.segmentId === segmentId).sort((a, b) => b.id - a.id).slice(0, limit);
   }
 
   async deleteScriptSegments(fileId: number): Promise<void> {

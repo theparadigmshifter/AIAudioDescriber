@@ -120,3 +120,44 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type ScriptSegment = typeof scriptSegments.$inferSelect;
 export type InsertScriptSegment = z.infer<typeof insertScriptSegmentSchema>;
+
+/**
+ * How the voice should say a word or phrase, per user ("bows his head" →
+ * "bowz his head"). Audio only: descriptions are never rewritten.
+ */
+export const pronunciations = pgTable("pronunciations", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+  word: text("word").notNull(),
+  sayAs: text("say_as").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("pronunciations_user_idx").on(t.userId)]);
+
+/**
+ * One voiced take of a description line: what was said, how, and whether it
+ * fit. The free voice reads the same input the same way every time, so a take
+ * is replayed by rendering these settings again (no audio is stored).
+ * Ratings, notes and common-mistake ticks are added in T2.
+ */
+export const voiceTakes = pgTable("voice_takes", {
+  id: serial("id").primaryKey(),
+  fileId: integer("file_id").references(() => files.id, { onDelete: "cascade" }).notNull(),
+  segmentId: integer("segment_id").references(() => scriptSegments.id, { onDelete: "cascade" }).notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+  text: text("text").notNull(), // the description as written
+  spokenText: text("spoken_text").notNull(), // after pronunciations
+  engine: text("engine").notNull(),
+  voice: text("voice").notNull(),
+  /** Speed asked for, in thousandths (1000 = normal); the overrun steps may add more. */
+  baseSpeedMilli: integer("base_speed_milli").notNull().default(1000),
+  /** Total speed-up actually used (voice speed × stretch), in thousandths. */
+  speedMilli: integer("speed_milli").notNull().default(1000),
+  durationMs: integer("duration_ms").notNull(),
+  availableMs: integer("available_ms"),
+  fits: boolean("fits").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("voice_takes_segment_idx").on(t.segmentId), index("voice_takes_user_idx").on(t.userId)]);
+
+export type PronunciationRow = typeof pronunciations.$inferSelect;
+export type VoiceTake = typeof voiceTakes.$inferSelect;
+export type InsertVoiceTake = Omit<VoiceTake, "id" | "createdAt">;
