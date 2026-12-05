@@ -97,7 +97,7 @@ export function ApprovalsBar({ fileId, videoSrc, castOpen: castOpenProp, onCastO
       <span className="flex items-center gap-1.5">
         {!r.script.needsApproval || r.script.approved ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
         {r.script.score === null
-          ? "Script: no transcription score (typed or imported)"
+          ? "Dialogue: from your imported script, so no accuracy check needed"
           : `Transcript ${pct(r.script.score)} sure (needs ${pct(r.script.threshold)})`}
         {r.script.lowLines.length > 0 && `, ${r.script.lowLines.length} line${r.script.lowLines.length === 1 ? "" : "s"} to check`}
         {r.script.needsApproval && !r.script.approved && (
