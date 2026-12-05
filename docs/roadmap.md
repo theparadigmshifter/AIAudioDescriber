@@ -362,13 +362,12 @@ programme alongside the quality gain on the golden set.
       ratio under 3:1, attack 33 ms, release 999 ms. (ffmpeg takes the
       threshold as a linear level: −24 dB = 0.063.) This replaces the
       fixed −6 to −12 dB dip; depth now follows how loud the voice is.
-    - **Fades:** 133 ms in and out (see open question below).
+    - **Clip fades, only when needed** (owner, Dec 5): a 33 ms fade (about
+      one frame) on a voice clip's start or end only if that edge is harsh
+      (loud right at the cut); otherwise bypassed.
     - **Master bus:** programme + voice into a final bus for a loudness
       pass and limiter, so the bounce meets delivery levels (−23 LUFS
       integrated / −1 dBTP by default; per-client targets later).
-    - **Open question for the owner:** do the 133 ms fades go on the edges of
-      each voice clip, or replace the compressor's 33/999 ms timing as the
-      duck's fade down and back up?
     - Preview first in `npm run golden:render`, by ear, before the app uses it.
 23. Export: described track as WAV matching the source channel layout
     (48 kHz/24-bit), plus WAV-and-marker list for Pro Tools.
@@ -406,8 +405,9 @@ programme alongside the quality gain on the golden set.
     **Owner decision (Dec 5): Wikipedia and TMDB.** TMDB is free for
     testing (non-commercial); before paying clients use it, a commercial
     licence is needed (one secondary source says $149/month under $1M
-    revenue; get the real quote from TMDB). Still open: whether client
-    titles may be searched at all (unreleased work must never be sent out).
+    revenue; get the real quote from TMDB). **Per-project "OK to research"
+    switch** (owner, Dec 5), off by default, so unreleased client work is
+    never searched or sent out.
 36. **new** (owner idea, Dec 5) **Consolidation pass** for beta tests that
     draft with several models: one more model call reads every version of
     a line (and the brief, cast and Netflix rules) and writes a final line
