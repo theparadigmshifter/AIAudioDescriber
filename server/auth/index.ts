@@ -6,8 +6,8 @@
  * - Session cookie: httpOnly, SameSite=Lax, Secure in production.
  * - Repeated failed sign-ins are slowed down (per address and per name).
  * - The owner's account is created at start-up from AIAD_OWNER_USERNAME and
- *   AIAD_OWNER_PASSWORD if it does not exist yet; testers are added with
- *   `npm run user:add`.
+ *   AIAD_OWNER_PASSWORD if it does not exist yet. The owner adds testers on
+ *   the Testers page (server/auth/testers.ts) or with `npm run user:add`.
  */
 import type { Express, NextFunction, Request, Response } from "express";
 import session from "express-session";
@@ -83,6 +83,40 @@ function sessionStore(): session.Store {
   return new MemoryStore({ checkPeriod: 60 * 60 * 1000 });
 }
 
+/** The owner's sign-in name (from AIAD_OWNER_USERNAME), or null if none is set. */
+export function ownerName(): string | null {
+  return process.env.AIAD_OWNER_USERNAME?.trim() || null;
+}
+
+export function isOwner(username: string | undefined): boolean {
+  const owner = ownerName();
+  return !!owner && username === owner;
+}
+
+/** Only the owner may continue. */
+export function requireOwner(req: Request, res: Response, next: NextFunction) {
+  if (isOwner(req.session?.username)) return next();
+  res.status(403).json({ error: "Only the owner can do this." });
+}
+
+let activeStore: session.Store | null = null;
+
+/** Signs a user out everywhere (after their password is reset or their account removed). */
+export async function endSessionsOf(userId: number): Promise<void> {
+  if (databaseUrl()) {
+    await getPool().query(`DELETE FROM user_sessions WHERE (sess->>'userId')::int = $1`, [userId]);
+    return;
+  }
+  const store = activeStore;
+  if (!store?.all) return;
+  const all = await new Promise<Record<string, session.SessionData> | session.SessionData[] | null | undefined>((resolve, reject) =>
+    store.all!((err, s) => (err ? reject(err) : resolve(s))),
+  );
+  const entries = Array.isArray(all) ? [] : Object.entries(all ?? {});
+  await Promise.all(entries.filter(([, s]) => s.userId === userId).map(([sid]) =>
+    new Promise<void>((resolve) => store.destroy(sid, () => resolve()))));
+}
+
 /** Creates the owner's account from the environment if it does not exist yet. */
 export async function ensureOwner(storage: IStorage): Promise<void> {
   const username = process.env.AIAD_OWNER_USERNAME?.trim();
@@ -99,6 +133,7 @@ export async function ensureOwner(storage: IStorage): Promise<void> {
 export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: LoginThrottle } = {}) {
   const production = process.env.NODE_ENV === "production";
   const store = sessionStore();
+  activeStore = store;
   if (production) app.set("trust proxy", 1); // behind AWS's load balancer, for Secure cookies
 
   app.use(session({
@@ -135,7 +170,7 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
       if (err) return res.status(500).json({ error: "Could not sign in." });
       req.session.userId = user.id;
       req.session.username = user.username;
-      res.json({ username: user.username });
+      res.json({ username: user.username, isOwner: isOwner(user.username) });
     });
   });
 
@@ -148,7 +183,7 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
 
   app.get("/api/auth/me", (req, res) => {
     if (!req.session.userId) return res.status(401).json({ error: "Please sign in." });
-    res.json({ username: req.session.username });
+    res.json({ username: req.session.username, isOwner: isOwner(req.session.username) });
   });
 
   app.use(requireAuth);

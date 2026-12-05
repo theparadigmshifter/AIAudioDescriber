@@ -397,8 +397,14 @@ programme alongside the quality gain on the golden set.
       the real bucket.
     - The built server no longer loads Vite (a development tool) at start;
       `/ping` health check; production install skips the 400 MB GPU download.
-    - Follow-ups: thumbnails to S3 (still disk-only); tester accounts from the
-      app; custom domain.
+    - Follow-ups: thumbnails to S3 (still disk-only); custom domain.
+16d. ✅ **new** Testers page (Dec 5, 2026), owner only (the owner is
+    `AIAD_OWNER_USERNAME`; no database change). Add a tester (the app makes the
+    password and shows it once; only its hash is stored), give one a new
+    password, or remove one; both sign that person out everywhere. The
+    owner's own account can't be changed there. 9 tests, plus a browser check.
+    Follow-ups: "change my password" for everyone; projects private to each
+    tester (today everyone signed in sees every project; owner's call).
 17. Lifecycle rule on the bucket.
 18. **new** Replace `whisper-1` before its shutdown date; re-test gap detection
     on the new model's timings, since every gap depends on them.

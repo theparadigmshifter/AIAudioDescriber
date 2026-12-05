@@ -40,3 +40,11 @@ export function passwordProblem(password: string): string | null {
   if (password.length > 200) return "Use at most 200 characters.";
   return null;
 }
+
+/** Sign-in names: 3-40 letters, digits, dot, dash or underscore. */
+export const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,40}$/;
+
+/** Rules for a sign-in name. Returns a reason, or null if fine. */
+export function usernameProblem(name: string): string | null {
+  return USERNAME_PATTERN.test(name) ? null : "Use 3-40 letters, digits, dots, dashes or underscores.";
+}

@@ -118,13 +118,14 @@ Gemini descriptions: add `GEMINI_API_KEY` to the secret, then:
 AIAD_EXTRA_SECRET_KEYS="GEMINI_API_KEY" bash deploy/aws/deploy.sh --no-build
 ```
 
-### Adding a tester's account
+### Adding testers
 
-Testers don't sign up themselves. For now, the simplest way is to add
-`AIAD_OWNER_USERNAME`/`PASSWORD` once per person and redeploy. That works
-because an existing account is never overwritten. The proper way is
-`npm run user:add`, which needs a machine that can reach the database (an
-admin page is on the roadmap).
+Sign in as the owner and click **Testers** (bottom-right, next to Sign out).
+Type a sign-in name and click **Add tester**: the app makes a strong password
+and shows it **once**. Send it to them privately. From the same page you can
+give a tester a **New password** or **Remove** them; either signs them out at
+once. Testers don't see the Testers link. Note: every tester can see and edit
+every project in the app.
 
 ## Good to know
 

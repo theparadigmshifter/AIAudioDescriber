@@ -1,13 +1,14 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { LogOut } from "lucide-react";
+import { LogOut, Users } from "lucide-react";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getQueryFn, queryClient, ME_KEY } from "@/lib/queryClient";
 
-type Me = { username: string } | null;
+type Me = { username: string; isOwner?: boolean } | null;
 
 /** Drops every cached answer except "who is signed in", so one user never sees another's data. */
 function forgetOtherData() {
@@ -28,7 +29,7 @@ function SignIn() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Could not sign in.");
-      return body as { username: string };
+      return body as { username: string; isOwner?: boolean };
     },
     onSuccess: (me) => {
       setPassword("");
@@ -72,7 +73,7 @@ function SignIn() {
   );
 }
 
-function SignOutButton({ username }: { username: string }) {
+function SignOutButton({ username, isOwner }: { username: string; isOwner?: boolean }) {
   const signOut = async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
     forgetOtherData();
@@ -81,6 +82,11 @@ function SignOutButton({ username }: { username: string }) {
   return (
     <div className="fixed bottom-3 right-3 z-50 flex items-center gap-2 rounded-md border bg-white/90 px-2 py-1 text-xs text-gray-600 shadow-sm">
       <span>{username}</span>
+      {isOwner && (
+        <Link href="/testers" className="inline-flex h-7 items-center rounded-md px-2 hover:bg-gray-100">
+          <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Testers
+        </Link>
+      )}
       <Button variant="ghost" size="sm" className="h-7 px-2" onClick={signOut}>
         <LogOut className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Sign out
       </Button>
@@ -96,7 +102,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
-      <SignOutButton username={me.username} />
+      <SignOutButton username={me.username} isOwner={me.isOwner} />
     </>
   );
 }

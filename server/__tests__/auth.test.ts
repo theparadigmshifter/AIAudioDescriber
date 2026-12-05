@@ -56,7 +56,7 @@ describe("sign-in guard", () => {
     expect(cookie).toMatch(/SameSite=Lax/);
     expect((await agent.get("/api/files")).body).toEqual(["private"]);
     expect((await agent.get("/uploads/clip.mp4")).text).toBe("video bytes");
-    expect((await agent.get("/api/auth/me")).body).toEqual({ username: "owner" });
+    expect((await agent.get("/api/auth/me")).body).toEqual({ username: "owner", isOwner: false });
     await agent.post("/api/auth/logout");
     expect((await agent.get("/api/files")).status).toBe(401);
   });

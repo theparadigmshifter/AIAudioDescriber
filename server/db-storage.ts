@@ -37,6 +37,17 @@ export class DbStorage implements IStorage {
     const [u] = await this.db().insert(users).values(user).returning();
     return u;
   }
+  async listUsers(): Promise<Pick<User, "id" | "username">[]> {
+    return this.db().select({ id: users.id, username: users.username }).from(users).orderBy(users.id);
+  }
+  async setUserPassword(id: number, passwordHash: string): Promise<boolean> {
+    const r = await this.db().update(users).set({ password: passwordHash }).where(eq(users.id, id)).returning({ id: users.id });
+    return r.length > 0;
+  }
+  async deleteUser(id: number): Promise<boolean> {
+    const r = await this.db().delete(users).where(eq(users.id, id)).returning({ id: users.id });
+    return r.length > 0;
+  }
 
   // Files (projects)
   async getFile(id: number): Promise<File | undefined> {

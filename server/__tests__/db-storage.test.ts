@@ -7,6 +7,7 @@
 import { sql } from "drizzle-orm";
 import { DbStorage } from "../db-storage";
 import { closeDatabase, getDb, migrateDatabase } from "../db";
+import { endSessionsOf } from "../auth";
 import type { InsertFile, InsertScriptSegment } from "@shared/schema";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -31,6 +32,36 @@ maybe("DbStorage (Postgres)", () => {
   const line = (fileId: number, order: number, over: Partial<InsertScriptSegment> = {}): InsertScriptSegment => ({
     fileId, type: "ad", startMs: 1000 * order + 250, endMs: 1000 * order + 900, order, ...over,
   } as InsertScriptSegment);
+
+  it("lists, re-passwords and removes accounts (testers page)", async () => {
+    const a = await storage.createUser({ username: "studio-owner", password: "h1" });
+    const b = await storage.createUser({ username: "ana", password: "h2" });
+    expect(await storage.listUsers()).toEqual([{ id: a.id, username: "studio-owner" }, { id: b.id, username: "ana" }]);
+    expect(await storage.setUserPassword(b.id, "h3")).toBe(true);
+    expect((await storage.getUser(b.id))!.password).toBe("h3");
+    expect(await storage.setUserPassword(999, "x")).toBe(false);
+    expect(await storage.deleteUser(b.id)).toBe(true);
+    expect(await storage.deleteUser(b.id)).toBe(false);
+    expect((await storage.listUsers()).map((u) => u.username)).toEqual(["studio-owner"]);
+  });
+
+  it("signs one person out everywhere, leaving everyone else signed in", async () => {
+    const add = (sid: string, sess: object) =>
+      getDb(url).execute(sql`INSERT INTO user_sessions (sid, sess, expire) VALUES (${sid}, ${JSON.stringify(sess)}::json, now() + interval '1 day')`);
+    await add("a1", { cookie: {}, userId: 2, username: "ana" });
+    await add("a2", { cookie: {}, userId: 2, username: "ana" });
+    await add("o1", { cookie: {}, userId: 1, username: "studio-owner" });
+    await add("x1", { cookie: {} }); // signed out visitor
+    const saved = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = url;
+    try {
+      await endSessionsOf(2);
+    } finally {
+      process.env.DATABASE_URL = saved;
+    }
+    const left = await getDb(url).execute(sql`SELECT sid FROM user_sessions ORDER BY sid`);
+    expect(left.rows.map((r) => r.sid)).toEqual(["o1", "x1"]);
+  });
 
   it("keeps a project with defaults and returns newest first", async () => {
     const a = await storage.createFile(file({ filename: "a.mp4" }));

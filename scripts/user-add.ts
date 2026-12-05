@@ -9,10 +9,8 @@
  */
 import { eq } from "drizzle-orm";
 import { users } from "@shared/schema";
-import { generatePassword, hashPassword } from "../server/auth/passwords";
+import { USERNAME_PATTERN as NAME, generatePassword, hashPassword } from "../server/auth/passwords";
 import { closeDatabase, databaseUrl, getDb, migrateDatabase } from "../server/db";
-
-const NAME = /^[A-Za-z0-9._-]{3,40}$/;
 
 async function main() {
   const args = process.argv.slice(2);
