@@ -1,0 +1,191 @@
+{
+  "clip": "elephants-dream",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-opus-5-5"
+  ],
+  "judge": null,
+  "spentUsd": 0.0855559,
+  "results": [
+    {
+      "cue": 2,
+      "startMs": 5010,
+      "endMs": 12000,
+      "reference": "Introductory titles are showing on the background of a water pool with fishes swimming and mechanical objects lying on a stone floor.",
+      "drafts": {
+        "claude-haiku-5-5": {
+          "model": "claude-haiku-5-5",
+          "text": "Title text fades across a cracked tiled wall; then \"Elephants Dream\" appears above old brass gears.",
+          "score": {
+            "chars": 99,
+            "maxChars": 101,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.0004767
+        },
+        "claude-opus-5-5": {
+          "model": "claude-opus-5-5",
+          "text": "The view drifts over a tiled floor strewn with gears and tools. Title: Elephants Dream.",
+          "score": {
+            "chars": 87,
+            "maxChars": 101,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0.08
+          },
+          "costUsd": 0.015448
+        }
+      }
+    },
+    {
+      "cue": 4,
+      "startMs": 26100,
+      "endMs": 28206,
+      "reference": "Two people stand on a small bridge.",
+      "drafts": {
+        "claude-haiku-5-5": {
+          "model": "claude-haiku-5-5",
+          "text": "A bald man gasps, startled.",
+          "score": {
+            "chars": 27,
+            "maxChars": 28,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.00038480000000000003
+        },
+        "claude-opus-5-5": {
+          "model": "claude-opus-5-5",
+          "text": "Bald old man, Proog, gapes",
+          "score": {
+            "chars": 26,
+            "maxChars": 28,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.013192
+        }
+      }
+    },
+    {
+      "cue": 5,
+      "startMs": 30010,
+      "endMs": 40000,
+      "reference": "The old man, Proog, shoves the younger and less experienced Emo on the ground to save him from being mowed down by a barrage of jack plugs that whir back and forth between the two massive switch-board-like walls.",
+      "drafts": {
+        "claude-haiku-5-5": {
+          "model": "claude-haiku-5-5",
+          "text": "A bald older man, Proog, leans over a younger man, Emo, sprawled on the glowing platform as he pushes up on one arm.",
+          "score": {
+            "chars": 116,
+            "maxChars": 146,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0.16
+          },
+          "costUsd": 0.0006848
+        },
+        "claude-opus-5-5": {
+          "model": "claude-opus-5-5",
+          "text": "The younger man, Emo, grips a swinging cable. Sockets on a wall light up. Emo sprawls on a walkway; to the right, older man Proog stands hunched.",
+          "score": {
+            "chars": 145,
+            "maxChars": 146,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0.2
+          },
+          "costUsd": 0.022252
+        }
+      }
+    },
+    {
+      "cue": 6,
+      "startMs": 40000,
+      "endMs": 47000,
+      "reference": "The plugs are oblivious of the two, endlessly channeling streams of bizarre sounds and data.",
+      "drafts": {
+        "claude-haiku-5-5": {
+          "model": "claude-haiku-5-5",
+          "text": "Emo, a young man, pushes up from the icy ledge while Proog, an older man in a coat, looms nearby.",
+          "score": {
+            "chars": 97,
+            "maxChars": 102,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.0007396
+        },
+        "claude-opus-5-5": {
+          "model": "claude-opus-5-5",
+          "text": "On a glowing walkway, a young man, Emo, pushes himself up to sit. A bald older man, Proog, watches.",
+          "score": {
+            "chars": 99,
+            "maxChars": 102,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0
+          },
+          "costUsd": 0.017684
+        }
+      }
+    },
+    {
+      "cue": 7,
+      "startMs": 48494,
+      "endMs": 51994,
+      "reference": "Emo sits on the bridge and checks his limbs.",
+      "drafts": {
+        "claude-haiku-5-5": {
+          "model": "claude-haiku-5-5",
+          "text": "Emo, a dark-haired man, flinches, eyes widening.",
+          "score": {
+            "chars": 48,
+            "maxChars": 49,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0.2
+          },
+          "costUsd": 0.000554
+        },
+        "claude-opus-5-5": {
+          "model": "claude-opus-5-5",
+          "text": "Old Proog leans over young Emo, who smiles.",
+          "score": {
+            "chars": 43,
+            "maxChars": 49,
+            "fits": true,
+            "styleErrors": 0,
+            "styleWarnings": 0,
+            "notes": [],
+            "overlap": 0.2
+          },
+          "costUsd": 0.01414
+        }
+      }
+    }
+  ]
+}
