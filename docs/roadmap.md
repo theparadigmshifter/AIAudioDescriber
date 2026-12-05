@@ -592,6 +592,90 @@ programme alongside the quality gain on the golden set.
     golden set as one more "model" to see whether it beats the best single
     model.
 
+### Phase 5 — Captions and localization (from VideoTranscriptPro + TranslationPro)
+
+Owner's idea (Dec 5, 2026). The "Replit project ideas review" chat ranked a
+**merged transcriber + translation workbench** as the strongest of four old
+Replit projects. This app already does the hard half: private media,
+Amazon Transcribe with speakers, timed scripts, review and approvals. Below
+is what to take from the two old projects, with what each one taught.
+Their code was Flask/Python (transcriber) and React/TypeScript
+(TranslationPro). **Rebuild the ideas here; don't copy the code.** Both had
+gaps: TranslationPro's translation-memory "match rate" was hard-coded to
+85%, and the transcriber zip held a live AWS key and real client
+transcripts (that chat's advice: rotate the key).
+
+Why it fits: AD is localized too. Netflix and broadcasters order AD in
+several languages, and translating an approved AD script (then timing and
+voicing it per language) is a known, paid workflow. The same pipeline also
+gives captions and subtitles almost for free.
+
+37. **new** **Caption and subtitle export** from the transcript we already
+    hold: SRT, WebVTT, and TTML/IMSC 1.1 (what Netflix takes for timed
+    text). Line length and reading speed checked per the caption rules,
+    next to the AD rules. *From the transcriber (SRT/VTT/TXT output).*
+38. **new** **More importers**, on the timecode reader built Dec 5 (Premiere
+    .txt, SRT): WebVTT, TTML, SBV, ASS, and a Word/Excel script table
+    (time · speaker · text). *From TranslationPro's file parsers (it read
+    SRT, VTT, ASS, TTML, SBV, DOCX, XLSX, PPTX, RTF, ODT).*
+39. **new** **Translate the AD script.** Pick a target language; each
+    approved description gets a translated draft (AI, with the cast,
+    glossary and the description's timing), then human review line by
+    line, with statuses *draft → translated → reviewed → approved*. Each
+    language gets its own timing check and voice. **Owner decision needed:**
+    the "ONE speaking-rate constant" rule (CLAUDE.md) is English. Other
+    languages need their own rates (Spanish runs longer), e.g. one table
+    in `shared/constants.ts` keyed by language. Ties in with item 29
+    (Spanish, UNE 153020). *From TranslationPro: segment-by-segment
+    editing with AI suggestions, review statuses.*
+40. **new** **Translation memory and glossary, done properly.** Every
+    approved line pair is saved. A new line that is close to an old one
+    offers the old translation with a *real* similarity score (fuzzy
+    matching, e.g. edit distance on normalised text), never a made-up
+    one. The glossary per client or series keeps names and places the
+    same in every language. *TranslationPro's idea; its matching was
+    faked.* This also helps English AD on a series, by reusing approved
+    descriptions of recurring shots and characters.
+41. **new** **Roles and review**: writer, reviewer, approver per project,
+    with a comment thread on each line and a "who approved what" record.
+    It extends today's approvals (item 8b) and the sign-off (item 30).
+    *From TranslationPro's user roles and review statuses.*
+42. **new** **Job manager and batch**: queue several files, see each job's
+    stage (upload → transcribe → draft → voice → mix → export) with
+    progress, retry a failed step, and get an e-mail when a batch is done.
+    Long jobs should move off the web server onto a queue (SQS plus a
+    worker) so a release or a time-out never cuts them off. Replaces
+    item 25. *From the transcriber's job manager (live status, filters,
+    6-stage pipeline).*
+43. **new** **Integrity checks** after transcription and import: does the
+    transcript cover the whole programme? Flag long stretches with speech
+    but no lines, cues outside the video, and overlaps. *From the
+    transcriber's duration/integrity checker.*
+44. **new** **Speech isolation** (Demucs, free and open-source) as an
+    option before transcription on music-heavy programmes. It also gives
+    separate dialogue and music stems, so the AD mix can duck music
+    without touching dialogue. Costs CPU time (minutes per programme);
+    try on the golden set first. *From the transcriber's audio
+    enhancement.*
+45. **new** **Transcript clean-up suggestions** (punctuation, casing,
+    filler words) shown as suggestions the writer accepts, **never
+    applied silently** (CLAUDE.md rule). *From the transcriber's GPT
+    refinement pass, which rewrote text directly.*
+46. **new** **Import from cloud folders**: SharePoint/OneDrive (Microsoft
+    Graph), Google Drive and an S3 folder, so a client can point at a
+    folder instead of uploading by hand. Read-only access, files copied
+    into the private bucket. *From the transcriber's SharePoint and S3
+    browsers.*
+
+Not taken: Replit sign-in, SQLite, local `large-v3` Whisper on CPU (slow;
+Amazon Transcribe is cheaper per hour of work), MediaMakerDash and
+DrawSound (different products).
+
+Suggested order, after the voice-and-mix work (Phase 3): **37 → 38 → 43**
+(cheap, makes the app useful for captioning work right away), then
+**39 + 40** (translation with memory, the paid differentiator), then
+**41, 42, 46** as real clients arrive.
+
 ### Showcase — a demo that wows people who are not localization experts
 
 Owner's idea (Dec 5, 2026). Best built after Phase 3 (real voice and mix),
