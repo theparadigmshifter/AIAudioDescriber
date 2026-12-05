@@ -88,13 +88,13 @@ async function icon(name, color, size = 256) {
   {
     const s = pres.addSlide({ masterName: "DARK", sectionTitle: "Why audio description" });
     T(s, "Our clients’ content needs audio description now",
-      "Under five months to the first ADA deadline. We can deliver it from the captions we already make, below market price.");
+      "We can start from the captions we already make, and our writers approve every line. The decision today: a three-week pilot.");
     // Price comparison: mixed AD, per finished minute
     text(s, "Price strip heading", "Mixed AD, delivered, per finished minute", { x: 0.7, y: 4.95, w: 6.6, h: 0.35, fontSize: 13, bold: true, color: C.accent5 });
     const prices = [
-      ["Traditional AD", "$15–30+", "human writer and narrator", false],
-      ["3Play Media", "$18", "published studio-mix price", false],
-      ["Us, with NarrateCue", "$12", "writer-approved, mixed in house", true],
+      ["Traditional AD", "$15–30+", "industry range, human narrator", false],
+      ["3Play Media Studio", "$18", "published English studio mix", false],
+      ["Us, with NarrateCue", "$12", "proposed · standard mix included", true],
     ];
     prices.forEach(([who, p, sub, ours], k) => {
       const x = 0.7 + k * 2.25, bg = ours ? C.accent1 : C.background1;
@@ -164,7 +164,7 @@ async function icon(name, color, size = 256) {
   // 3. Built on captions
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Why audio description" });
-    T(s, "Start with the captions you already make", "Our timed caption file tells NarrateCue exactly where the gaps are");
+    T(s, "Start with the captions we already make", "Our caption timestamps show NarrateCue where the pauses are");
     const steps = [
       ["LuCaptions", "Our captions", "SRT or a Premiere text transcript (.txt), or automatic transcription"],
       ["LuWandSparkles", "AI looks at the picture", "Reads the frames around each gap and drafts to the Netflix style guide, timed to fit"],
@@ -190,9 +190,9 @@ async function icon(name, color, size = 256) {
   pres.addSection({ title: "The opportunity" });
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The opportunity" });
-    T(s, "Web and broadcast deadlines are approaching", "Public-sector web video comes first; broadcast keeps expanding");
+    T(s, "Web deadlines and broadcast requirements", "The ADA web rule and the FCC broadcast rule cover different groups");
     const stats = [
-      ["Apr 26, 2027", "ADA Title II web and app deadline for state and local governments with a population of 50,000+", HEX.orange, "LuLandmark"],
+      ["Apr 26, 2027", "ADA Title II web and app deadline: state and local governments with a population of 50,000+, except special districts", HEX.orange, "LuLandmark"],
       ["Apr 26, 2028", "Same rule for smaller entities and special district governments", HEX.orange, "LuCalendar"],
       ["87.5 hrs", "Described programming per quarter required of covered ABC, CBS, Fox and NBC affiliates", HEX.blue, "LuTv"],
       ["Jan 1, 2027", "FCC description rules expand to TV markets 121–130", HEX.blue, "LuCalendar"],
@@ -264,10 +264,10 @@ async function icon(name, color, size = 256) {
   // 6b. The full chain works (new in v3)
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The product" });
-    T(s, "The full chain works, end to end", "Tested on a real program: captions in, a finished mix out");
+    T(s, "The full chain works, end to end", "First test, Dec 5, 2026: captions in, a finished mix out");
     const chain = [
       ["LuCaptions", "Captions in"], ["LuWandSparkles", "AI draft"], ["LuUserCheck", "Writer approves"],
-      ["LuAudioLines", "Voice-over zip"], ["LuSlidersHorizontal", "Mixed in Premiere"], ["LuSend", "Delivered"],
+      ["LuAudioLines", "Voice-over zip"], ["LuSlidersHorizontal", "Mixed in Premiere"], ["LuSend", "Finished mix"],
     ];
     for (let i = 0; i < chain.length; i++) {
       const x = 0.6 + i * 1.12;
@@ -286,7 +286,7 @@ async function icon(name, color, size = 256) {
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "Stems screenshot frame", x: 8.1, y: 1.95, w: iw + 0.2, h: ih + 0.2, rectRadius: 0.08, fill: { color: C.background1 }, line: { color: C.background2, width: 1 }, shadow: shadow() });
     s.addImage({ objectName: "Stems screenshot", path: path.join(__dirname, "app-stems-v4.png"), x: 8.2, y: 2.05, w: iw, h: ih, altText: "The NarrateCue editor video with a description shown as a subtitle, the Original only / With AD switch, and the stem player with original and AD lanes, mute, solo, volume and ducking." });
     text(s, "Stems caption", "Preview the mix in the editor: original and AD lanes, ducking, subtitles. (Video frame illustrated.)", { x: 7.3, y: 6.62, w: 5.4, h: 0.3, fontSize: 10, italic: true, color: C.text1, align: "right" });
-    s.addNotes("The whole chain now works. Captions come in, the AI drafts, a writer approves, and NarrateCue exports a voice-over package. That package has one full-length track already placed in time, a file for each line, and a cue sheet. In the first test, a three-minute program took about ten minutes from captions to mix: about two minutes of script review in the app, plus eight minutes to mix it by hand in Premiere. With the app fully polished, review should take about a minute, and with mix templates the mix about four. Our cost model still assumes a cautious three minutes of review per finished minute, so these first timings are better than the numbers slides assume; the pilot will measure them on more clips. In the editor, the team can preview the mix before exporting: the original sound and the AD on separate lanes, with mute, solo, volume, and the original ducked under each description. The screenshot shows the real editor controls; the video frame is an illustration of the lighthouse scene.");
+    s.addNotes("The whole chain now works. Captions come in, the AI drafts, a writer approves, and NarrateCue exports a voice-over package. That package has one full-length track already placed in time, a file for each line, and a cue sheet. In the first test, a three-minute program took about ten minutes from captions to mix: about two minutes of script review in the app, plus eight minutes to mix it by hand in Premiere. With the app fully polished, review should take about a minute, and with mix templates the mix about four. Our cost model still assumes a cautious three minutes of review per finished minute, so these first timings are better than the numbers slides assume; the pilot will measure them on more clips. In the editor, the team can preview the mix before exporting: the original sound and the AD on separate lanes, with mute, solo, volume, and the original ducked under each description. The screenshot shows the real editor controls; the video frame is an illustration of the lighthouse scene.\n\nMicro-ask (to the operations lead): Which step should we time most closely in the pilot?");
   }
 
   // 7. Review tools (real screenshot)
@@ -346,18 +346,18 @@ async function icon(name, color, size = 256) {
       { text: "billed separately when a job needs them", options: { bold: true, breakLine: true } },
       { text: "Custom delivery specs, video re-renders and extra revision rounds. The $12 price includes a standard mix." },
     ], { x: 9.6, y: 5.1, w: 2.95, h: 1.4, fontSize: 13, color: C.background1, valign: "middle" });
-    s.addNotes("We sell it under our own name, to the clients who already buy our captions. NarrateCue is the internal tool: our writers draft, check and approve every line, and the localization team mixes, renders and delivers to each client's spec. Suggested prices per finished minute: six dollars for a script and timed text, twelve for mixed audio with a standard mix included, fifteen for broadcast spec or rush. Extras such as custom delivery specs, video re-renders and extra revision rounds are billed separately. The first manual mix took about eight minutes. How the work is staffed and run is a separate conversation after the pilot decision.");
+    s.addNotes("We sell it under our own name, to the clients who already buy our captions. NarrateCue is the internal tool: our writers draft, check and approve every line, and the localization team mixes, renders and delivers to each client's spec. Suggested prices per finished minute: six dollars for a script and timed text, twelve for mixed audio with a standard mix included, fifteen for broadcast spec or rush. Extras such as custom delivery specs, video re-renders and extra revision rounds are billed separately. The first manual mix took about eight minutes. How the work is staffed and run is a separate conversation after the pilot decision.\n\nMicro-ask (to leadership): Which kind of caption job would be the best fit for this add-on?");
   }
 
   // 8b. Client prices, margins and markups (v3)
   pres.addSection({ title: "The numbers" });
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The numbers" });
-    T(s, "Priced below the market, with room to spare", "Suggested client prices per finished minute, against our direct cost");
+    T(s, "Proposed prices, with room to spare", "Proposed client prices per finished minute, against our estimated direct cost");
     const head = (t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: C.text2 }, fontSize: 14, align: "center" } });
     const cell = (t, o = {}) => ({ text: t, options: { fontSize: 14, color: C.text1, align: "center", ...o } });
     const rows = [
-      [head("What the client buys"), head("Client price"), head("Direct cost"), head("Gross margin"), head("Price ÷ cost"), head("Market today")],
+      [head("What the client buys"), head("Client price"), head("Est. direct cost"), head("Est. gross margin"), head("Price ÷ cost"), head("Published references")],
       [cell("AD script + timed text (SRT, WebVTT)", { align: "left", bold: true, color: C.text2 }), cell("$6", { bold: true, color: C.accent1, fontSize: 18 }), cell("$2.15"), cell("64%", { bold: true }), cell("2.8×"), cell("$9 pro script + synthetic voice¹", { fontSize: 12 })],
       [cell("Mixed AD audio, delivered", { align: "left", bold: true, color: C.text2 }), cell("$12", { bold: true, color: C.accent1, fontSize: 18 }), cell("$2.43"), cell("80%", { bold: true }), cell("4.9×"), cell("$18 studio mix¹; $15–30 traditional²", { fontSize: 12 })],
       [cell("Broadcast spec or rush", { align: "left", bold: true, color: C.text2 }), cell("$15", { bold: true, color: C.accent1, fontSize: 18 }), cell("$2.83"), cell("81%", { bold: true }), cell("5.3×"), cell("$15–75 traditional²", { fontSize: 12 })],
@@ -366,7 +366,7 @@ async function icon(name, color, size = 256) {
     const pts = [
       ["LuCirclePlus", "Doubles a caption order", "Captions sell at $8–12 a minute. AD adds $6–15 a minute to the same job, from the same caption file."],
       ["LuTrendingUp", "Margin grows with the mix", "Writer review is most of the cost. Mixing is minutes per program, so delivered audio earns the most."],
-      ["LuScale", "Still under the big names", "Clients pay less than the leading AD services, from the company that already does their captions."],
+      ["LuScale", "Under published rates", "$12 with a standard mix, against 3Play Media’s published $18 studio mix."],
     ];
     for (let i = 0; i < 3; i++) {
       const x = 0.6 + i * 4.1;
@@ -384,8 +384,8 @@ async function icon(name, color, size = 256) {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The numbers" });
     T(s, "Year one: what AD could add", "12 months at the suggested prices, three adoption scenarios from existing caption clients");
     s.addChart(pres.charts.BAR, [
-      { name: "Revenue", labels: ["Cautious", "Base", "Upside"], values: [8100, 46725, 139028] },
-      { name: "Gross profit", labels: ["Cautious", "Base", "Upside"], values: [2888, 36223, 109118] },
+      { name: "Estimated revenue", labels: ["Cautious", "Base", "Upside"], values: [8100, 46725, 139028] },
+      { name: "Estimated gross profit", labels: ["Cautious", "Base", "Upside"], values: [2888, 36223, 109118] },
     ], {
       objectName: "ROI chart", x: 0.6, y: 1.95, w: 7.4, h: 4.6, barDir: "col", barGapWidthPct: 60,
       chartColors: [HEX.blue, HEX.orange], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "$#,##0", dataLabelFontSize: 11, dataLabelFontFace: "+mn-lt",
@@ -407,7 +407,7 @@ async function icon(name, color, size = 256) {
       text(s, `Stat ${i + 1} body`, stats[i][2], { x: 8.5, y: y + 0.98, w: 4.0, h: 0.38, fontSize: 11 });
     }
     text(s, "Footnote", "Planning model, not a forecast. Finished minutes: 900 / 4,450 / 12,525 (cautious loses about $7k after setup). Assumes 100 eligible caption accounts, 2–12% buying AD; the pilot replaces these.", { x: 0.6, y: 6.6, w: 12.1, h: 0.35, fontSize: 9, color: C.text1 });
-    s.addNotes("This is a planning model, not a forecast. It keeps the adoption and cost assumptions from our ROI model and applies the suggested prices: six dollars for a script, twelve for mixed audio. In the base case, about one in eight eligible caption clients buys AD by month twelve, and the year brings about forty-seven thousand dollars in AD revenue and about thirty-six thousand in gross profit. After setup and running costs, that's about thirty-one thousand dollars of profit, roughly two dollars back for every dollar added. The cautious case loses money in year one, which is why we start with a paid pilot: it replaces these assumptions with real timings and real orders.\n\nWorking: revenue = minutes x (mixed share x $12 + script share x $6). Direct costs per scenario as in the ROI model (docs/marketing/2026-12-05-014-narratecue-roi-projection.md). Setup and running costs: $10,000 cautious, $5,000 base, $2,200 upside. Upside direct cost uses the same per-minute costs as the price table ($2.43 mixed, $2.15 script, 85% mixed): about $29,900, so gross profit is about $109,100 and profit about $106,900.");
+    s.addNotes("This is a planning model, not a forecast. It keeps the adoption and cost assumptions from our ROI model and applies the suggested prices: six dollars for a script, twelve for mixed audio. In the base case, about one in eight eligible caption clients buys AD by month twelve, and the year brings about forty-seven thousand dollars in AD revenue and about thirty-six thousand in gross profit. After setup and running costs, that's about thirty-one thousand dollars of profit, roughly two dollars back for every dollar added. The cautious case loses money in year one, which is why we start with a three-week internal pilot: it replaces these assumptions with real timings, and a paid trial with real orders.\n\nWorking: revenue = minutes x (mixed share x $12 + script share x $6). Direct costs per scenario as in the ROI model (docs/marketing/2026-12-05-014-narratecue-roi-projection.md). Setup and running costs: $10,000 cautious, $5,000 base, $2,200 upside. Upside direct cost uses the same per-minute costs as the price table ($2.43 mixed, $2.15 script, 85% mixed): about $29,900, so gross profit is about $109,100 and profit about $106,900.");
   }
 
   // 9. Pilot
@@ -446,7 +446,7 @@ async function icon(name, color, size = 256) {
     text(s, "Headline label", "less hands-on time per source minute, from intake to approved script (proposed target)", { x: 0.95, y: 4.3, w: 3.9, h: 1.6, fontSize: 17, color: C.background1, align: "center" });
     const gates = [
       ["LuShieldCheck", "Quality gate", "Every line approved by a person; no unresolved major errors or dialogue overlap"],
-      ["LuHeadphones", "Listener gate", "A blind or low-vision reviewer can follow the key visual events"],
+      ["LuHeadphones", "Listening review", "A blind or low-vision reviewer can follow the key visual events"],
       ["LuScale", "Cost check", "Software, writer time and mix time per program, against our current approach"],
     ];
     for (let i = 0; i < 3; i++) {
@@ -481,16 +481,16 @@ async function icon(name, color, size = 256) {
   pres.addSection({ title: "Next step" });
   {
     const s = pres.addSlide({ masterName: "DARK", sectionTitle: "Next step" });
-    T(s, "Approve the pilot. Start before April.", "Name an owner, set a kickoff date, and book the results review");
+    T(s, "Today’s decision: a 3-week pilot", "Approve an internal pilot on three English clips, 20–30 source minutes. At the results review we decide: paid trial, adjust, or stop.");
     const x = 7.9, w = 4.8;
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "Decision card", x, y: 1.5, w, h: 4.6, rectRadius: 0.15, fill: { color: C.background1 }, line: { color: C.background1, width: 0 } });
-    const fields = ["Pilot owner", "Editorial reviewer", "Kickoff date", "Results review"];
+    const fields = ["Pilot owner", "Editorial reviewer", "Kickoff date", "Results review date"];
     for (let i = 0; i < 4; i++) {
       const y = 1.9 + i * 1.0;
       text(s, `Field ${i + 1} label`, fields[i], { x: x + 0.4, y, w: w - 0.8, h: 0.4, fontSize: 16, bold: true, color: C.text2 });
       s.addShape(pres.shapes.LINE, { objectName: `Field ${i + 1} line`, x: x + 0.4, y: y + 0.8, w: w - 0.8, h: 0, line: { color: C.accent5, width: 1.5 } });
     }
-    s.addNotes(NOTES[11] + "\n\n" + "Can we agree today on who owns the pilot and when to hold the kickoff? I'll bring a short demo, the file checklist and a draft scorecard. At the results review we either move to a paid trial, adjust the scope, or stop, based on what the team measured.");
+    s.addNotes(NOTES[11] + "\n\n" + "Say aloud: Can we approve this scope today and fill in these four fields?  I'll bring a short demo, the file checklist and a draft scorecard. At the results review we either move to a paid trial, adjust the scope, or stop, based on what the team measured.");
   }
 
   const out = path.resolve(OUT);
