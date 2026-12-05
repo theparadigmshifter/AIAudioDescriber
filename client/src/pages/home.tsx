@@ -1,4 +1,5 @@
 import { StatusCards } from "@/components/status-cards";
+import { BRAND } from "@shared/brand";
 import { MediaDropzone } from "@/components/media-dropzone-clean";
 import { SettingsPreviewPanel } from "@/components/settings-preview-panel";
 import { LibraryView } from "@/components/library-view";
@@ -26,8 +27,8 @@ export default function Home() {
                 </div>
               </div>
               <div>
-                <h1 className="text-2xl font-medium text-brand-ink tracking-tight">AI Audio Description</h1>
-                <p className="text-xs text-gray-600">Intelligent audio processing platform</p>
+                <h1 className="text-2xl font-medium text-brand-ink tracking-tight">{BRAND.NAME}</h1>
+                <p className="text-xs text-gray-600">Audio description, drafted with AI and approved by you</p>
               </div>
             </div>
             <div className="flex items-center space-x-4">

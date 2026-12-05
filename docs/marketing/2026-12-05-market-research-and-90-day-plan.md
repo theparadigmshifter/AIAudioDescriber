@@ -177,3 +177,9 @@ Start with English-language customers who can record and mix their own audio. Th
 agent re-reads its web research many times). At published Sol rates that's
 roughly $1.50–4.50 including web searches. Check Usage on the OpenAI
 dashboard for the real figure.
+
+## Owner decisions (Dec 5, 2026)
+
+- **Price to test:** $2–4 per source minute for studios, or $29–49 a month
+  for freelancers (not the agent's $19 for 30 minutes).
+- **Name:** NarrateCue everywhere (`shared/brand.ts`).
