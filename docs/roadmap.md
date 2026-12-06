@@ -43,8 +43,8 @@ description (AD) technology turned up, and slots it into that order.
 | The Gambit clip | Cleared for **internal testing only** (a clip from a recent subtitle project); never in public demos or sent to outside agents | Dec 6, 2026 |
 | Background jobs | **Our own job table** in Postgres, not pg-boss | Dec 6, 2026 |
 | Retimed approved line | Moving an approved line's In or Out sends it **back to Needs review**; locked lines can't move | Dec 6, 2026 |
-| Described audio level for YouTube | **−14 LUFS, −1 dBTP** (web players' level); broadcast deliveries stay −23 LUFS | Dec 6, 2026 (Claude's default; **owner to confirm**) |
-| Moving a description line | Only description lines move; one may run into dialogue (shown in numbers) but never over another description or outside the video; with a frame rate, In and Out land on frames | Dec 6, 2026 (Claude's default) |
+| Described audio level for YouTube | **−14 LUFS, −1 dBTP** (web players' level); broadcast deliveries stay −23 LUFS | Dec 6, 2026 (owner confirmed: follow YouTube's spec) |
+| Moving a description line | Only description lines move; one may run into dialogue (shown in numbers) but never over another description or outside the video; with a frame rate, In and Out land on frames | Dec 6, 2026 (owner confirmed) |
 | Export time basis | SRT, transcript and voice-over package: **at project timecode or from zero**, the person chooses (default: project timecode when one is set). **WebVTT always from zero**; script JSON keeps times from the first frame | Dec 6, 2026 |
 
 15 cps is a starting value. Phase 3 measures real spoken length from the voice
@@ -1074,7 +1074,7 @@ Research: docs/marketing/2026-12-06-022-accessibility-and-creators-research.md. 
 - **A5. Cast without pictures:** typed names and aliases; "needs a visual check" flag on a line that asks an invited sighted reviewer about one timestamp.
 - **A6. High zoom and braille:** a one-column view that works at 400% zoom; system contrast; every warning as text.
 - **A7. Command list and remappable shortcuts**, a short practice project.
-- **Paid test first:** six people (two AD writers/reviewers, two creators, two people checking their own videos), about US$100 each for an hour (~US$600), their own equipment, consent separate from payment, no client footage. **Owner decides** budget and timing.
+- **Paid test first:** six people (two AD writers/reviewers, two creators, two people checking their own videos), about US$100 each for an hour (~US$600), their own equipment, consent separate from payment, no client footage. **On hold (owner, Dec 6, 2026):** the owner tests personally until the app is solid enough to present, or recruits volunteer beta testers (e.g. from colleges).
 - **Creator market (later):** start with blind and low-vision creators of short videos (video podcasts, trailers, demos), paid as advisers before any "built with" claim; a free starter allowance on every plan, no proof of disability asked. The full-length audio download for YouTube is the gate before promising a "publish it yourself" workflow. Never overclaim compliance; disclose synthetic voices.
 
 ### AI listener check: a simulated blind-viewer pass (planned Dec 5, 2026, owner's request; build only if it can be arranged)
