@@ -36,6 +36,17 @@ describe("reading a timed script", () => {
     expect(timecodeToMs(cues[1].end, { fps: 25 })).toBe(5250);
   });
 
+  it("SRT: a two-line caption isn't a speaker; 'NAME: words' on the first line is", () => {
+    const cues = parseTimedScript([
+      "1", "10:36:41,163 --> 10:36:43,790", "please to see who", "she's following.", "",
+      "2", "10:36:46,000 --> 10:36:48,000", "THE CONDUCTOR: Well, who was", "that on camera 37?", "",
+    ].join("\n"));
+    expect(cues.map((c) => [c.speaker, c.text])).toEqual([
+      [null, "please to see who she's following."],
+      ["THE CONDUCTOR", "Well, who was that on camera 37?"],
+    ]);
+  });
+
   it("plain text has no cues (it can't be placed on the video)", () => {
     expect(parseTimedScript("Let's pray.\nAmen.")).toEqual([]);
   });
