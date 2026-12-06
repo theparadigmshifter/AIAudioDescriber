@@ -1202,6 +1202,13 @@ Plan to cover some development cost (mostly AI usage, hosting, voices) without g
 - **Non-dilutive options to research** (a research agent can do the first pass, public information only): accessibility and disability-inclusion grants and foundations, small-business innovation programmes (e.g. US SBIR/STTR if a US company; similar schemes elsewhere), cloud and AI credits for startups (AWS Activate, AI providers' startup programmes), university partnerships (ties in with the college volunteers), pre-sales or paid pilots with studios (the cleanest money: customers), and crowdfunding with an accessibility story.
 - **Output wanted:** a short list ranked by fit, effort, timing and what each asks for (equity, reporting, eligibility), plus the first three to apply to.
 
+### TPN readiness: content-security certification for studio work (idea, Dec 6, 2026, owner's request; research: agent task 025)
+Goal: make NarrateCue something a studio or streamer's vendor team can approve for pre-release media, using the Trusted Partner Network (MPA) assessment and the MPA Content Security Best Practices (including the application and cloud guidelines). Plan to follow from task 025, roughly:
+- **Phase 0 (software, small):** MFA for sign-in, an audit log of who opened, downloaded or exported which project, short-lived presigned links, encryption settings written down, dependency and code scanning in CI.
+- **Phase 1 (paperwork):** security policies, risk register, incident-response and backup plans, vendor list (AI providers and their data terms), then the TPN self-assessment.
+- **Phase 2 (paid):** an assessor visit for a TPN shield, a penetration test.
+- **Open question for the owner:** pre-release content and AI providers (frames and transcripts sent out). Options: zero-data-retention terms, or a "no AI upload" mode for such projects.
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
