@@ -2,12 +2,12 @@
  * "Download project": one zip with everything a delivery needs, built from
  * the saved script on request. Nothing is stored and nothing costs money.
  *
- *   <name>.ad.srt           description track only
- *   <name>.descriptions.vtt the descriptions as a WebVTT track for web players
- *   <name>.full.srt         dialogue and descriptions together
- *   <name>.transcript.txt   readable descriptive transcript
- *   <name>.script.json      the full script (times in milliseconds), for re-import later
- *   <name>.characters.txt   the cast list (names, looks, when named)
+ *   <name>_AD.srt           description track only
+ *   <name>_descriptions.vtt the descriptions as a WebVTT track for web players
+ *   <name>_full.srt         dialogue and descriptions together
+ *   <name>_transcript.txt   readable descriptive transcript
+ *   <name>_script.json      the full script (times in milliseconds), for re-import later
+ *   <name>_characters.txt   the cast list (names, looks, when named)
  *   README.txt              what's inside, and a quick count
  */
 import { AD_TIMING } from "@shared/constants";
@@ -57,26 +57,26 @@ export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Dat
     "The WebVTT file and the script JSON always count from the video's first frame.",
     "",
     "Files:",
-    `  ${base}.ad.srt          description track only (for voicing or a description subtitle track)`,
-    `  ${base}.descriptions.vtt the descriptions for web players: <track kind="descriptions">, read by a screen reader`,
-    `  ${base}.full.srt        dialogue and descriptions together; descriptions start with [AD]`,
-    `  ${base}.transcript.txt  readable descriptive transcript for review`,
-    `  ${base}.script.json     the full script, times in milliseconds (keep this to re-open the project later)`,
-    `  ${base}.characters.txt  the cast list: names, looks, and when each name is first used`,
+    `  ${base}_AD.srt          description track only (for voicing or a description subtitle track)`,
+    `  ${base}_descriptions.vtt the descriptions for web players: <track kind="descriptions">, read by a screen reader`,
+    `  ${base}_full.srt        dialogue and descriptions together; descriptions start with [AD]`,
+    `  ${base}_transcript.txt  readable descriptive transcript for review`,
+    `  ${base}_script.json     the full script, times in milliseconds (keep this to re-open the project later)`,
+    `  ${base}_characters.txt  the cast list: names, looks, and when each name is first used`,
     "",
   ].join("\n");
 
   const zip = buildZip(
     [
-      { name: `${base}.ad.srt`, data: buildSrt(rows, "ad", at) },
-      { name: `${base}.descriptions.vtt`, data: buildWebVttDescriptions(rows) },
-      { name: `${base}.full.srt`, data: buildSrt(rows, "full", at) },
-      { name: `${base}.transcript.txt`, data: buildDescriptiveTranscript(rows, file.filename, at) },
+      { name: `${base}_AD.srt`, data: buildSrt(rows, "ad", at) },
+      { name: `${base}_descriptions.vtt`, data: buildWebVttDescriptions(rows) },
+      { name: `${base}_full.srt`, data: buildSrt(rows, "full", at) },
+      { name: `${base}_transcript.txt`, data: buildDescriptiveTranscript(rows, file.filename, at) },
       {
-        name: `${base}.script.json`,
+        name: `${base}_script.json`,
         data: JSON.stringify({ ...buildScriptJson(file, rows), exportedAt: now.toISOString(), rows }, null, 2),
       },
-      { name: `${base}.characters.txt`, data: characterSheet(file.characters ?? [], file.filename) },
+      { name: `${base}_characters.txt`, data: characterSheet(file.characters ?? [], file.filename) },
       { name: "README.txt", data: readme },
     ],
     now,

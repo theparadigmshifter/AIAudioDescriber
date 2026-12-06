@@ -102,11 +102,10 @@ export function finalCheck(rows: CheckRow[], facts: CheckFacts): FinalCheck {
   };
 }
 
-/** A working (not final) export's file name: "DRAFT" before the extension(s). */
+/** A working (not final) export's file name: "DRAFT" before the extension (names have one extension only). */
 export function draftName(name: string): string {
-  const m = /^(.*?)((?:\.[A-Za-z0-9-]{1,12}){1,2})$/.exec(name);
-  if (!m || !m[1]) return `${name} - DRAFT`;
-  return `${m[1]} - DRAFT${m[2]}`;
+  const m = /^(.+)(\.[A-Za-z0-9]{1,5})$/.exec(name);
+  return m ? `${m[1]} - DRAFT${m[2]}` : `${name} - DRAFT`;
 }
 
 /** Whether the audio in a built file still matches the script (same lines, times, words and locked takes). */
