@@ -41,6 +41,13 @@ AI audio description platform. See docs/migration-brief.md for full context.
   first. (GitHub's own auto-merge needs branch protection, which a private
   repository on the free plan doesn't have.)
 - After a merge, merge `origin/main` into the branch: no rebase, no force-push.
+- What's new deck (owner, Dec 6, 2026): every PR with something visible adds a
+  section, newest first, to the deck "NarrateCue: what's new, update by
+  update" (artifact 78a53884-6575-4877-8ff1-98720fbdfc6f): a divider (date,
+  PR, what changed) and close-ups of the new features with "To check" notes.
+  Screenshots come from the browser check (`node e2e/auto-flow.cjs` writes
+  `e2e-output/feature-*.png`; add a `feature(...)` close-up for each new
+  feature). Send the owner the deck link with the PR.
 - Tests: `TEST_DATABASE_URL=postgres://aiad@localhost:55432/aiad_test npx jest`.
   Type errors: zero (`npx tsc --noEmit` must pass; CI checks it). Owner decided Dec 6, 2026.
 
