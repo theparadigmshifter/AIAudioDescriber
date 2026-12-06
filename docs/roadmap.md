@@ -999,6 +999,35 @@ Test material: a 5-minute clip of a feature (burned-in timecode starts 10:35:53:
 - **Cost and limits:** about one cheap model call per scene; runs only when a writer asks for it. Known risk: an AI "listener" knows the world differently from a blind viewer, so the pilot should compare its scores with a real listening review before anyone trusts them.
 - **Owner's decisions:** whether the rating appears in client deliverables or stays internal; the score scale.
 
+### Localization suite: delivery rules shared by all four products (planned Dec 6, 2026, owner's request; research: docs/marketing/2026-12-06-021-netflix-localization-delivery-research.md)
+
+The four products (A this AD app, B the TMS, C the rhythmo-band dubbing platform, D the Complete Localization DAW) share one **delivery-rules engine**, built once here and reused. Numbers below come from the agent's report with links; recheck each before a compliance claim (Claude's spot-check was blocked by the network).
+
+**Shared core (build first, in this app):**
+- **Delivery profiles.** One rule set per destination: Netflix branded, Netflix Primary VOD ingest, Prime Video, Apple; per language and audience (adult/children). The report's 53-locale subtitle table seeds the TMS profiles. Profiles are data, not code; the Netflix AD Style Guide stays the default here.
+- **Pre-delivery check report.** Each finding is **Block** (definite failure), **Review** (needs a person) or **Missing rule** (no known requirement). Click a finding to jump to the line on the timeline. Same report in all four products.
+- **Cut and version register.** Picture version, start timecode, frame rate and language variant on every asset; warns before something is delivered against the wrong cut. Joins Project timecode and frame rate.
+- **Glossary (KNP-style).** Approved names, titles and recurring terms per language with notes; the AD guide also asks for a glossary of recurring descriptors across episodes. Joins the cast (C4) and pronunciation fixes.
+- **Audio checks.** Dialogue-gated loudness and true peak by profile (Primary VOD: −27 LKFS ±2 LU, true peak −2 dBFS), sample rate and bit depth, channel count vs. declared channel map, silence, offset vs. drift (drift that grows over time points to a wrong frame rate).
+- **File naming and manifests.** Names built from the profile's pattern (package ID, title, frame rate, language, layout, version), checked before export.
+
+**A: this AD app (next, in order):**
+1. **Check report for AD** (S–M): timeline bounds, empty or duplicate lines, every line approved, measured narration fits its gap, approved title, AD credits present, no narration over dialogue unless a reviewer allowed it.
+2. **AD mix rules in the duck control** (S): in 5.1 the narration sits in the centre and only the centre dips; left/right dip no more than about 6 dB (12 dB sparingly); dips fade in and out within 5 s. The current one-slider duck keeps its default inside these limits.
+3. **AD credits line** (S): narrated credit for AD studio, writer and voice, placed between the last picture frame and the credit roll; reminds the writer when it's missing.
+4. **Handoff package for a studio's mixer** (M): timed script, pronunciation sheet, one WAV per line with cue IDs, 48 kHz/24-bit narration stem, named by the profile. Later: TTAL script and BWAV ADM once the formats are confirmed with a partner.
+5. **Read subtitles aloud** (M): on-screen text and forced narratives that matter to the story are read verbatim in the AD; import the forced-narrative track so the writer sees them.
+6. **AI voice disclosure** (S): mark each project's voice as "preview (synthetic)" or "final (approved)", and keep the record; whether a buyer accepts synthetic final narration is decided per title (not verified publicly).
+7. **Localized AD depends on the dub** (later): a translated AD waits until the dub and forced narratives for that language are checked.
+
+**B: TMS:** subtitle rules by platform, language and audience with jump-to-issue; one on-screen-text register that feeds both the forced-narrative track and full subtitles/SDH (forced narratives must also be in full subtitles); source, pivot and translation side by side with notes (puns, formality, gender); timing rules (2-frame minimum gap, closing small gaps, snapping to shot changes); per-platform formats (e.g. Japanese: IMSC 1.1 for Netflix, Lambda Cap for Prime Video).
+
+**C: dubbing platform:** as-recorded dub script as a delivery asset (it must match the final takes word for word): one speaker per line, `NONE` for on-screen text, `WALLA` for indistinct crowd, a new line after a pause of about 2 s, reactions in brackets. Our cast tools (carry-forward, move lines, AI casting assistant) are the start of this. Selected-take vs. script reconciliation; audition and dub-card pack maker; clean character tracks and AAF for the mixer; premix QC bounce.
+
+**D: Complete Localization DAW:** inherits A–C checks; batch validation of files made elsewhere (a quick win: useful while studios keep their own mixing software); multi-platform package builder; stems and ADM export last, after the handoffs are stable. Animation adds frame-accurate sessions and vendor manifests (one root CSV; every file needs a row).
+
+**Questions for the owner:** which destinations and languages the first studios deliver to; whether they want a mixer handoff, a finished mix, or both; synthetic voice for preview only, or final too.
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
