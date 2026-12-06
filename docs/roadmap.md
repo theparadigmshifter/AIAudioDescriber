@@ -6,7 +6,8 @@ description (AD) technology turned up, and slots it into that order.
 
 **Big picture (Dec 6, 2026):** `docs/master-plan.md` merges the owner's
 ChatGPT master plan with this roadmap: the four-product suite, a Phase 0
-stabilization gate before paid pilots, and the order of work.
+stabilization gate before paid pilots, and the order of work. **On hold**
+(owner, Dec 6): continue with this roadmap only.
 
 ## Decisions on record
 

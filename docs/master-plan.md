@@ -1,5 +1,8 @@
 # NarrateCue → Complete Localization DAW: the merged master plan
 
+> **On hold (owner, Dec 6, 2026).** Work continues on the NarrateCue plan in
+> `docs/roadmap.md` only. Nothing here is scheduled; decisions D1–D6 are open.
+
 *Dec 6, 2026. Merges the owner's ChatGPT master plan ("Complete Localization
 DAW: definitive master plan") with what is already on record in
 `docs/roadmap.md`. The roadmap stays the detailed, day-to-day list; this file
