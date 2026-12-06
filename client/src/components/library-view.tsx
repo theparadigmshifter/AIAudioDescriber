@@ -98,7 +98,7 @@ export function LibraryView() {
       if (!response.ok) {
         throw Object.assign(new Error(out.error || 'Upload failed'), { needsStartTimecode: !!out.needsStartTimecode, suggested: out.suggestedStartTimecode as string | undefined, fileId, scriptFile });
       }
-      return out as { lines: number; speakers: string[]; offsetMs: number; offsetFrom: string; startTimecode: string | null; carriedDescriptions: number };
+      return out as { lines: number; speakers: string[]; offsetMs: number; offsetFrom: string; startTimecode: string | null; carriedDescriptions: number; leftOut?: { before: number; after: number } };
     },
     onSuccess: (out) => {
       const start = out.offsetMs
@@ -109,6 +109,8 @@ export function LibraryView() {
         description:
           `${out.lines} lines from ${out.speakers.length} speaker(s): ${out.speakers.join(', ')}.${start}` +
           (out.carriedDescriptions ? ` ${out.carriedDescriptions} written description(s) kept.` : '') +
+          (out.leftOut?.after ? ' ' + tx("{{n}} line(s) after the video's end were left out.", { n: out.leftOut.after }) : '') +
+          (out.leftOut?.before ? ' ' + tx("{{n}} line(s) before the video's first frame were left out.", { n: out.leftOut.before }) : '') +
           ' Check the cast and approve it again.',
       });
       queryClient.invalidateQueries({ queryKey: ['/api/files'] });

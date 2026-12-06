@@ -99,6 +99,45 @@ describe("importing a script into a project", () => {
     expect(typed).toMatchObject({ ok: true, offsetFrom: "typed" });
   });
 
+  it("keeps the lines inside the video when the script runs on past its end, and counts the rest", async () => {
+    const id = await project(20);
+    // Video starts at 00;28;09;00 and lasts 20 s: "Amen." at 00;28;30 falls after its end.
+    const out = await importTimedScript(id, PREMIERE, { clock: clock({ durationMs: 20000 }), startTimecode: "00;28;09;00" });
+    expect(out).toMatchObject({ ok: true, lines: 2, offsetFrom: "typed", leftOut: { before: 0, after: 1 } });
+    const dialog = (await getOrCreateScript(id))!.filter((r) => r.type === "dialog");
+    expect(dialog.map((r) => r.originalText)).toEqual(["Let's pray.", "Join us next week, same time."]);
+  });
+
+  it("still asks when most of the script would fall outside the video", async () => {
+    const id = await project(5);
+    const out = await importTimedScript(id, PREMIERE, { clock: clock({ durationMs: 5000 }), startTimecode: "00;28;09;00" });
+    expect(out).toMatchObject({ ok: false, status: 422, needsStartTimecode: true });
+  });
+
+  it("at 23.976, reads a typed timecode the way the script's words agree with", async () => {
+    // SRT times 37 s and 60 s after the typed start when read at a flat 24 fps;
+    // counted in real 23.976 frames the start lands ~38 s later, before the first line.
+    const SRT = [
+      "1", "10:36:30,360 --> 10:36:33,000", "THE CONDUCTOR: Get a drone on Artemis please", "",
+      "2", "10:36:53,000 --> 10:36:56,000", "MARSHALL: I am not able to identify them sir", "",
+    ].join("\n");
+    const f = await storage.createFile({
+      filename: "g.mp4", originalName: "g.mp4", fileName: "g.mp4", size: 1, mimeType: "video/mp4",
+      s3Key: "uploads/g.mp4", s3Url: null, status: "transcribed", processingProgress: 100,
+      transcript: [
+        { start: 37.3, end: 39.8, text: "get a drone on artemis please", speaker: "SPEAKER_1" },
+        { start: 60, end: 62.8, text: "I'm not able to identify them sir", speaker: "SPEAKER_2" },
+      ],
+      metadata: { duration: 300 },
+    } as any);
+    await getOrCreateScript(f.id);
+    const out = await importTimedScript(f.id, SRT, { clock: async () => ({ fps: 24000 / 1001, startTimecode: null, durationMs: 300000 }), startTimecode: "10:35:53:04" });
+    expect(out).toMatchObject({ ok: true, lines: 2, leftOut: { before: 0, after: 0 } });
+    const first = (await getOrCreateScript(f.id))!.find((r) => r.type === "dialog")!;
+    expect(first.startMs).toBeGreaterThan(36500);
+    expect(first.startMs).toBeLessThan(38000);
+  });
+
   it("refuses text without timecodes, changing nothing", async () => {
     const id = await project();
     expect(await importTimedScript(id, "Let's pray.\nAmen.", { clock: clock({}) })).toMatchObject({ ok: false, status: 400 });
