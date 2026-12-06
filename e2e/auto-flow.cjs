@@ -192,6 +192,58 @@ async function run() {
       const el = document.activeElement;
       return !!el && el.hasAttribute("data-segment-id") && el.getAttribute("data-segment-id") !== id;
     }, firstId, { timeout: 15_000 });
+    // Approving a line further down moves to the NEXT line to review, not back to the top.
+    {
+      const pending = page.locator("[data-segment-id]").filter({ has: page.getByRole("button", { name: "Approve", exact: true }) });
+      await page.waitForTimeout(1500); // the first approval has refreshed the list
+      const ids = await pending.evaluateAll((els) => els.map((e) => e.getAttribute("data-segment-id")));
+      if (ids.length >= 4) {
+        const mid = page.locator(`[data-segment-id="${ids[2]}"]`); // by id: the list shrinks as lines are approved
+        await mid.scrollIntoViewIfNeeded();
+        await mid.getByRole("button", { name: "Approve", exact: true }).click();
+        await page.waitForTimeout(2500);
+        const focused = await page.evaluate(() => document.activeElement?.getAttribute("data-segment-id"));
+        const inView = await page.evaluate(() => {
+          const box = document.querySelector("[data-segment-id]")?.closest(".overflow-y-auto");
+          const r = box.getBoundingClientRect();
+          return [...document.querySelectorAll("[data-segment-id]")].filter((e) => { const b = e.getBoundingClientRect(); return b.top >= r.top && b.bottom <= r.bottom; }).map((e) => e.getAttribute("data-segment-id"));
+        });
+        log("approve mid:", ids[2], "-> focused", focused, "expected", ids[3], "in view", inView.join(","));
+        if (focused !== ids[3] || !inView.includes(ids[3])) throw new Error(`Approve went to line ${focused} (in view: ${inView.join(",")}), not the next one to review (${ids[3]})`);
+      }
+    }
+
+    // Review navigator: "To review: n of N" with next / previous.
+    {
+      const counter = page.getByTestId("review-counter");
+      await page.getByRole("button", { name: "Next line to review" }).click();
+      await page.waitForFunction(() => /To review: \d+ of \d+/.test(document.querySelector("[data-testid=review-counter]")?.textContent ?? ""), null, { timeout: 10_000 });
+      log("navigator:", await counter.innerText());
+      await feature(page.getByRole("group", { name: "Lines to review" }).locator("xpath=.."), "review-tools.png");
+      // View filter: AD only hides dialogue; Dialogue only hides AD; Both shows all.
+      const filter = page.getByRole("radiogroup", { name: "Show lines" });
+      await filter.getByRole("radio", { name: "AD", exact: true }).click();
+      if (await page.locator("[data-segment-id]").filter({ hasText: "You're a jerk, Thom." }).count()) throw new Error("AD only still shows dialogue");
+      await filter.getByRole("radio", { name: "Dialogue", exact: true }).click();
+      if (await page.getByRole("button", { name: "Approve", exact: true }).count()) throw new Error("Dialogue only still shows AD lines");
+      await filter.getByRole("radio", { name: "Both", exact: true }).click();
+      // Each AD line shows its rule score.
+      await page.locator("[data-segment-id]").getByText(/^\d+%/).first().waitFor({ timeout: 10_000 });
+      await feature(page.locator("[data-segment-id]").filter({ has: page.getByRole("button", { name: "Approve", exact: true }) }).first(), "score-on-line.png");
+      // Approve all at or above the level: lines below it stay to review.
+      const before = await page.getByRole("button", { name: "Approve", exact: true }).count();
+      await page.getByRole("button", { name: "Approve all ≥" }).click();
+      await page.getByRole("alertdialog").waitFor({ timeout: 10_000 });
+      await feature(page.getByRole("alertdialog"), "approve-all-confirm.png");
+      await page.getByRole("alertdialog").getByRole("button", { name: /^Approve \d+ lines$/ }).click();
+      await page.getByText(/^\d+ lines approved$/).first().waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(1500);
+      const after = await page.getByRole("button", { name: "Approve", exact: true }).count();
+      const below = await page.locator("[data-segment-id]").getByText(/below your level/).count();
+      log("approve all:", before, "->", after, "left; below level:", below);
+      if (after >= before) throw new Error("Approve all approved nothing");
+      if (after !== below) throw new Error(`Lines left to review (${after}) should be exactly those below the level (${below})`);
+    }
     // The video plays in the page on phones, never full screen.
     if (!(await page.locator("video").first().evaluate((v) => v.playsInline))) throw new Error("The editor's video isn't set to play inline");
     // The editor on a phone: video on top, lines below.
