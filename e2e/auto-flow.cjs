@@ -99,6 +99,11 @@ async function run() {
       "-t", "20", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(dropDir, "drop-test.mp4")]);
     fs.writeFileSync(path.join(dropDir, "drop-test.vtt"), "WEBVTT\n\n00:01.000 --> 00:03.000\n<v Ana>Are you coming?\n\n00:08.000 --> 00:10.000\n<v Ben>In a minute.\n\n00:14.000 --> 00:16.000\n<v Ana>We're late.\n");
     fs.writeFileSync(path.join(dropDir, "drop-test notes.pdf"), "%PDF-1.4 notes");
+    const takeAudioCalls = [], listenCalls = [];
+    page.on("request", (r) => {
+      if (/\/takes\/\d+\/audio$/.test(r.url())) takeAudioCalls.push(r.url());
+      if (/\/listen$/.test(r.url())) listenCalls.push(r.url());
+    });
     const transcribeCalls = [];
     page.on("request", (r) => { if (/\/api\/files\/\d+\/transcribe/.test(r.url())) transcribeCalls.push(r.url()); });
     await page.locator("input[type=file]").first().setInputFiles(["drop-test.mp4", "drop-test.vtt", "drop-test notes.pdf"].map((n) => path.join(dropDir, n)));
@@ -181,10 +186,14 @@ async function run() {
     await feature(page.getByRole("button", { name: "Approve", exact: true }).first().locator("xpath=.."), "take-badge-and-approve.png");
     const firstCard = page.locator("[data-segment-id]").filter({ has: page.getByRole("button", { name: "Approve", exact: true }) }).first();
     const firstId = await firstCard.getAttribute("data-segment-id");
-    const heard = page.waitForResponse((r) => r.url().includes(`/segments/${firstId}/listen`), { timeout: 60_000 });
+    // Playback speed (PR 61): Play fetches take 1 from its own cacheable address (or already has it,
+    // fetched ahead when the editor opened), and never asks Listen to voice anything.
+    const listenBefore = listenCalls.length;
     await firstCard.getByRole("button", { name: "Play", exact: true }).click();
-    const listen = await heard;
-    if (listen.headers()["x-take-new"] !== "false") throw new Error("Play made a new take instead of using Auto's take 1");
+    await firstCard.getByRole("button", { name: "Stop", exact: true }).waitFor({ timeout: 60_000 });
+    log("play: take audio fetched", takeAudioCalls.length, "times; listen calls", listenCalls.length - listenBefore);
+    if (listenCalls.length > listenBefore) throw new Error("Play asked Listen for a line that already has take 1");
+    if (takeAudioCalls.length === 0) throw new Error("Play didn't use the take's own audio address");
     await page.waitForTimeout(500);
     // One voice at a time: while a line previews, the AD track under the video stays silent.
     const adPlaying = await page.evaluate(() => [...document.querySelectorAll("audio")].some((a) => !a.paused));

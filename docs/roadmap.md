@@ -1209,12 +1209,21 @@ Plan to cover some development cost (mostly AI usage, hosting, voices) without g
 - Watch S.4322 and the AVMSD revision for quality rules that may become
   requirements.
 
+### Next up: from the owner's iPhone test (Dec 6, 2026, evening; build when credits reset)
+In this order (the first two block real review work on a phone):
+1. **"Could not preview this line" on iPhone.** The message is Safari's NotAllowedError: Play starts the voice and video only after the take has downloaded, and by then iOS no longer counts it as the person's tap. Fix: start (or "unlock") the audio and the video inside the tap itself, then load into them; make one reusable audio player for previews instead of a new one each time. Check on a real iPhone.
+2. **Double audio on Play.** Line Play and the AD track (or a second preview) sound together on the phone. Fix: one audio player for everything the editor plays, so starting one stops the other; test with the AD track on and off.
+3. **Video panel on phones:** the drag bar between the video and the lines doesn't resize well, and the video gets cut off while editing. Fix: the video pinned at the top at full width, with a button to collapse it to a small strip (and back); remember the choice.
+4. **Both / Dialogue / AD is unclear.** Those buttons only choose which lines the list shows; they don't change what you hear, so the owner expected them to switch the sound. Fix: label them "Show:" and put a clear sound choice by the player.
+5. **"AD only" in the player's track menu,** next to Off, Dialogue and Dialogue + AD (descriptions as captions without the dialogue).
+6. **Header shows the brand colour bar again** (it disappears after the first screen on some loads): small check.
+
 ### Screen sizes and mobile (planned Dec 5, 2026)
 - **Step 1 (done):** a drag bar between the script and the video (remembered per browser, double-click resets, arrow keys work). The toolbar toggles moved into a Settings menu, the SRT and JSON exports into a More exports menu, and line buttons wrap instead of being cut off.
 - **Step 2:** three layouts by window width: wide side by side, medium with the video pinned on top and collapsible, phone layout.
 - **Step 3:** the same for the Library, Upload, Cast and Testers pages. Check at 4 widths, keyboard-only use and 200% zoom (WCAG 1.4.10 Reflow).
 - **Phone fixes (PR 60, Dec 6, 2026, from the owner's iPhone test):** editor toolbar on its own row with arrows beside it (no longer covering icons), nothing wider than the screen, account bar folded into a round button, home header without the tagline on phones, Library card buttons in workflow order (Cast, Auto, Open editor), "Script added" shown in green, Open editor waits while Auto prepares, time left on Auto's progress, "Loading take N…" when a take is only being fetched, and no play on a card tap on touch screens.
-- **Playback speed (owner, Dec 6, 2026):** P1 (PR 61, approved): keep each take's audio on the device and fetch the next lines ahead, jump the video while the audio loads, and fetch less on phones and in Data Saver. P2 (later, roadmap): keep a compressed copy of each take (AAC, the format iPhones handle best; Opus has had Safari bugs) next to the WAV, about 6x less data per line; a few cents a month in S3. Fast-start video is I0 under Intelligent ingest.
+- **Playback speed (owner, Dec 6, 2026):** P1 (built in PR 61): keep each take's audio on the device and fetch the next lines ahead, jump the video while the audio loads, and fetch less on phones and in Data Saver. P2 (later, roadmap): keep a compressed copy of each take (AAC, the format iPhones handle best; Opus has had Safari bugs) next to the WAV, about 6x less data per line; a few cents a month in S3. Fast-start video is I0 under Intelligent ingest.
 - **Mobile M1:** phone review mode, one line at a time with big Play, Approve and Comment buttons, built for VoiceOver and TalkBack. **M2:** add to home screen (PWA). **M3:** store apps through Capacitor, only if partners ask. Test media playback on a real iPhone: home-screen apps on iOS 26 had audio and video resume bugs reported.
 
 ### App in other languages (L0–L2 built Dec 5, 2026; Spanish only for now, owner's decision)
