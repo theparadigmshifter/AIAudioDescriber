@@ -73,9 +73,12 @@ export function parseTimedScript(content: string): ScriptCue[] {
       i++;
     }
     let speaker: string | null = null;
-    if (block.length >= 2 && looksLikeSpeaker(block[0])) speaker = block.shift()!;
-    else if (block.length === 1) {
-      // "Name: words" on one line.
+    // A name on its own line is Premiere's text export (frame timecodes). In an
+    // SRT (millisecond times) a cue's first line is often just the start of a
+    // two-line caption, so names there only come as "NAME: words".
+    if (!start.ms && block.length >= 2 && looksLikeSpeaker(block[0])) speaker = block.shift()!;
+    else if (block.length >= 1) {
+      // "Name: words" at the start of the cue.
       const named = block[0].match(/^([^:]{1,40}):\s+(.+)$/);
       if (named && looksLikeSpeaker(named[1])) { speaker = named[1].trim(); block[0] = named[2]; }
     }

@@ -65,6 +65,11 @@ video previews and play controls, warm and professional copy).
   - **Exports: the user chooses** "at project timecode" or "starting at zero" (owner decided) for SRT, WebVTT, script and VO package.
   - Script/SRT import uses the saved start timecode instead of asking each time.
 - **Script import fix S0 (built Dec 6):** a script that runs past the clip's end is placed, with the extra lines left out and counted; at 23.976/29.97 non-drop, a typed start timecode is read the way the transcript's words agree with.
+- **One-drop upload (owner's request, Dec 6; research: docs/marketing/2026-12-06-020-media-ingest.md):** drop the video and its supporting files together; the app sorts out each file's role, matches it to the video, lines it up and opens a ready editor. The user only fixes what the app wasn't sure about.
+  - **P1a (after project timecode):** one drop or picker for several files (keyboard and screen-reader friendly). Roles are read from content (MP4/MOV, SRT, Premiere text). A "files found" checklist shows each file, its role, the video it matches and why (same name, words match, timecode), with inline fixes: change role, type a start timecode. Captions apply by themselves once the video's transcript is ready, with the evidence shown. Unrecognised files are kept as attachments or rejected with a reason.
+  - **P1b:** resumable uploads straight to private S3 in parts (Uppy + S3 multipart, MIT): pause/resume, survives a dropped connection; reselect the file if the tab was closed. Virus scan on the server before processing.
+  - **P2:** folders; WebVTT; screenplays (Fountain, FDX, PDF, joining Screenplay S1–S3); burned-in timecode read from the picture (shown as a suggestion with the cropped frame).
+  - **P3:** zip packages, several cuts in one drop (one project each), SCC and EBU STL captions, scanned PDFs, WAV stems, EDL/XML.
 - **Screenplay ingest S1–S5:** after project timecode (see "Screenplay ingest" below).
 
 **Asked for on Dec 5 (to build next, small):**
