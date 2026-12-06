@@ -61,6 +61,43 @@ fixed; NarrateCue name.
 a self-playing 5-step tour, a compact upload strip, Library cards with
 video previews and play controls, warm and professional copy).
 
+## Engineering hardening (from the Dec 6, 2026 audit): stabilise before more features
+
+An outside read-only audit of `main` (revision 745e10d, Dec 6) rated the app a strong MVP, fit for internal testing and a supervised pilot, **not** for open launch. Claude checked every specific finding against the code on Dec 6: all confirmed. Its advice, which Claude shares: don't rewrite, consolidate; shift from new features to making existing ones predictable, testable and recoverable. The audit text is kept with the owner; the plan below is ours.
+
+**Confirmed findings (Dec 6):**
+- **104 type errors**, and `npm run build` doesn't run the type check. About two-thirds sit in code no user reaches: the old editor page (31; imported, never routed), old AI suggestions (11), OCR (14), analysis (7), media processor (11), old editor v2 parts.
+- **Fake results route:** `POST /api/files/:id/process` (server/routes.ts) still writes "Sample transcription text" and marks the project done. The app doesn't call it, but it's reachable.
+- **Broken save:** `server/routes/netflix-ad.ts` calls `storage.getFileById`, which doesn't exist; the error is swallowed, so "saved" can be untrue.
+- **Old AI routes still live:** `/api/generateAD` (one paid call per gap in a list, no limit) and `/api/suggestions/*`; no per-user AI limits anywhere.
+- **Upload limits only in the browser:** 15 minutes and the 5 GB allowance aren't checked by the server.
+- **Transcription runs inside the web server:** a restart or deploy mid-job leaves the file "transcribing" until someone retries after 50 minutes.
+- **Exports have no final check:** script, package and VO exports don't require approved/locked lines; the VO package uses the newest take or renders missing ones.
+- **Single-server assumptions:** login throttle in memory; AD track and peaks cached on local disk; peaks read the whole decoded audio into memory.
+
+**H1: Stabilise (first; about 2–3 sessions, moderate usage)**
+1. **Retire legacy code** after checking nothing uses it: the fake `/process` route, old editor page, `/api/generateAD`, `/api/suggestions/*`, old analysis/OCR/media-processor paths. One upload→transcribe pipeline, one AI drafting pipeline (gap-describer), one review system, one export pipeline.
+2. **Type errors to zero**: fix what remains after (1). Then `npm run build` runs the type check, and the CLAUDE.md rule changes from "keep at or below 104" to "zero" (owner to approve the rule change).
+3. **Fix the Netflix AD save** and make save failures visible.
+4. **Server-side upload limits:** duration (ffprobe, 15 min) and per-user storage before accepting a file or starting paid work.
+5. **AI spending guard:** one place every paid AI call goes through, with per-user and per-project daily limits, a batch-size cap, duplicate-request protection, and a usage ledger (user, project, model, tokens, estimated cost). The owner sees the ledger.
+6. **CI on every PR** (GitHub Actions, free tier): type check, tests with a real Postgres service, client build. The `db-storage` tests then run instead of being skipped locally.
+
+**H2: Reliable (second)**
+1. **Durable jobs.** A job table in Postgres (pg-boss, open source, no new AWS service) for transcription, drafting, voicing and AD track renders: retries, timeouts, no duplicates, progress, and a sweep at startup that picks up jobs a deploy interrupted. SQS + a separate worker only when volume needs it.
+2. **Final export gate** (was "QA gate before export"; now a release requirement): **Working exports** stay free and are marked DRAFT in the file; **Final export** requires every description approved or locked, takes locked, every line fits, no missing audio, no open comments. A checklist shows what's left, with jump-to-line. Joins the Localization suite's check report.
+3. **Generated files to private S3** (presigned links only), not local disk; waveform peaks computed as a stream.
+4. **Login throttle in Postgres** (shared, survives restarts).
+5. **Error reporting and logs:** one error format, request IDs, alerts on failed jobs (CloudWatch).
+6. **End-to-end browser test** of the main journey: upload → transcribe → cast → draft → edit → voice → approve → final export (Playwright, AI and voice calls stubbed so tests spend nothing).
+7. Resumable uploads and virus scan (= one-drop upload P1b).
+
+**H3: Complete the professional workflow** (the existing Phase 3 and the Localization suite's AD steps): Voice all, Mix and review, mastered audio and MP4 export, loudness profiles, deliverable approval checklist, **roles** (admin, editor, reviewer, read-only client; only reviewers approve or lock).
+
+**H4: Commercial operation:** monitoring and alerts, customer-level budgets, database backup and restore drill, written deploy and rollback steps, load test with several users at once, customer-facing retention and privacy text (90-day media retention, what stays after media expires), then a controlled external beta.
+
+**Order with feature work (Claude's recommendation; owner decides):** H1 now, before project timecode. Then alternate: H2 items 1–2 next to project timecode, the rest of H2 next to Cast C2 and one-drop P1b. No public launch or paid pilot before H1 and H2 are done.
+
 **Next up (Dec 6, owner's priority):**
 - **Project timecode and frame rate.** Set on upload or from the Library card (filled in from the file when it records them): start timecode (e.g. 10:35:53:04) and frame rate (23.976, 24, 25, 29.97 DF/NDF, 30, 50, 59.94, 60). Times stay stored in ms from the first frame; timecode is only display and export, so changing it never moves a line.
   - **Editor shows timecode by default** (owner decided), with a switch back to minutes:seconds. Its look and shortcuts come from the DAW/NLE/caption-tool research (agent task 019, reviewed by Claude).
