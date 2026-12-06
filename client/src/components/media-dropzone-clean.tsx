@@ -1,363 +1,363 @@
-import { useCallback, useState, useRef } from "react";
-import { friendlyError } from "@shared/friendly-error";
+import { useCallback, useMemo, useState } from "react";
 import { useDropzone } from "react-dropzone";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, CheckCircle, FileQuestion, FileText, FileVideo, FileAudio, Loader2, ScrollText, Upload, X } from "lucide-react";
+import { friendlyError } from "@shared/friendly-error";
+import { validateFile, formatFileSize } from "@shared/utils";
+import { classify, matchToVideo, needsHead, type Classified, type ClassifyReason, type MatchReason } from "@shared/ingest";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { Upload, FileVideo, FileAudio, Play, X, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { validateFile, formatFileSize } from "@shared/utils";
-
 import { t as tx } from "@/i18n";
-interface UploadProgress {
-  stage: 'upload' | 'transcription' | 'completed' | 'error';
+
+/**
+ * One drop for a video and its supporting files. Each file's role is worked
+ * out from its name and first bytes, captions are matched to their video, and
+ * a "Files found" checklist shows what was decided and why, with a fix for
+ * anything the app couldn't decide. Then each video uploads with its captions;
+ * captions that can't be placed yet wait for the transcript and place
+ * themselves by matching words (server: metadata.pendingScript).
+ */
+
+type Status = "ready" | "uploading" | "done" | "waiting" | "error";
+
+interface Item {
+  key: string;
+  file: File;
+  found: Classified;
+  /** Left out by the user (or because another file already fills its place). */
+  skip: boolean;
+  /** Can't be uploaded at all (too long, unsupported, or not read yet). */
+  blocked: boolean;
+  /** For supporting files: which video (index into the videos list), or null if the user must choose. */
+  video: number | null;
+  matchWhy?: MatchReason;
+  /** For videos: an optional start timecode typed in the checklist. */
+  startTimecode: string;
+  status: Status;
   progress: number;
-  message: string;
+  message?: string;
+  durationS?: number;
 }
 
-interface MediaPreview {
-  file: File;
-  duration?: number;
-  size: string;
-  type: 'video' | 'audio';
-  preview?: string;
+const HEAD_BYTES = 64 * 1024;
+const MAX_MINUTES = 15;
+
+function reasonText(r: ClassifyReason, cues?: number): string {
+  switch (r) {
+    case "video": return tx("Video");
+    case "audio": return tx("Audio");
+    case "pdf": return tx("Screenplay (PDF)");
+    case "fdx": return tx("Screenplay (Final Draft)");
+    case "fountain": return tx("Screenplay (Fountain)");
+    case "srt": return tx("SRT captions, {{n}}+ timed lines", { n: cues ?? 0 });
+    case "premiere": return tx("Premiere transcript, {{n}}+ timed lines", { n: cues ?? 0 });
+    case "vtt": return tx("WebVTT isn't read yet: use SRT or a Premiere text export");
+    case "noTimecodes": return tx("Text without timecodes: it can't be placed on the video");
+    default: return tx("Not a file NarrateCue reads");
+  }
+}
+
+function matchText(r?: MatchReason): string {
+  switch (r) {
+    case "sameName": return tx("same name as the video");
+    case "closeName": return tx("name close to the video's");
+    case "onlyVideo": return tx("the only video in this drop");
+    case "noVideo": return tx("no video in this drop");
+    case "choose": return tx("several videos fit: choose one");
+    default: return "";
+  }
+}
+
+function mediaDuration(file: File): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const el = file.type.startsWith("audio/") ? document.createElement("audio") : document.createElement("video");
+    el.preload = "metadata";
+    el.onloadedmetadata = () => { URL.revokeObjectURL(url); resolve(el.duration); };
+    el.onerror = () => { URL.revokeObjectURL(url); reject(new Error(tx("Could not read this media file."))); };
+    el.src = url;
+  });
+}
+
+/** Upload with progress (fetch can't report upload progress). */
+function send(form: FormData, onProgress: (pct: number) => void): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/library/upload");
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onload = () => {
+      let body: any = {};
+      try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body);
+      else reject(new Error(body.error || `${tx("Upload failed")} (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error(tx("The connection dropped during the upload. Check your connection and try again.")));
+    xhr.send(form);
+  });
 }
 
 /** `embedded`: no card of its own (it sits inside the home page's welcome panel). */
 export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {}) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
-  const [mediaPreview, setMediaPreview] = useState<MediaPreview | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [announce, setAnnounce] = useState("");
 
-  // Using shared utility for consistent formatting
+  const videos = useMemo(() => items.filter((i) => (i.found.role === "video" || i.found.role === "audio") && !i.skip), [items]);
+  const videoIndex = (it: Item) => videos.findIndex((v) => v.key === it.key);
 
-  // Using shared validation utility
+  /** Re-match captions to videos and leave out a second caption file for the same video. */
+  const rematch = (list: Item[]): Item[] => {
+    const vids = list.filter((i) => (i.found.role === "video" || i.found.role === "audio") && !i.skip);
+    const names = vids.map((v) => v.file.name);
+    const taken = new Set<number>();
+    return list.map((it) => {
+      if (it.found.role !== "captions") return it;
+      const keepChoice = it.video !== null && it.video < vids.length && it.matchWhy === undefined;
+      const m = keepChoice ? { video: it.video, why: undefined } : matchToVideo(it.file.name, names);
+      const next = { ...it, video: m.video, matchWhy: m.why as MatchReason | undefined };
+      if (!next.skip && next.video !== null) {
+        if (taken.has(next.video)) return { ...next, skip: true, message: tx("Another caption file already goes with this video") };
+        taken.add(next.video);
+      }
+      return next;
+    });
+  };
 
-  const getMediaDuration = useCallback((file: File): Promise<number> => {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const media = file.type.startsWith('video/') ? document.createElement('video') : document.createElement('audio');
-      
-      media.onloadedmetadata = () => {
-        URL.revokeObjectURL(url);
-        const duration = media.duration;
-        
-        // Check duration limit (15 minutes)
-        if (duration > 15 * 60) {
-          reject(new Error('File duration exceeds 15 minutes limit.'));
-          return;
+  const onDrop = useCallback(async (dropped: File[]) => {
+    if (!dropped.length) return;
+    const added: Item[] = [];
+    for (const file of dropped) {
+      const head = needsHead(file.name) ? await file.slice(0, HEAD_BYTES).text().catch(() => "") : undefined;
+      const found = classify({ name: file.name, size: file.size, type: file.type, head });
+      const item: Item = { key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, file, found, skip: false, blocked: false, video: null, startTimecode: "", status: "ready", progress: 0 };
+      if (found.role === "video" || found.role === "audio") {
+        const valid = validateFile(file);
+        if (!valid.valid) { item.skip = item.blocked = true; item.message = valid.error; }
+        else {
+          try {
+            item.durationS = await mediaDuration(file);
+            if (item.durationS > MAX_MINUTES * 60) { item.skip = item.blocked = true; item.message = tx("Longer than 15 minutes"); }
+          } catch (e) { item.skip = item.blocked = true; item.message = friendlyError(e); }
         }
-        
-        resolve(duration);
-      };
-      
-      media.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('Could not load media file.'));
-      };
-      
-      media.src = url;
+      }
+      if (found.role === "screenplay" || found.role === "unknown") item.skip = item.blocked = true;
+      added.push(item);
+    }
+    setItems((prev) => {
+      const next = rematch([...prev, ...added]);
+      setAnnounce(tx("{{n}} file(s) added. Check the list below.", { n: added.length }));
+      return next;
     });
   }, []);
 
-  const uploadMutation = useMutation({
-    mutationFn: async (file: File) => {
-      // Stage 1: Upload to library
-      setUploadProgress({ stage: 'upload', progress: 0, message: 'Uploading to library...' });
-      
-      const formData = new FormData();
-      formData.append('file', file);
-      
-      const response = await fetch('/api/library/upload', {
-        method: 'POST',
-        body: formData,
-      });
-      
-      if (!response.ok) {
-        throw new Error(`Upload failed: ${response.statusText}`);
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({ onDrop, multiple: true, noClick: items.length > 0, disabled: busy });
+
+  const update = (key: string, patch: Partial<Item>, again = false) =>
+    setItems((prev) => {
+      const next = prev.map((i) => (i.key === key ? { ...i, ...patch } : i));
+      return again ? rematch(next) : next;
+    });
+  const remove = (key: string) => setItems((prev) => rematch(prev.filter((i) => i.key !== key)));
+  const clear = () => { setItems([]); setAnnounce(""); };
+
+  const ready = videos.filter((v) => v.status === "ready");
+  const unassigned = items.filter((i) => i.found.role === "captions" && !i.skip && i.video === null);
+
+  const start = async () => {
+    setBusy(true);
+    let ok = 0;
+    for (const v of ready) {
+      const vi = videoIndex(v);
+      const captions = items.find((i) => i.found.role === "captions" && !i.skip && i.video === vi);
+      update(v.key, { status: "uploading", progress: 0 });
+      if (captions) update(captions.key, { status: "uploading" });
+      setAnnounce(tx("Uploading {{name}}", { name: v.file.name }));
+      try {
+        const form = new FormData();
+        form.append("file", v.file);
+        if (captions) form.append("scriptFile", captions.file);
+        if (captions && v.startTimecode.trim()) form.append("startTimecode", v.startTimecode.trim());
+        const out = await send(form, (pct) => update(v.key, { progress: pct }));
+        // Transcription runs in the background; a waiting script places itself when it finishes.
+        await fetch(`/api/files/${out.id}/transcribe`, { method: "POST" }).catch(() => undefined);
+        update(v.key, { status: "done", progress: 100, message: tx("In your library. Transcription is running.") });
+        if (captions) {
+          update(captions.key, out.scriptPending
+            ? { status: "waiting", message: tx("Will be placed by matching its words once the transcript is ready.") }
+            : { status: "done", message: tx("Applied.") });
+        }
+        ok++;
+      } catch (e) {
+        const message = friendlyError(e);
+        update(v.key, { status: "error", message });
+        if (captions) update(captions.key, { status: "ready" });
+        setAnnounce(tx("{{name}} failed: {{message}}", { name: v.file.name, message }));
       }
-      
-      const uploadResponse = await response.json();
-      
-      setUploadProgress({ stage: 'upload', progress: 100, message: 'Upload completed' });
-      
-      setUploadProgress({ stage: 'transcription', progress: 50, message: 'Starting transcription...' });
-      
-      // Start transcription in background
-      await fetch(`/api/files/${uploadResponse.id}/transcribe`, { method: 'POST' });
-      
-      setUploadProgress({ 
-        stage: 'completed', 
-        progress: 100, 
-        message: 'Added to library! Transcription will complete shortly.'
-      });
-      
-      return uploadResponse;
-    },
-    onSuccess: () => {
-      toast({
-        title: tx("Upload successful"),
-        description: tx("File added to library. Check the Library section below."),
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/files"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/storage/usage"] });
-      
-      // Clear preview and progress after 2 seconds
-      setTimeout(() => {
-        setMediaPreview(null);
-        setUploadProgress(null);
-      }, 2000);
-    },
-    onError: (error: Error) => {
-      setUploadProgress({ stage: 'error', progress: 0, message: friendlyError(error) });
-      toast({
-        title: tx("Upload failed"),
-        description: friendlyError(error),
-        variant: "destructive",
-      });
-    },
-  });
-
-  const onDrop = useCallback(async (acceptedFiles: File[]) => {
-    if (acceptedFiles.length === 0) return;
-    
-    const file = acceptedFiles[0];
-    
-    // Validate file
-    const validation = validateFile(file);
-    if (!validation.valid) {
-      toast({
-        title: tx("Invalid file"),
-        description: validation.error,
-        variant: "destructive",
-      });
-      return;
     }
-
-    try {
-      // Get media duration
-      const duration = await getMediaDuration(file);
-      
-      // Create preview
-      const preview: MediaPreview = {
-        file,
-        duration,
-        size: formatFileSize(file.size),
-        type: file.type.startsWith('video/') ? 'video' : 'audio',
-      };
-
-      // Create preview URL for video
-      if (file.type.startsWith('video/')) {
-        preview.preview = URL.createObjectURL(file);
-      }
-
-      setMediaPreview(preview);
-    } catch (error) {
-      toast({
-        title: tx("Invalid media file"),
-        description: friendlyError(error, "Could not process media file"),
-        variant: "destructive",
-      });
-    }
-  }, [getMediaDuration, toast]);
-
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop,
-    accept: {
-      'video/*': ['.mp4', '.mov', '.avi'],
-      'audio/*': ['.mp3', '.wav', '.ogg']
-    },
-    multiple: false,
-    disabled: uploadMutation.isPending
-  });
-
-  const handleUpload = () => {
-    if (mediaPreview) {
-      uploadMutation.mutate(mediaPreview.file);
+    setBusy(false);
+    queryClient.invalidateQueries({ queryKey: ["/api/files"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/storage/usage"] });
+    if (ok) {
+      toast({ title: tx("Added to your library"), description: tx("{{n}} video(s) uploaded. Transcription is running; captions that wait are placed when it finishes.", { n: ok }) });
+      setAnnounce(tx("{{n}} video(s) uploaded.", { n: ok }));
     }
   };
 
-  const clearPreview = () => {
-    if (mediaPreview?.preview) {
-      URL.revokeObjectURL(mediaPreview.preview);
-    }
-    setMediaPreview(null);
-    setUploadProgress(null);
+  const icon = (it: Item) => {
+    const cls = "h-5 w-5 shrink-0";
+    if (it.found.role === "video") return <FileVideo className={`${cls} text-brand-blue-strong`} aria-hidden="true" />;
+    if (it.found.role === "audio") return <FileAudio className={`${cls} text-brand-blue-strong`} aria-hidden="true" />;
+    if (it.found.role === "captions") return <FileText className={`${cls} text-brand-orange-strong`} aria-hidden="true" />;
+    if (it.found.role === "screenplay") return <ScrollText className={`${cls} text-gray-500`} aria-hidden="true" />;
+    return <FileQuestion className={`${cls} text-gray-400`} aria-hidden="true" />;
   };
 
-  const getStageIcon = (stage: string, isActive: boolean, isCompleted: boolean) => {
-    if (stage === 'error') return <AlertCircle className="w-4 h-4 text-red-500" />;
-    if (isCompleted) return <CheckCircle className="w-4 h-4 text-green-500" />;
-    if (isActive) return <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />;
-    return <div className="w-4 h-4 rounded-full bg-gray-300" />;
+  const statusBadge = (it: Item) => {
+    if (it.status === "uploading") return <span className="flex items-center gap-1 text-xs text-brand-blue-strong"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />{it.progress ? `${it.progress}%` : tx("Uploading")}</span>;
+    if (it.status === "done") return <span className="flex items-center gap-1 text-xs text-green-700"><CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />{tx("Done")}</span>;
+    if (it.status === "waiting") return <span className="text-xs text-amber-700">{tx("Waiting for transcript")}</span>;
+    if (it.status === "error") return <span className="flex items-center gap-1 text-xs text-red-700"><AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />{tx("Failed")}</span>;
+    if (it.skip) return <span className="text-xs text-gray-500">{tx("Not uploaded")}</span>;
+    return null;
   };
 
-  const getStageLabel = (stage: string) => {
-    switch (stage) {
-      case 'upload': return 'Upload';
-      case 'transcription': return 'Transcribe';
-      default: return stage;
-    }
+  const roleLine = (it: Item) => {
+    const parts = [reasonText(it.found.why, it.found.cues)];
+    if (it.durationS) parts.push(`${Math.floor(it.durationS / 60)}:${String(Math.round(it.durationS % 60)).padStart(2, "0")}`);
+    parts.push(formatFileSize(it.file.size));
+    return parts.join(" · ");
   };
+
+  const strip = (
+    <div
+      {...getRootProps()}
+      className={`flex items-center gap-4 border-2 border-dashed rounded-xl px-5 py-4 transition-colors ${items.length ? "" : "cursor-pointer"} ${
+        isDragActive ? "border-brand-blue bg-blue-50" : "border-gray-300 bg-white hover:border-brand-blue hover:bg-blue-50/40"
+      } ${busy ? "pointer-events-none opacity-50" : ""}`}
+    >
+      <input {...getInputProps()} aria-label={tx("Choose a video and its files")} />
+      <div className="w-12 h-12 shrink-0 rounded-full bg-brand-tint flex items-center justify-center" aria-hidden="true">
+        <Upload className="w-6 h-6 text-brand-blue-strong" />
+      </div>
+      <div className="min-w-0 flex-1 text-left">
+        <h3 className="font-medium text-gray-900">{isDragActive ? tx("Drop your files here") : tx("Upload video")}</h3>
+        <p className="text-sm text-gray-600">
+          {items.length ? tx("Drop more files here, or") : tx("Drop the video and its captions together, or click to choose them.")}
+          {items.length > 0 && (
+            <> <button type="button" onClick={open} className="font-medium text-brand-blue-strong underline">{tx("choose files")}</button></>
+          )}
+        </p>
+        <p className="text-xs text-gray-500 mt-0.5">{tx("Video: MP4, MOV, AVI, MP3, WAV or OGG · up to 500 MB and 15 minutes. Captions: SRT or a Premiere text export.")}</p>
+      </div>
+    </div>
+  );
 
   return (
     <Card className={embedded ? "border-0 shadow-none bg-transparent" : "shadow-sm border border-gray-200"}>
       <CardContent className={embedded ? "p-0" : "p-4"}>
         <div className="space-y-4">
-          {/* Media Dropzone: a compact strip (the home page's tour sits beside it) */}
-          {!mediaPreview && (
-            <div
-              {...getRootProps()}
-              className={`flex items-center gap-4 border-2 border-dashed rounded-xl px-5 py-4 transition-colors cursor-pointer ${
-                isDragActive
-                  ? 'border-brand-blue bg-blue-50'
-                  : 'border-gray-300 bg-white hover:border-brand-blue hover:bg-blue-50/40'
-              } ${uploadMutation.isPending ? 'pointer-events-none opacity-50' : ''}`}
-            >
-              <input {...getInputProps()} aria-label={tx("Upload video")} />
-              <div className="w-12 h-12 shrink-0 rounded-full bg-brand-tint flex items-center justify-center" aria-hidden="true">
-                <Upload className="w-6 h-6 text-brand-blue-strong" />
+          {strip}
+          <div className="sr-only" role="status" aria-live="polite">{announce}</div>
+
+          {items.length > 0 && (
+            <section aria-labelledby="files-found" className="rounded-xl border border-gray-200 bg-white p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 id="files-found" className="font-medium text-gray-900">{tx("Files found")}</h3>
+                {!busy && <Button variant="ghost" size="sm" onClick={clear}>{tx("Clear")}</Button>}
               </div>
-              <div className="min-w-0 flex-1 text-left">
-                <h3 className="font-medium text-gray-900">
-                  {isDragActive ? tx("Drop your video here") : tx("Upload video")}
-                </h3>
-                <p className="text-sm text-gray-600">{tx("Drag a file here, or click to choose one.")}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{tx("MP4, MOV, AVI, MP3, WAV or OGG · up to 500 MB and 15 minutes")}</p>
-              </div>
-            </div>
-          )}
+              <ul className="space-y-3">
+                {items.map((it) => {
+                  const isMedia = it.found.role === "video" || it.found.role === "audio";
+                  const hasCaptions = isMedia && items.some((c) => c.found.role === "captions" && !c.skip && c.video === videoIndex(it));
+                  return (
+                    <li key={it.key} className={`rounded-lg border p-3 ${it.skip ? "border-gray-100 bg-gray-50" : "border-gray-200"}`}>
+                      <div className="flex items-start gap-3">
+                        {icon(it)}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate font-medium text-gray-900" title={it.file.name}>{it.file.name}</span>
+                            {statusBadge(it)}
+                          </div>
+                          <p className="text-xs text-gray-600">{roleLine(it)}</p>
 
-          {/* Media Preview */}
-          {mediaPreview && !uploadProgress && (
-            <div className="border rounded-lg p-4">
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center space-x-3">
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                    {mediaPreview.type === 'video' ? (
-                      <FileVideo className="w-6 h-6 text-blue-600" />
-                    ) : (
-                      <FileAudio className="w-6 h-6 text-green-600" />
-                    )}
-                  </div>
-                  <div>
-                    <h4 className="font-medium text-gray-900">{mediaPreview.file.name}</h4>
-                    <div className="flex items-center space-x-4 text-sm text-gray-500">
-                      <span>{mediaPreview.size}</span>
-                      {mediaPreview.duration && (
-                        <span>{Math.floor(mediaPreview.duration / 60)}:{(mediaPreview.duration % 60).toFixed(0).padStart(2, '0')}</span>
-                      )}
-                      <Badge variant="outline" className="text-xs">
-                        {mediaPreview.type}
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearPreview}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
+                          {it.found.role === "captions" && !it.skip && (
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-700">
+                              {videos.length > 1 || it.video === null ? (
+                                <label className="flex items-center gap-1">
+                                  {tx("Goes with")}
+                                  <select
+                                    className="rounded border border-gray-300 px-1 py-0.5"
+                                    value={it.video ?? ""}
+                                    disabled={busy}
+                                    onChange={(e) => update(it.key, { video: e.target.value === "" ? null : Number(e.target.value), matchWhy: undefined }, true)}
+                                  >
+                                    <option value="">{tx("Choose a video")}</option>
+                                    {videos.map((v, i) => <option key={v.key} value={i}>{v.file.name}</option>)}
+                                  </select>
+                                </label>
+                              ) : (
+                                <span>{tx("Goes with {{name}}", { name: videos[it.video]?.file.name ?? "" })}</span>
+                              )}
+                              {it.matchWhy && <span className="text-gray-500">({matchText(it.matchWhy)})</span>}
+                            </div>
+                          )}
 
-              {/* Video Preview */}
-              {mediaPreview.type === 'video' && mediaPreview.preview && (
-                <div className="mb-4">
-                  <video
-                    ref={videoRef}
-                    src={mediaPreview.preview}
-                    className="w-full max-w-md rounded-lg"
-                    controls
-                    preload="metadata"
-                  />
-                </div>
-              )}
+                          {it.found.role === "screenplay" && (
+                            <p className="mt-1 text-xs text-gray-500">{tx("Screenplays will help the AI describe scenes soon. Not uploaded for now.")}</p>
+                          )}
 
-              <div className="flex space-x-2">
-                <Button 
-                  onClick={handleUpload} 
-                  className="flex items-center space-x-2"
-                >
-                  <Play className="w-4 h-4" />
-                  <span>{tx("Add to Library")}</span>
-                </Button>
-                <Button variant="outline" onClick={clearPreview}>
-                  {tx("Cancel")}
-                </Button>
-              </div>
-            </div>
-          )}
+                          {isMedia && hasCaptions && !it.skip && it.status === "ready" && (
+                            <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-700">
+                              {tx("Start timecode (optional)")}
+                              <Input
+                                value={it.startTimecode}
+                                onChange={(e) => update(it.key, { startTimecode: e.target.value })}
+                                placeholder="00:00:00:00"
+                                className="h-7 w-36 text-xs"
+                                disabled={busy}
+                              />
+                              <span className="text-gray-500">{tx("The timecode on the first frame. Leave it empty and the app finds it from the words.")}</span>
+                            </label>
+                          )}
 
-          {/* Progress Indicators */}
-          {uploadProgress && (
-            <div className="border rounded-lg p-4">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-medium text-gray-900">{tx("Processing")} {mediaPreview?.file.name}</h4>
-                  {uploadProgress.stage === 'completed' && (
-                    <Button variant="ghost" size="sm" onClick={clearPreview}>
-                      <X className="w-4 h-4" />
-                    </Button>
-                  )}
-                </div>
-
-                {/* Progress Stages */}
-                <div className="flex items-center justify-between">
-                  {['upload', 'transcription'].map((stage, index) => {
-                    const isActive = uploadProgress.stage === stage;
-                    const isCompleted = ['upload', 'transcription'].indexOf(uploadProgress.stage) > index;
-                    
-                    return (
-                      <div key={stage} className="flex items-center">
-                        <div className="flex flex-col items-center">
-                          {getStageIcon(stage, isActive, isCompleted)}
-                          <span className={`text-xs mt-1 ${isActive ? 'text-blue-600 font-medium' : isCompleted ? 'text-green-600' : 'text-gray-400'}`}>
-                            {getStageLabel(stage)}
-                          </span>
+                          {it.status === "uploading" && isMedia && <Progress value={it.progress} className="mt-2 h-1.5" />}
+                          {it.message && <p className={`mt-1 text-xs ${it.status === "error" ? "text-red-700" : "text-gray-600"}`}>{it.message}</p>}
                         </div>
-                        {index < 1 && (
-                          <div className={`w-8 h-0.5 mx-2 ${isCompleted ? 'bg-green-500' : 'bg-gray-300'}`} />
+
+                        {!busy && it.status !== "done" && it.status !== "waiting" && (
+                          <div className="flex shrink-0 items-center gap-1">
+                            {!it.blocked && (
+                              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => update(it.key, { skip: !it.skip, message: undefined, matchWhy: undefined, video: it.skip ? null : it.video }, true)}>
+                                {it.skip ? tx("Include") : tx("Leave out")}
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => remove(it.key)} aria-label={tx("Remove {{name}} from the list", { name: it.file.name })}>
+                              <X className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                          </div>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
+                    </li>
+                  );
+                })}
+              </ul>
 
-                {/* Current Progress */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600">{uploadProgress.message}</span>
-                    <span className="text-gray-500">{uploadProgress.progress}%</span>
-                  </div>
-                  <Progress 
-                    value={uploadProgress.progress} 
-                    className={`h-2 ${uploadProgress.stage === 'error' ? 'bg-red-100' : ''}`}
-                  />
-                </div>
-
-                {uploadProgress.stage === 'error' && (
-                  <div className="flex items-center space-x-2 text-red-600">
-                    <AlertCircle className="w-4 h-4" />
-                    <span className="text-sm">{tx("Upload failed. Please try again.")}</span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleUpload()}
-                      className="ml-auto"
-                    >
-                      {tx("Retry")}
-                    </Button>
-                  </div>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Button onClick={start} disabled={busy || ready.length === 0 || unassigned.length > 0}>
+                  {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="mr-2 h-4 w-4" aria-hidden="true" />}
+                  {ready.length > 1 ? tx("Add {{n}} videos to the library", { n: ready.length }) : tx("Add to library")}
+                </Button>
+                {ready.length === 0 && !busy && videos.every((v) => v.status !== "ready") && items.every((i) => i.status === "ready") && (
+                  <span className="text-sm text-gray-600">{tx("Add a video to upload.")}</span>
                 )}
+                {unassigned.length > 0 && <span className="text-sm text-amber-700">{tx("Choose which video each caption file goes with.")}</span>}
               </div>
-            </div>
+            </section>
           )}
         </div>
       </CardContent>

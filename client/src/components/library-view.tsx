@@ -44,7 +44,7 @@ export function LibraryView() {
     queryClient.invalidateQueries({ queryKey: ['/api/files'] }); // speaker count on the card
   }, [queryClient]);
   /** A script whose times need the video's start timecode (asked for, then sent again). */
-  const [askTimecode, setAskTimecode] = useState<{ fileId: number; scriptFile: File; message: string } | null>(null);
+  const [askTimecode, setAskTimecode] = useState<{ fileId: number; scriptFile?: File; message: string } | null>(null);
   const [timecode, setTimecode] = useState("");
 
   const { data: files = [], isLoading } = useQuery<LibraryFile[]>({
@@ -85,15 +85,21 @@ export function LibraryView() {
   });
 
   const uploadScriptMutation = useMutation({
-    mutationFn: async ({ fileId, scriptFile, startTimecode }: { fileId: number; scriptFile: File; startTimecode?: string }) => {
-      const formData = new FormData();
-      if (startTimecode) formData.append('startTimecode', startTimecode);
-      formData.append('scriptFile', scriptFile);
-
-      const response = await fetch(`/api/files/${fileId}/upload-script`, {
-        method: 'POST',
-        body: formData,
-      });
+    mutationFn: async ({ fileId, scriptFile, startTimecode }: { fileId: number; scriptFile?: File; startTimecode?: string }) => {
+      // No file: the script that came with the video and is waiting on the project.
+      let response: Response;
+      if (scriptFile) {
+        const formData = new FormData();
+        if (startTimecode) formData.append('startTimecode', startTimecode);
+        formData.append('scriptFile', scriptFile);
+        response = await fetch(`/api/files/${fileId}/upload-script`, { method: 'POST', body: formData });
+      } else {
+        response = await fetch(`/api/files/${fileId}/pending-script`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ startTimecode }),
+        });
+      }
       const out = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw Object.assign(new Error(out.error || 'Upload failed'), { needsStartTimecode: !!out.needsStartTimecode, suggested: out.suggestedStartTimecode as string | undefined, fileId, scriptFile });
@@ -119,7 +125,7 @@ export function LibraryView() {
     },
     onError: (error: Error & { needsStartTimecode?: boolean; suggested?: string; fileId?: number; scriptFile?: File }) => {
       setUploadingScript(null);
-      if (error.needsStartTimecode && error.fileId && error.scriptFile) {
+      if (error.needsStartTimecode && error.fileId) {
         if (error.suggested) setTimecode(error.suggested);
         setAskTimecode({ fileId: error.fileId, scriptFile: error.scriptFile, message: error.message });
         return;
@@ -260,6 +266,25 @@ export function LibraryView() {
                     disabled={retryTranscription.isPending}
                   >
                     {tx("Try again")}
+                  </Button>
+                </div>
+              )}
+
+              {/* A script that came with the video and couldn't place itself yet */}
+              {(file.metadata as any)?.pendingScript && file.status !== 'transcribing' && file.status !== 'uploaded' && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900" role="status">
+                  <p>{tx("{{name}} is waiting: it needs the video's start timecode.", { name: (file.metadata as any).pendingScript.name ?? tx("The script") })}</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2 h-7"
+                    onClick={() => {
+                      const p = (file.metadata as any).pendingScript;
+                      setTimecode(p.suggestedStartTimecode ?? p.startTimecode ?? '');
+                      setAskTimecode({ fileId: file.id, message: p.error ?? tx("Type the timecode of the video's first frame.") });
+                    }}
+                  >
+                    {tx("Finish script import")}
                   </Button>
                 </div>
               )}
