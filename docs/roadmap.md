@@ -924,6 +924,21 @@ but a first cut can use the free Kokoro voice from Phase 1.5.
     happening and why it matters for blind and low-vision viewers. Every
     step is pre-computed, so the demo costs nothing to run and never fails
     live in front of an audience.
+35. **new** (owner's idea, Dec 6, 2026) **Explainer captions on the demo
+    video:** when the showcase clip plays its Auto version, short on-screen
+    cards explain what the app just did and why it matters, like a slide
+    deck living inside the video: "Found 14 gaps between lines of
+    dialogue", "The AI looked at these 3 frames", "This line was too long,
+    so it was flagged", "Voiced and mixed to YouTube loudness", plus the
+    selling points (minutes instead of days, cost per programme, Netflix
+    style rules). Built as a timed WebVTT/JSON "story track" from the Auto
+    job's own results, shown as a switchable overlay in the player (never
+    burned into client exports), and optionally rendered into a shareable
+    MP4 for social posts. Cautions: the cards must not cover the picture
+    the descriptions talk about (a side band, or only during pauses), must
+    not be spoken over the AD (blind viewers hear the AD, not the cards),
+    and the overlay needs a screen-reader text version. Pairs with item 34
+    (guided walkthrough) and Auto below.
 
 ### Sales — from first visit to paying studio (planned Dec 5, 2026)
 
@@ -960,6 +975,30 @@ email magnet; a pricing page; a short security and privacy page (buyers
 in government ask first); case-study template after the first pilot;
 consistent UTM links so we know which channel works; LinkedIn posts from
 the founder profile drafts (job 8).
+
+**Soft launch for beta testers (owner's idea, Dec 6, 2026).** Can start
+now, in parallel with the app work, and mostly outside Claude's usage: an
+OpenAI agent job (marketing drafts only, under the CLAUDE.md limits) plans
+and drafts it, Claude reviews, the owner publishes.
+- A one-page beta landing page: what it does in one line, the 7-minute
+  demo (or the Auto demo clip with its explainer cards, Showcase item 35),
+  who it is for, "Join the beta" form (name, email, role, what they
+  describe), privacy line. Hosted free (a static page on the app's domain
+  or a free page builder); form answers go to a sheet the owner owns.
+- A sign-up flow that respects consent: double opt-in, an unsubscribe
+  link, no testers' data ever given to the agent (it drafts the copy, it
+  never sees the leads).
+- LinkedIn soft-launch kit from the owner's personal profile: 3 posts
+  (the problem and the deadlines; a 60-second before/after clip; "looking
+  for 10 beta testers"), plus a short DM template for people the owner
+  knows in post-production, accessibility and universities (ties in with
+  the college volunteers decision).
+- What beta testers get: free access during the beta, the demo projects,
+  a 15-minute call, a short feedback form; what we measure: sign-ups,
+  activation (first Auto run), feedback answered.
+- Needs from the owner: the domain and where the page lives, which email
+  tool (free tier), and the go-ahead on the beta promise (free period,
+  limits).
 
 ### Business playbooks: the employer pitch, and going solo (planned Dec 5, 2026)
 
@@ -1062,6 +1101,7 @@ The user connects their cloud storage; NarrateCue takes the files from there and
 - **Things to check first:** Google's review for apps that read Drive files (restricted scopes need a security assessment; the `drive.file` scope with Google's file picker avoids it, but covers only the files the user picks, not the contents of a picked folder: so K1 starts with picking files, and "pick a folder" / K3 need the restricted scope and its assessment); Dropbox and Box app review; whether a ready-made connector service (several have free tiers) is cheaper than building each one.
 
 ### Auto: one button from approved cast to a finished AD version (planned Dec 6, 2026, owner's idea)
+**Built Dec 6, 2026** (with the demo projects): an **Auto** button on each Library card and in the editor. It shows what it will do and the estimated AI cost (about 1–2 cents for a 5-minute clip with the default model), opens the Cast window first if the cast isn't approved and carries on after, then drafts every empty gap, voices every line and builds the AD track in one background job (Stop keeps what's done). Braille cells fill in beside the video (plain text for screen readers, a bar with reduce motion); when done, a check mark and the player switches to With AD and plays. Not built yet: the per-person "confidence I accept" setting (the script-approval gate covers it for now). **Demo clips:** the three clips in the bucket's uploads/demo/ fall under the 90-day uploads rule (uploaded Dec 6, 2026, so gone around early March 2027): re-upload them or exclude uploads/demo/ from that rule before then.
 Once a project is in the Library, its cast is approved and the transcript's confidence is above the level the person accepts, an **Auto** button runs the rest by itself: draft every description, fit each one to its gap, voice it, build the AD track. While it runs, an animation beside the video shows the work as **braille cells filling in**, line by line; when it finishes, a check mark appears and the person can **play the AD version in the player** (the description track switched on) and review from there.
 - **Needs first:** durable jobs (H2, step 2 of the current plan; built Dec 6, 2026) so a long run survives a deploy and shows real progress; the "confidence I accept" setting per person or project; the AI spending guard (each run checks the $3 daily project limit before it starts and says the estimated cost).
 - **Rules:** nothing is approved automatically (every drafted line lands in Needs review); Auto can be stopped, and stopping keeps what was done; lines a person already wrote or locked are never touched.
@@ -1115,6 +1155,14 @@ The four products (A this AD app, B the TMS, C the rhythmo-band dubbing platform
 **D: Complete Localization DAW:** inherits A–C checks; batch validation of files made elsewhere (a quick win: useful while studios keep their own mixing software); multi-platform package builder; stems and ADM export last, after the handoffs are stable. Animation adds frame-accurate sessions and vendor manifests (one root CSV; every file needs a row).
 
 **Questions for the owner:** which destinations and languages the first studios deliver to; whether they want a mixer handoff, a finished mix, or both; synthetic voice for preview only, or final too.
+
+### Edit-suite plugins: NarrateCue inside Premiere Pro and similar tools (idea, Dec 6, 2026, owner's request)
+Editors stay in their editing program; NarrateCue comes to them as a panel that talks to the app over the internet (sign in, pick a project).
+- **Premiere Pro first (UXP panel).** Adobe's new plugin system (UXP, official from Premiere Pro 25.6) can read the sequence and add **markers**, so the panel could: send the sequence's in/out and timecode to a NarrateCue project, then bring the descriptions back as markers at their times, and import the AD voice-over WAV onto its own audio track. **Caption tracks can't be written by plugins yet** (Adobe says it's planned, no date), so the descriptions as captions stay a file import (our SRT) for now. Markers attach to the clip's source, not the timeline clip: the panel should put them on the sequence.
+- **DaVinci Resolve next.** Resolve has a Python/Lua scripting API and "Workflow Integration" panels (Resolve Studio, Windows and Mac only). Recent versions can create subtitles and read/write OpenTimelineIO, a free open timeline format: an **OTIO export** from NarrateCue would also serve other editors.
+- **Avid Media Composer:** no open plugin route found; reach it through files (AAF/EDL markers, SubCap captions), which our exports could add.
+- **Order (Claude's suggestion):** 1. OTIO and EDL-marker exports (no plugin needed, works everywhere); 2. Premiere UXP panel (markers + VO track + "open in NarrateCue"); 3. Resolve panel. Needs first: an API key per person (so a panel signs in without a password), and the Final export check (built Dec 6) to decide what a panel may pull.
+- Sources: Adobe Premiere UXP API docs (developer.adobe.com/premiere-pro/uxp), Adobe forum on caption APIs (Nov 2026), Resolve scripting docs (resolvedevdoc.readthedocs.io).
 
 ### Ideas parked (worth knowing, not worth building yet)
 

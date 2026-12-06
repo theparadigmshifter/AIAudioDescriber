@@ -17,6 +17,7 @@ import { framesForGap, type GapFrame } from "./frames";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS } from "./netflix-ad-standards";
 import { getOrCreateScript, saveSegmentEdit } from "./script-store";
 import { getFileUrl } from "./s3";
+import { inS3, localMediaPath } from "./media-store";
 import { storage } from "../storage";
 
 export interface DraftDeps {
@@ -168,7 +169,14 @@ export async function draftForSlot(fileId: number, segmentId: number, deps: Draf
   const durationSec = (file.metadata as { duration?: number } | null)?.duration;
   const videoEndMs = typeof durationSec === "number" ? Math.round(durationSec * 1000) : undefined;
 
-  const source = await step("storage", () => (deps.resolveSource ?? getFileUrl)(file.s3Key));
+  // Media kept on this server's disk (no S3 in development, demo copies there) is read in place.
+  const source = await step("storage", async () => {
+    if (deps.resolveSource) return deps.resolveSource(file.s3Key);
+    if (inS3(file.s3Key)) return getFileUrl(file.s3Key);
+    const local = await localMediaPath(file);
+    if (!local) throw new Error("No copy of the video on this server.");
+    return local;
+  });
   const frames = await step("frames", () => (deps.grabFrames ?? framesForGap)(source, slot.startMs, slot.endMs, videoEndMs));
   const { system, text } = buildPrompt(rows, slot, gapSeconds, file.audience, (await getCharacters(fileId)) ?? []);
 

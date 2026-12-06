@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadBucketCommand, CopyObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { v4 as uuidv4 } from "uuid";
 import fs from "fs";
@@ -85,6 +85,21 @@ export async function downloadToFile(key: string, destination: string): Promise<
   const partial = `${destination}.part`;
   await pipeline(res.Body as NodeJS.ReadableStream, fs.createWriteStream(partial));
   fs.renameSync(partial, destination);
+}
+
+/** Copies an object inside the bucket (stays private). */
+export async function copyObject(fromKey: string, toKey: string): Promise<void> {
+  await s3Client.send(new CopyObjectCommand({ Bucket: BUCKET_NAME, CopySource: `${BUCKET_NAME}/${encodeURI(fromKey)}`, Key: toKey }));
+}
+
+/** True when the object is in the bucket. */
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    await s3Client.send(new HeadObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function deleteFile(key: string): Promise<void> {

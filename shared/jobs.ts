@@ -1,8 +1,8 @@
 /** Background jobs: what the screens and the server both need to know. */
-export type JobKind = "transcribe" | "draft_all" | "ad_track" | "ad_mix";
+export type JobKind = "transcribe" | "draft_all" | "ad_track" | "ad_mix" | "auto";
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 
-export const JOB_KINDS: JobKind[] = ["transcribe", "draft_all", "ad_track", "ad_mix"];
+export const JOB_KINDS: JobKind[] = ["transcribe", "draft_all", "ad_track", "ad_mix", "auto"];
 
 export const isActiveJob = (status: string) => status === "queued" || status === "running";
 
@@ -21,7 +21,30 @@ export interface JobView {
   cancelRequested: boolean;
   error: string | null;
   result: unknown;
+  /** What the job was started with (e.g. Auto's number of gaps to draft, for its progress text). */
+  input: unknown;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
 }
+
+/** Auto (one button from approved cast to an AD version): what it reports when it ends. */
+export interface AutoResult {
+  drafted: number;
+  /** Gaps it set out to draft. */
+  toDraft: number;
+  failed: Array<{ segmentId: number; error: string }>;
+  /** Drafts longer than their gap (flagged, never rewritten by Auto). */
+  overLength: Array<{ segmentId: number; overBy: number }>;
+  estimatedCostUsd: number | null;
+  /** Lines heard in the AD track. */
+  voiced: number;
+  /** False when stopped before the AD track, or nothing had words. */
+  trackBuilt: boolean;
+  /** Set when a spending limit stopped the drafting. */
+  limit?: string;
+  stopped?: boolean;
+}
+
+/** Auto's input: how many gaps it drafts first (its progress counts those, then the lines it voices). */
+export interface AutoInput { toDraft: number }

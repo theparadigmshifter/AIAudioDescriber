@@ -11,6 +11,7 @@ import { buildDescribedAudio } from "./described-audio";
 import { JobError, type JobHandler, type JobRunner } from "./jobs";
 import { runTranscription } from "../routes/library";
 import { transcribeMedia } from "./transcription";
+import type { AutoResult } from "@shared/jobs";
 
 /** What Draft all reports when it ends (also when stopped part way). */
 export interface DraftAllResult {
@@ -114,7 +115,62 @@ export function adMixHandler(): JobHandler {
   };
 }
 
+/**
+ * Auto: draft every empty gap, then voice every line and build the AD track,
+ * so the person can watch an AD version. Rules (roadmap, owner's idea, Dec 6):
+ * nothing is approved (drafts land as drafts for review); lines with words,
+ * and locked lines, are never touched; Stop keeps what was done; a draft too
+ * long for its gap is flagged, never rewritten (CLAUDE.md), and its voice is
+ * sped up a little to fit, as for any line.
+ * Progress counts the gaps drafted, then the lines voiced.
+ */
+export function autoHandler(base?: Describer, deps: Omit<DraftDeps, "describer"> = {}): JobHandler {
+  return {
+    timeoutMs: 60 * 60_000,
+    maxAttempts: 2,
+    async run({ job, storage, progress, shouldStop }) {
+      const rows = await getOrCreateScript(job.fileId);
+      if (rows === null) throw new JobError("File not found");
+      const todo = rows.filter((r) => r.type === "ad" && !r.description.trim()).map((r) => r.id);
+      const startedWith = rows.filter((r) => r.type === "ad" && r.description.trim()).length;
+      const out: AutoResult = { drafted: 0, toDraft: todo.length, failed: [], overLength: [], estimatedCostUsd: 0, voiced: 0, trackBuilt: false };
+      // A first guess at the total (each gap may become a line); corrected when voicing starts.
+      let total = todo.length + startedWith + todo.length;
+      await progress(0, total);
+      const describer = guardDescriber({ storage, userId: job.userId, owner: job.byOwner, fileId: job.fileId, kind: "draft" }, base);
+      for (let i = 0; i < todo.length; i++) {
+        if (shouldStop()) { out.stopped = true; return out; }
+        try {
+          const r = await draftEmptySlots(job.fileId, { ...deps, describer }, [todo[i]]);
+          out.drafted += r.drafted;
+          out.failed.push(...r.failed);
+          out.overLength.push(...r.overLength);
+          out.estimatedCostUsd = out.estimatedCostUsd === null || r.estimatedCostUsd === null ? null : out.estimatedCostUsd + r.estimatedCostUsd;
+        } catch (e) {
+          if (e instanceof AiLimitError) { out.limit = e.message; break; }
+          throw e; // e.g. the cast is no longer approved
+        }
+        await progress(i + 1, total);
+      }
+      if (shouldStop()) { out.stopped = true; return out; }
+      try {
+        const info = await buildAdTrack(job.fileId, job.userId, {
+          shouldStop,
+          onLine: (done, lines) => { total = todo.length + lines; out.voiced = done; return progress(todo.length + done, total); },
+        });
+        out.trackBuilt = !!info;
+      } catch (e) {
+        if (e instanceof StoppedError) { out.stopped = true; return out; }
+        if (!(e instanceof TrackError)) throw e;
+        // Nothing has words (every draft failed): report, don't fail the whole run.
+      }
+      return out;
+    },
+  };
+}
+
 export function registerJobHandlers(runner: JobRunner, _storage?: IStorage): void {
+  runner.register("auto", autoHandler());
   runner.register("transcribe", transcribeHandler());
   runner.register("draft_all", draftAllHandler());
   runner.register("ad_track", adTrackHandler());
