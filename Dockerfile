@@ -28,7 +28,6 @@ COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
 # Demo projects' subtitles (text only; the clips are in the private bucket).
 COPY demos ./demos
-COPY eng.traineddata ./
 # Working folders; the real copies of media live in the private S3 bucket.
 RUN mkdir -p uploads thumbnails && chown -R node:node /app
 USER node
