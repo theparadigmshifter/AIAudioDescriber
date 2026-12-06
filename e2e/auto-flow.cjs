@@ -78,9 +78,11 @@ async function run() {
   log("starting the app"); const app = await startApp(clipsDir);
   const browser = await chromium.launch();
   const shot = (p, name) => p.screenshot({ path: path.join(OUT, name) });
+  // Close-ups of new features for the "What's new" deck (never fail the check).
+  const feature = async (loc, name) => { try { await loc.first().scrollIntoViewIfNeeded(); await loc.first().screenshot({ path: path.join(OUT, "feature-" + name) }); } catch (e) { log("no close-up", name, e.message); } };
   let page;
   try {
-    page = await (await browser.newContext({ viewport: { width: 1400, height: 950 } })).newPage();
+    page = await (await browser.newContext({ viewport: { width: 1400, height: 950 }, deviceScaleFactor: 2 })).newPage();
     page.on("pageerror", (e) => log("page error:", e.message));
     await page.goto(BASE + "/");
     await page.fill("input[type=password]", PASSWORD);
@@ -97,14 +99,18 @@ async function run() {
     page.on("request", (r) => { if (/\/api\/files\/\d+\/transcribe/.test(r.url())) transcribeCalls.push(r.url()); });
     await page.locator("input[type=file]").first().setInputFiles(["drop-test.mp4", "drop-test.vtt", "drop-test notes.pdf"].map((n) => path.join(dropDir, n)));
     await page.getByText(/WebVTT captions/).waitFor({ timeout: 30_000 });
+    await feature(page.locator("ul, ol").filter({ hasText: "drop-test.vtt" }).filter({ hasText: "drop-test notes.pdf" }).last(), "one-drop-checklist.png");
     await page.getByRole("button", { name: "Add to library" }).click();
     await page.getByText(/Its captions are its transcript/).waitFor({ timeout: 60_000 });
     await page.getByText("Kept with the project.").waitFor({ timeout: 60_000 });
     await shot(page, "0-one-drop.png");
+    await feature(page.getByRole("dialog"), "cast-from-subtitles.png");
     if (transcribeCalls.length) throw new Error("Captions came with the video, yet it was sent for paid transcription");
     await page.keyboard.press("Escape"); // the cast window opens by itself for one ready video
     await page.waitForTimeout(500);
     await page.keyboard.press("Escape");
+    await page.getByText("1 attachment").first().waitFor({ timeout: 30_000 });
+    await feature(page.locator("div.rounded-lg, [class*=card]").filter({ hasText: "1 attachment" }).filter({ hasText: "drop-test" }).last(), "attachment-on-card.png");
 
     log("adding demo projects");
     await page.getByRole("button", { name: /demo projects/i }).first().click();
