@@ -57,6 +57,14 @@ fixed; NarrateCue name.
 a self-playing 5-step tour, a compact upload strip, Library cards with
 video previews and play controls, warm and professional copy).
 
+**Next up (Dec 6, owner's priority):**
+- **Project timecode and frame rate.** Set on upload or from the Library card (filled in from the file when it records them): start timecode (e.g. 10:35:53:04) and frame rate (23.976, 24, 25, 29.97 DF/NDF, 30, 50, 59.94, 60). Times stay stored in ms from the first frame; timecode is only display and export, so changing it never moves a line.
+  - **Editor shows timecode by default** (owner decided), with a switch back to minutes:seconds. Its look and shortcuts come from the DAW/NLE/caption-tool research (agent task 019, reviewed by Claude).
+  - **Exports: the user chooses** "at project timecode" or "starting at zero" (owner decided) for SRT, WebVTT, script and VO package.
+  - Script/SRT import uses the saved start timecode instead of asking each time.
+- **Script import fix S0 (built Dec 6):** a script that runs past the clip's end is placed, with the extra lines left out and counted; at 23.976/29.97 non-drop, a typed start timecode is read the way the transcript's words agree with.
+- **Screenplay ingest S1–S5:** after project timecode (see "Screenplay ingest" below).
+
 **Asked for on Dec 5 (to build next, small):**
 - **Pronunciation flow (built, in the next PR):** "Fix a pronunciation…"
   shows the line and the saved fixes it uses ("Used on this line"); a click
