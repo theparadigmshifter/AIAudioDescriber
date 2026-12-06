@@ -1209,6 +1209,15 @@ Plan to cover some development cost (mostly AI usage, hosting, voices) without g
 - Watch S.4322 and the AVMSD revision for quality rules that may become
   requirements.
 
+### Next up: from the owner's iPhone test (Dec 6, 2026, evening; build when credits reset)
+In this order (the first two block real review work on a phone):
+1. **"Could not preview this line" on iPhone.** The message is Safari's NotAllowedError: Play starts the voice and video only after the take has downloaded, and by then iOS no longer counts it as the person's tap. Fix: start (or "unlock") the audio and the video inside the tap itself, then load into them; make one reusable audio player for previews instead of a new one each time. Check on a real iPhone.
+2. **Double audio on Play.** Line Play and the AD track (or a second preview) sound together on the phone. Fix: one audio player for everything the editor plays, so starting one stops the other; test with the AD track on and off.
+3. **Video panel on phones:** the drag bar between the video and the lines doesn't resize well, and the video gets cut off while editing. Fix: the video pinned at the top at full width, with a button to collapse it to a small strip (and back); remember the choice.
+4. **Both / Dialogue / AD is unclear.** Those buttons only choose which lines the list shows; they don't change what you hear, so the owner expected them to switch the sound. Fix: label them "Show:" and put a clear sound choice by the player.
+5. **"AD only" in the player's track menu,** next to Off, Dialogue and Dialogue + AD (descriptions as captions without the dialogue).
+6. **Header shows the brand colour bar again** (it disappears after the first screen on some loads): small check.
+
 ### Screen sizes and mobile (planned Dec 5, 2026)
 - **Step 1 (done):** a drag bar between the script and the video (remembered per browser, double-click resets, arrow keys work). The toolbar toggles moved into a Settings menu, the SRT and JSON exports into a More exports menu, and line buttons wrap instead of being cut off.
 - **Step 2:** three layouts by window width: wide side by side, medium with the video pinned on top and collapsible, phone layout.
