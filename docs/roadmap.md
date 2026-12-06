@@ -4,6 +4,10 @@ Dec 4, 2026. Builds on `docs/migration-brief.md`. The brief's phase order stands
 this document adds what the code review and a survey of current AI audio
 description (AD) technology turned up, and slots it into that order.
 
+**Big picture (Dec 6, 2026):** `docs/master-plan.md` merges the owner's
+ChatGPT master plan with this roadmap: the four-product suite, a Phase 0
+stabilization gate before paid pilots, and the order of work.
+
 ## Decisions on record
 
 | Decision | Value | Decided |
