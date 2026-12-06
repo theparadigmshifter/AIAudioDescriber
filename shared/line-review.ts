@@ -8,7 +8,9 @@
  *   locked only if it reads the line exactly as written now.
  * - A locked line can't be edited until someone clicks "Unlock to edit",
  *   which sends it back to Needs review (owner decision, Dec 5 2026).
- * - Changing the words of an Approved line sends it back to Needs review.
+ * - Changing an Approved line's words, voice or emotion, its timing, or the
+ *   take it would render with sends it back to Needs review (owner decision,
+ *   Dec 6 2026).
  * Pure functions: no storage, no I/O.
  */
 export const LINE_STATUSES = ["draft", "needs_review", "approved", "locked"] as const;
@@ -45,7 +47,21 @@ export function editBlockedReason(status: LineStatus, current: LineFields, edit:
 
 /** A line's status after a permitted edit. */
 export function statusAfterEdit(status: LineStatus, current: LineFields, edit: Partial<LineFields>): LineStatus {
-  return status === "approved" && changedFields(current, edit).includes("description") ? "needs_review" : status;
+  return changedFields(current, edit).length > 0 ? reviewAgain(status) : status;
+}
+
+/** An Approved line whose timing or take changed goes back to Needs review; other statuses stay. */
+export function reviewAgain(status: LineStatus): LineStatus {
+  return status === "approved" ? "needs_review" : status;
+}
+
+interface TakeSound { text: string; spokenText?: string | null; voice: string | null; speedMilli?: number | null }
+
+/** Whether a new take sounds different from the one the line would have used (not just a replay). */
+export function takeDiffers(previous: TakeSound | undefined, next: TakeSound): boolean {
+  if (!previous) return false;
+  return previous.text !== next.text || (previous.spokenText ?? previous.text) !== (next.spokenText ?? next.text)
+    || previous.voice !== next.voice || (previous.speedMilli ?? null) !== (next.speedMilli ?? null);
 }
 
 /** Why a status can't be set directly, or null. */

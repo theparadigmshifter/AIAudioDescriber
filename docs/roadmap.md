@@ -37,6 +37,10 @@ description (AD) technology turned up, and slots it into that order.
 | Spanish | **es-419** (neutral Latin American) is the default; **es-US** ("US Spanish", US units and English names kept) is a second option | Dec 5, 2026 |
 | Imported transcripts | **Premiere text transcript (.txt)** and SRT. The native Premiere file format waits for a later update | Dec 5, 2026 |
 | Partner deck | Generic (no partner team names), reusable on any channel; narrated version with a warm US voice | Dec 5, 2026 |
+| Unnamed caption lines | **Carry the last speaker's name forward** to captions with no name (built Dec 6); a caption with dialogue dashes ("- Yes. - No.") holds two people and keeps no name | Dec 6, 2026 |
+| Approved line that changes | **Back to Needs review** when its words, voice, emotion, a different-sounding take, or (once editable) its timing changes; replaying the same take is not a change (built Dec 6 for words/voice/emotion/take) | Dec 6, 2026 |
+| Two start timecodes disagree | When the file's embedded timecode and the burned-in one differ, **default to the embedded one** and show both (applies with burned-in reading, P2) | Dec 6, 2026 |
+| The Gambit clip | Cleared for **internal testing only** (a clip from a recent subtitle project); never in public demos or sent to outside agents | Dec 6, 2026 |
 
 15 cps is a starting value. Phase 3 measures real spoken length from the voice
 step; that measurement, not this constant, becomes the final word on fit.
