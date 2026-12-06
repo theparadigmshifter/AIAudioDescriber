@@ -92,13 +92,17 @@ export const shows = (filter: ViewFilter, type: string | undefined) =>
 export function ViewFilterSwitch({ value, onChange }: { value: ViewFilter; onChange: (v: ViewFilter) => void }) {
   const opts: Array<[ViewFilter, string]> = [["both", tx("Both")], ["dialog", tx("Dialogue")], ["ad", tx("AD")]];
   return (
-    <div className="inline-flex shrink-0 rounded-md border border-gray-300 bg-white p-0.5" role="radiogroup" aria-label={tx("Show lines")}>
+    // "Show:" says it only filters the list; the sound is chosen under the video (owner's iPhone test, Dec 6, 2026).
+    <div className="inline-flex shrink-0 items-center gap-1">
+    <span className="text-xs font-medium text-gray-600" aria-hidden="true">{tx("Show:")}</span>
+    <div className="inline-flex shrink-0 rounded-md border border-gray-300 bg-white p-0.5" role="radiogroup" aria-label={tx("Show lines")} title={tx("Which lines the list shows. It doesn't change what you hear.")}>
       {opts.map(([id, label]) => (
         <button key={id} type="button" role="radio" aria-checked={value === id} onClick={() => onChange(id)}
           className={`rounded px-2 py-1 text-xs font-medium ${value === id ? "bg-gray-900 text-white" : "text-gray-700 hover:bg-gray-100"}`}>
           {label}
         </button>
       ))}
+    </div>
     </div>
   );
 }

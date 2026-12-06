@@ -355,13 +355,34 @@ async function run() {
     if (editorWider > 1) throw new Error(`On a phone the editor is wider than the screen (by ${editorWider} px)`);
     if (await page.getByTestId("account-bar").isVisible()) throw new Error("On a phone the account bar should be folded into its button");
     await page.addStyleTag({ content: "ol[tabindex='-1'].fixed { display: none !important; }" }); // hide toasts for the close-up
-    await feature(page.locator("div.sticky").first(), "phone-editor-header.png");
+    await feature(page.locator("div.sticky.z-50").first(), "phone-editor-header.png");
+    // iPhone fixes (PR 67): the video can be folded away on a phone, and it comes back.
+    const fold = page.getByTestId("video-fold");
+    await feature(fold.locator("xpath=.."), "phone-video-fold.png");
+    const videoH = () => page.locator("video").first().evaluate((v) => Math.round((v.closest("[data-panel]") ?? v).getBoundingClientRect().height));
+    const before = await videoH();
+    await fold.click();
+    await page.waitForTimeout(400);
+    const folded = await videoH();
+    log("phone: video panel height", before, "→ folded", folded);
+    if (!(folded < before / 4)) throw new Error(`Hide video didn't fold the video (${before} → ${folded} px)`);
+    await fold.click();
+    await page.waitForTimeout(400);
+    if ((await videoH()) < before / 2) throw new Error("Show video didn't bring the video back");
     await page.goto(BASE + "/");
     await page.getByRole("button", { name: /^Cast for Tears of Steel/ }).waitFor({ timeout: 30_000 });
     const homeWider = await wider();
     log("phone: home wider than the screen by", homeWider, "px");
     if (homeWider > 1) throw new Error(`On a phone the home page is wider than the screen (by ${homeWider} px)`);
     await page.screenshot({ path: path.join(OUT, "feature-phone-home-header.png"), clip: { x: 0, y: 0, width: 390, height: 120 } });
+    // The brand stripe stays on top while the page scrolls (PR 67).
+    const stripeTop = await page.evaluate(async () => {
+      window.scrollTo(0, 600); await new Promise((r) => setTimeout(r, 200));
+      const t = document.querySelector(".brand-stripe")?.getBoundingClientRect().top ?? 999;
+      window.scrollTo(0, 0); return Math.round(t);
+    });
+    log("phone: brand stripe top after scrolling", stripeTop);
+    if (stripeTop !== 0) throw new Error(`The brand stripe scrolled away (top ${stripeTop} px)`);
     await feature(page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }), "phone-library-card.png");
     // Sound choice on the card (owner, Dec 6, 2026): Original / +AD / AD only; the last two open after Finalize.
     const tosCard = page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first();

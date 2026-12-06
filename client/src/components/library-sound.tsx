@@ -13,6 +13,7 @@
  * original at full volume there. The voice-over is unlocked inside the tap on a
  * choice, so iOS lets it start when the video plays.
  */
+import { useUnlockOnTap } from "@/lib/voice-player";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Info, Loader2, SlidersHorizontal } from "lucide-react";
@@ -37,6 +38,8 @@ export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: R
   const [mode, setMode] = useState<SoundMode>(() => (localStorage.getItem(`${STORE}-${fileId}`) as SoundMode) || "original");
   const [mixer, setMixer] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
+  // iPhones: the voice-over may start later by itself only once a tap has unlocked it.
+  useUnlockOnTap(audio);
   // +AD and AD only: finalized, and the track built from the script as it is now.
   const ad = info.data?.built && info.data.ready ? info.data : null;
   const synced = ad && !mixer; // the mixer plays the voice-over itself

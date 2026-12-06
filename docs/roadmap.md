@@ -1246,6 +1246,13 @@ In this order (the first two block real review work on a phone):
    - **Library:** Original / +AD / AD only show under every video; +AD and AD only are greyed with a note and three steps to make it ready until the project is finalized and its track built. Then **Mixer** opens the editor's stem player (mute, solo, volume per lane) under the card.
    - **Decision (owner confirmed Dec 6, 2026; may revisit after beta feedback):** Fix keeps an approved or locked line's status because only its start moves by under 0.5 s and the take is the same; a normal move still sends it back to review. The lead-in is 0.5 s; tune it in `shared/constants.ts`.
    - **Next:** iPhone audio unlock for the mixer (iOS needs a tap before the voice-over can play), and keep AD tracks in S3 so a restart doesn't rebuild them.
+9. **Items 1–6 built in PR 67 (Dec 6, 2026; check on a real iPhone):**
+   - **One voice player** (`client/src/lib/voice-player.ts`) for line Play, Listen and takes. It is "unlocked" inside the tap (a tiny silent sound) so iOS lets the voice start once it has downloaded; starting one voice stops any other, so two never sound together. The editor video, the Library card and the mixer are unlocked the same way (a muted start and pause inside the first tap).
+   - **Phones:** the video sits at the top at full width, sized to fit (no drag bar), with **Hide video / Show video** above it; the choice is remembered on that phone.
+   - **"Show:"** before Both / Dialogue / AD, with a tip that it doesn't change the sound; the mixer's radio says **Sound**.
+   - **AD only** in the player's captions menu (descriptions without the dialogue).
+   - **Brand stripe** stays on top while a page scrolls (the editor header now sits just under it instead of covering it).
+   - **Next:** a sound choice right by the editor's player (Original / +AD / AD only, like the Library), if the "Show:" label isn't enough in the beta.
 
 ### Screen sizes and mobile (planned Dec 5, 2026)
 - **Step 1 (done):** a drag bar between the script and the video (remembered per browser, double-click resets, arrow keys work). The toolbar toggles moved into a Settings menu, the SRT and JSON exports into a More exports menu, and line buttons wrap instead of being cut off.

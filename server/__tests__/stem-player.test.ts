@@ -92,6 +92,9 @@ describe("editor video subtitles", () => {
     expect(captionAt(lines, 6, "dialogue")).toBeNull();
     expect(captionAt(lines, 6, "all")).toEqual({ kind: "ad", text: "[Mara lights the lamp.]" });
     expect(captionAt(lines, 6, "all", { "2": "Mara lights it." })).toEqual({ kind: "ad", text: "[Mara lights it.]" });
+    // AD only: descriptions without the dialogue (owner, Dec 6, 2026).
+    expect(captionAt(lines, 1, "ad")).toBeNull();
+    expect(captionAt(lines, 6, "ad")).toEqual({ kind: "ad", text: "[Mara lights the lamp.]" });
   });
 });
 

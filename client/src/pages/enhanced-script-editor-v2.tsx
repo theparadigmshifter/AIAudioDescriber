@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown, RotateCcw, RotateCw, Captions, BadgeCheck, Sparkles, Loader2 } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown, ChevronUp, RotateCcw, RotateCw, Captions, BadgeCheck, Sparkles, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
@@ -67,6 +67,7 @@ import { LineTiming } from "@/components/line-timing";
 import { DescribedAudioDialog } from "@/components/described-audio-dialog";
 import { FinalExportDialog } from "@/components/final-export-dialog";
 import { FinalizeButton } from "@/components/finalize-button";
+import { loadVoice, unlockMedia, unlockVoice, playVoice } from "@/lib/voice-player";
 import { DownloadError, saveBlob } from "@/lib/download";
 import type { TimedRow } from "@shared/retime";
 import { activeJob, cancelJob, followJob, JobStartError, startJob, useAlive } from "@/lib/jobs";
@@ -273,6 +274,24 @@ function EditorScreen() {
     m.addEventListener?.("change", on);
     return () => m.removeEventListener?.("change", on);
   }, []);
+  // Phones (owner's iPhone test, Dec 6, 2026): the video sits at the top at full width, sized to fit
+  // exactly (no drag bar), with Hide video / Show video to fold it to a slim bar. Remembered.
+  const [videoFolded, setVideoFolded] = useState(() => typeof localStorage !== "undefined" && localStorage.getItem("narratecue-phone-video") === "folded");
+  useEffect(() => { localStorage.setItem("narratecue-phone-video", videoFolded ? "folded" : "open"); }, [videoFolded]);
+  useEffect(() => {
+    if (!narrow) return;
+    const fit = () => {
+      const group = window.innerHeight - headerHeight;
+      if (group <= 0) return;
+      const barPx = 40; // the Hide video bar
+      const videoPx = videoFolded ? 0 : (window.innerWidth - 32) * 9 / 16 + 32;
+      const pct = Math.min(60, Math.max(5, ((barPx + videoPx) / group) * 100));
+      videoPanelRef.current?.resize(pct);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [narrow, videoFolded, headerHeight]);
   // The line whose voice-over is being made for Play (the first play of a line takes a few seconds).
   const [voicingId, setVoicingId] = useState<string | number | null>(null);
   const preview = useRef<{ stop: () => void } | null>(null);
@@ -286,18 +305,20 @@ function EditorScreen() {
     const video = videoRef.current;
     if (!video) return;
     stopPreview();
+    // iPhones: start the voice player and the video inside this tap, so they may play once the voice has loaded.
+    unlockVoice();
+    const videoUnlocked = unlockMedia(video);
     const edited = (segmentTexts as Record<string, string | undefined>)[String(segment.id)];
     const words = (edited ?? segment.description ?? '').trim();
     let voice: HTMLAudioElement | null = null;
-    let voiceUrl: string | null = null;
+    let releaseVoice: (() => void) | null = null;
     let cancelled = false;
     let frame = 0;
     const originalVolume = video.volume;
     const stop = () => {
       cancelled = true;
       cancelAnimationFrame(frame);
-      voice?.pause();
-      if (voiceUrl) URL.revokeObjectURL(voiceUrl);
+      releaseVoice?.();
       video.volume = originalVolume;
       video.pause();
       delete video.dataset.preview;
@@ -351,13 +372,13 @@ function EditorScreen() {
           const madeId = Number(response.headers.get('X-Take-Id'));
           if (Number.isFinite(madeId) && madeId > 0) takeCache.put(madeId, blob);
         }
-        voiceUrl = URL.createObjectURL(blob);
-        voice = new Audio(voiceUrl);
-        await new Promise<void>((resolve, reject) => {
-          voice!.onloadedmetadata = () => resolve();
-          voice!.onerror = () => reject(new Error('Could not load the voice-over'));
-        });
+        if (cancelled) return;
+        // The one voice player: another voice starting (a take, Listen) stops this preview.
+        const loaded = await loadVoice(blob, () => { stop(); preview.current = null; });
+        voice = loaded.audio;
+        releaseVoice = loaded.release;
       }
+      await videoUnlocked;
       if (cancelled) return;
       const voiceMs = voice && Number.isFinite(voice.duration) ? Math.round(voice.duration * 1000) : null;
       const plan = previewPlan(Math.round(segment.startTime * 1000), Math.round(segment.endTime * 1000), voiceMs, playRoll, videoMs);
@@ -614,6 +635,8 @@ function EditorScreen() {
   const lineText = (segment: ScriptSegment) =>
     (segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '';
   const listenToSegment = async (segment: ScriptSegment, take: { baseSpeed?: number; voice?: string } = {}) => {
+    stopPreview();
+    unlockVoice(); // inside the tap, for iPhones; stops any other voice
     setListeningId(segment.id);
     try {
       const edited = (segmentTexts as Record<string, string | undefined>)[String(segment.id)];
@@ -627,10 +650,7 @@ function EditorScreen() {
         throw new Error(err.error || 'Could not render this line');
       }
       const h = (name: string) => response.headers.get(name) || '';
-      const audioUrl = URL.createObjectURL(await response.blob());
-      const audio = new Audio(audioUrl);
-      audio.onended = () => URL.revokeObjectURL(audioUrl);
-      await audio.play();
+      await playVoice(await response.blob());
 
       setLastTake(prev => ({ ...prev, [String(segment.id)]: { baseSpeed: Number(h('X-Base-Speed') || 1), voice: h('X-Voice') } }));
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}/segments/${segment.id}/takes`] });
@@ -961,7 +981,7 @@ function EditorScreen() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Clean Header */}
-      <div ref={headerRef} className="sticky top-0 z-50 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200 dark:border-gray-700 shadow-sm">
+      <div ref={headerRef} className="sticky top-1.5 z-50 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200 dark:border-gray-700 shadow-sm">
         <div className="max-w-full px-3 md:px-6">
           {/* On a phone the toolbar gets a full-width row of its own under the name (owner, Dec 6, 2026). */}
           <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-x-4 md:h-14">
@@ -1581,16 +1601,26 @@ function EditorScreen() {
         </ResizablePanel>
 
         <ResizableHandle
-          withHandle
-          className={`${narrow ? "h-2" : "w-1.5"} bg-gray-200 hover:bg-blue-300 focus-visible:bg-blue-400 dark:bg-gray-700 transition-colors`}
+          withHandle={!narrow}
+          disabled={narrow}
+          className={`${narrow ? "h-px" : "w-1.5"} bg-gray-200 hover:bg-blue-300 focus-visible:bg-blue-400 dark:bg-gray-700 transition-colors`}
           aria-label={tx("Resize the video panel. Use the arrow keys, or double-click to reset.")}
           title={tx("Drag to resize the video. Double-click to reset.")}
           onDoubleClick={() => videoPanelRef.current?.resize(100 - EDITOR_LAYOUT.scriptPct)}
         />
 
-        <ResizablePanel id="video" order={2} ref={videoPanelRef} defaultSize={100 - EDITOR_LAYOUT.scriptPct} minSize={18} maxSize={60} className="bg-white dark:bg-gray-900 flex flex-col overflow-y-auto">
-          {/* Video Player - Fixed Position */}
-          <div className="flex-shrink-0 p-4">
+        <ResizablePanel id="video" order={2} ref={videoPanelRef} defaultSize={100 - EDITOR_LAYOUT.scriptPct} minSize={narrow ? 5 : 18} maxSize={60} className="bg-white dark:bg-gray-900 flex flex-col overflow-y-auto">
+          {narrow && (
+            <div className="flex h-10 shrink-0 items-center justify-end border-b border-gray-200 px-3 dark:border-gray-700">
+              <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" aria-expanded={!videoFolded} data-testid="video-fold"
+                onClick={() => setVideoFolded((f) => !f)}>
+                {videoFolded ? <ChevronDown className="mr-1 h-4 w-4" aria-hidden="true" /> : <ChevronUp className="mr-1 h-4 w-4" aria-hidden="true" />}
+                {videoFolded ? tx("Show video") : tx("Hide video")}
+              </Button>
+            </div>
+          )}
+          {/* Video Player - Fixed Position (folded on a phone: still plays, just out of sight) */}
+          <div className={`flex-shrink-0 ${narrow ? "px-4 pb-4 pt-2" : "p-4"} ${narrow && videoFolded ? "h-0 overflow-hidden !p-0" : ""}`}>
             <Card className="overflow-hidden shadow-lg">
               <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
                 {videoSrc ? (
@@ -1694,6 +1724,7 @@ function EditorScreen() {
                           <option value="off" className="text-black">{tx("Off")}</option>
                           <option value="dialogue" className="text-black">{tx("Dialogue")}</option>
                           <option value="all" className="text-black">{tx("Dialogue + AD")}</option>
+                          <option value="ad" className="text-black">{tx("AD only")}</option>
                         </select>
                       </label>
                       <select

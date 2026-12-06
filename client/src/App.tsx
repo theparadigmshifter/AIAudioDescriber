@@ -31,8 +31,8 @@ function App() {
       <TooltipProvider>
         <Toaster />
         <UpdateNotice />
-        {/* The four-colour brand stripe across the top of every page */}
-        <div className="brand-stripe h-1.5 w-full" aria-hidden="true" />
+        {/* The four-colour brand stripe across the top of every page; it stays on top while the page scrolls (owner's iPhone test, Dec 6, 2026) */}
+        <div className="brand-stripe sticky top-0 z-40 h-1.5 w-full" aria-hidden="true" />
         <AuthGate key={i18n.resolvedLanguage}>
           <Router />
         </AuthGate>
