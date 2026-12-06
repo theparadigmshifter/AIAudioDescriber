@@ -220,6 +220,7 @@ Library welcome text, competitor review/export screens, founder LinkedIn
 plan, translation + Spanish/LatAm (start in Spain, then Mexico), a
 12-slide partner deck (VP confirmed by the owner; slides now generic and narrated, `docs/marketing/deck/`),
 and export specs. All agent output still needs fact-checking before use.
+Task 023 (Dec 6): market numbers and worst/base/best projections for both routes, `docs/marketing/2026-12-06-023-*` (year one: independent $0 / $7.6k / $44.5k received; employer $0 / $3.6k licence / $13k raise; base break-even around week 21–22). Start with caption and localization vendors that already sell AD.
 
 ## The most important finding: the generator never sees the picture
 
