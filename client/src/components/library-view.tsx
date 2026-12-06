@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText, Clapperboard } from "lucide-react";
+import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText, Clapperboard, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
@@ -342,6 +342,14 @@ export function LibraryView() {
                   {tx("Open editor")}
                 </Button>
               </Link>
+              {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
+                <Link href={`/enhanced-script-editor/${file.id}?auto=1`}>
+                  <Button size="sm" variant="outline" className="w-full border-purple-300 text-purple-800 hover:bg-purple-50" title={tx("Draft every empty gap, voice every line and build the AD track, in one go.")} aria-label={tx("Auto for {{filename}}", { filename: file.filename })}>
+                    <Sparkles className="w-4 h-4 mr-1" aria-hidden="true" />
+                    {tx("Auto")}
+                  </Button>
+                </Link>
+              )}
               <div className="flex gap-2">
                 {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
                   <Button size="sm" variant="outline" className="flex-1" onClick={() => setCastFor(file.id)} title={tx("Name the people shown in the video.")} aria-label={tx("Cast for {{filename}}", { filename: file.filename })}>

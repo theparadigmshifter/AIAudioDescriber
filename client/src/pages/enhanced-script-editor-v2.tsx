@@ -1,4 +1,5 @@
 import { StemPlayer } from "@/components/stem-player";
+import { AutoDialog, AutoProgress, useAutoRun } from "@/components/auto-run";
 import { useState, useRef, useEffect } from "react";
 import { friendlyError } from "@shared/friendly-error";
 import { useParams, Link } from "wouter";
@@ -9,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown, RotateCcw, RotateCw, Captions, BadgeCheck } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown, RotateCcw, RotateCw, Captions, BadgeCheck, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
@@ -128,6 +129,17 @@ export default function EnhancedScriptEditorV2() {
   const [selectedSegmentForAI, setSelectedSegmentForAI] = useState<ScriptSegment | null>(null);
   // The Cast window (names, pictures, merging). Opened from the toolbar, the approvals bar, or the Library (?cast=1).
   const [castOpen, setCastOpen] = useState(() => new URLSearchParams(window.location.search).get("cast") === "1");
+  // Auto: when it finishes, the player switches to the AD version and plays (remounted so it reads the new track).
+  const [stemKey, setStemKey] = useState(0);
+  const auto = useAutoRun(fileId, {
+    openCast: () => setCastOpen(true),
+    onFinished: () => {
+      localStorage.setItem("narratecue-stems-master", "ad");
+      setStemKey((k) => k + 1);
+      const v = videoRef.current;
+      if (v) { v.currentTime = 0; v.play().catch(() => {}); }
+    },
+  });
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
   /** Short gaps the writer chose to open (they are folded by default). */
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
@@ -851,6 +863,17 @@ export default function EnhancedScriptEditorV2() {
             
             <ToolbarScroller className="flex-1 ml-4">
               <Button
+                size="sm"
+                onClick={() => auto.setDialogOpen(true)}
+                disabled={auto.running || drafting}
+                title={tx("Draft every empty gap, voice every line and build the AD track, in one go.")}
+                className="text-sm bg-purple-600 hover:bg-purple-700 text-white"
+              >
+                <Sparkles className="h-4 w-4 mr-1.5" aria-hidden="true" />
+                {tx("Auto")}
+              </Button>
+
+              <Button
                 variant="outline"
                 size="sm"
                 onClick={generateADSegments}
@@ -1541,7 +1564,9 @@ export default function EnhancedScriptEditorV2() {
               onSetClock={() => setClockOpen(true)}
             />
             <ProjectClockDialog fileId={fileId} filename={fileData?.filename} clock={fileData ?? {}} open={clockOpen} onOpenChange={setClockOpen} />
-            <StemPlayer videoRef={videoRef} fileId={fileId} />
+            <AutoProgress auto={auto} />
+            <AutoDialog auto={auto} />
+            <StemPlayer key={stemKey} videoRef={videoRef} fileId={fileId} />
           </div>
           
           {/* Video Info Panel */}

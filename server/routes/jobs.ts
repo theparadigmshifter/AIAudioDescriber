@@ -8,6 +8,10 @@ import { viewerOf } from "../auth/project-access";
 import { AiLimitError, checkAiAllowance } from "../services/ai-guard";
 import { DraftError, assertReady } from "../services/gap-describer";
 import { jobView, type JobRunner } from "../services/jobs";
+import { getOrCreateScript } from "../services/script-store";
+import { getReadiness } from "../services/readiness";
+import { estimateDraftsUsd } from "../config/ai-models";
+import type { AutoInput } from "@shared/jobs";
 
 export function registerJobRoutes(app: express.Application, storage: IStorage, runner: Pick<JobRunner, "enqueue">) {
   const jobOf = async (req: Request) => {
@@ -55,6 +59,41 @@ export function registerJobRoutes(app: express.Application, storage: IStorage, r
     const { job, created } = await runner.enqueue({
       fileId, kind: "draft_all", userId: viewer?.userId ?? null, byOwner: !!viewer?.owner, input: ids ? { segmentIds: ids } : null,
     });
+    res.status(created ? 202 : 200).json({ job: jobView(job), alreadyRunning: !created });
+  });
+
+  // Auto, before it starts: what it will do, the estimated AI cost, and what blocks it.
+  app.get("/api/files/:id/auto/estimate", async (req: Request, res: Response) => {
+    const fileId = parseInt(req.params.id);
+    const file = await storage.getFile(fileId);
+    const rows = file ? await getOrCreateScript(fileId) : null;
+    const readiness = await getReadiness(fileId);
+    if (!file || rows === null || !readiness) return res.status(404).json({ error: "File not found" });
+    const toDraft = rows.filter((r) => r.type === "ad" && !r.description.trim()).length;
+    const withWords = rows.filter((r) => r.type === "ad" && r.description.trim()).length;
+    res.json({
+      toDraft, withWords, estimatedUsd: estimateDraftsUsd(toDraft, file.aiTier),
+      ready: readiness.ready, castApproved: readiness.cast.approved, blockers: readiness.blockers,
+    });
+  });
+
+  // Auto: draft every empty gap, voice every line, build the AD track (one job; can be stopped).
+  app.post("/api/files/:id/jobs/auto", async (req: Request, res: Response) => {
+    const fileId = parseInt(req.params.id);
+    const rows = await getOrCreateScript(fileId);
+    if (rows === null) return res.status(404).json({ error: "File not found" });
+    const toDraft = rows.filter((r) => r.type === "ad" && !r.description.trim()).length;
+    const viewer = viewerOf(req);
+    try {
+      await assertReady(fileId);
+      if (toDraft > 0) await checkAiAllowance({ storage, userId: viewer?.userId ?? null, owner: !!viewer?.owner, fileId, kind: "draft" });
+    } catch (e) {
+      if (e instanceof AiLimitError) return res.status(e.status).json({ error: e.message, limit: true });
+      if (e instanceof DraftError) return res.status(e.status).json({ error: e.message, blockers: e.blockers });
+      throw e;
+    }
+    const input: AutoInput = { toDraft };
+    const { job, created } = await runner.enqueue({ fileId, kind: "auto", userId: viewer?.userId ?? null, byOwner: !!viewer?.owner, input });
     res.status(created ? 202 : 200).json({ job: jobView(job), alreadyRunning: !created });
   });
 }

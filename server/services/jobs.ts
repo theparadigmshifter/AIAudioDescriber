@@ -47,7 +47,7 @@ export function jobView(j: Job): JobView {
   return {
     id: j.id, fileId: j.fileId, kind: j.kind as JobKind, status: j.status as JobView["status"],
     progressDone: j.progressDone, progressTotal: j.progressTotal, attempts: j.attempts,
-    cancelRequested: j.cancelRequested, error: j.error, result: j.result ?? null,
+    cancelRequested: j.cancelRequested, error: j.error, result: j.result ?? null, input: j.input ?? null,
     createdAt: j.createdAt.toISOString(), startedAt: j.startedAt?.toISOString() ?? null, finishedAt: j.finishedAt?.toISOString() ?? null,
   };
 }

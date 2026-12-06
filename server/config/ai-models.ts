@@ -103,3 +103,17 @@ export function estimateTranscriptionUsd(engine: string, audioMs: number): numbe
   const perMinute = TRANSCRIPTION_USD_PER_MINUTE[engine];
   return perMinute === undefined ? null : (audioMs / 60_000) * perMinute;
 }
+
+/**
+ * A rough size of one description draft (a few video frames, the dialogue
+ * around the gap, the cast; a one-line answer), for estimates shown before a
+ * run. The ledger records the real cost of each call.
+ */
+export const DRAFT_TOKENS_ESTIMATE = { input: 6_500, output: 200 } as const;
+
+/** Estimated cost of drafting `count` gaps for a project with this setting. Null if the model has no price on file. */
+export function estimateDraftsUsd(count: number, tier: ClaudeTier | string | null | undefined): number | null {
+  const model = AI_MODELS.descriptionProvider === "openai" ? AI_MODELS.chat : AI_MODELS.claudeFor(tier);
+  const one = estimateCostUsd(model, DRAFT_TOKENS_ESTIMATE.input, DRAFT_TOKENS_ESTIMATE.output);
+  return one === null ? null : one * count;
+}
