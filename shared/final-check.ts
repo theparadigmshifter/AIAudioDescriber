@@ -10,11 +10,14 @@
  *   the speaking-rate estimate.
  * - No open review comments.
  * - A line that runs into dialogue is a warning, never a block.
+ * - No description starts before the lead-in (LEAD_IN_MS), so its voice isn't
+ *   clipped when a player starts (audio exports; owner, Dec 6, 2026).
  * - Empty description slots (gaps nobody wrote for) are not lines; they are skipped.
  * Times are milliseconds from the video's first frame.
  */
 import { asLineStatus } from "./line-review";
 import { lineFit, type TimedRow } from "./retime";
+import { LEAD_IN_MS } from "./constants";
 
 export interface CheckRow extends TimedRow {
   lockedTakeId?: number | null;
@@ -31,7 +34,7 @@ export interface CheckFacts {
 }
 
 export type CheckCode =
-  | "no_lines" | "not_approved" | "not_locked" | "take_missing" | "too_long" | "open_comments" | "runs_into_dialogue";
+  | "no_lines" | "not_approved" | "not_locked" | "take_missing" | "too_long" | "open_comments" | "runs_into_dialogue" | "starts_too_early";
 
 export interface CheckItem {
   code: CheckCode;
@@ -76,6 +79,10 @@ export function finalCheck(rows: CheckRow[], facts: CheckFacts): FinalCheck {
       items.push({ ...at, code: "not_locked", severity: "block", audioOnly: true, message: "Approved, but its take isn't locked: listen, then lock it." });
     } else if (!facts.lockedTakes[r.id]) {
       items.push({ ...at, code: "take_missing", severity: "block", audioOnly: true, message: "Locked, but its take is gone: unlock, listen, and lock it again." });
+    }
+    if (r.startMs < LEAD_IN_MS) {
+      items.push({ ...at, code: "starts_too_early", severity: "block", audioOnly: true,
+        message: `Starts in the first ${s1(LEAD_IN_MS)} s: move it later so its voice isn't cut off on play.`, values: { s: s1(LEAD_IN_MS) } });
     }
     const fit = lineFit(r, rows, facts.takeMs[r.id] ?? null);
     if (fit.spareMs !== null && fit.spareMs < 0) {

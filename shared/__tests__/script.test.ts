@@ -45,7 +45,7 @@ describe("buildScriptFromTranscript", () => {
     const slots = rows.filter((r) => r.type === "ad").map((r) => [r.startMs, r.endMs]);
     // 0-1.2 s opening (usable), 3.7-4.0 (0.3 s, too short), 6.1-9.35 (usable)
     expect(slots).toEqual([
-      [0, 1200],
+      [500, 1200], // the opening slot starts after the 0.5 s lead-in
       [6100, 9350],
     ]);
   });
@@ -101,7 +101,7 @@ describe("buildScriptFromTranscript", () => {
   test("an empty transcript with a known length is one big slot", () => {
     const rows = buildScriptFromTranscript(1, [], { totalSeconds: 30 });
     expect(rows).toHaveLength(1);
-    expect([rows[0].startMs, rows[0].endMs]).toEqual([0, 30000]);
+    expect([rows[0].startMs, rows[0].endMs]).toEqual([500, 30000]);
   });
 });
 
@@ -110,11 +110,11 @@ describe("toEditorSegment", () => {
     const rows = asRows(buildScriptFromTranscript(1, [{ start: 3.05, end: 4, text: "Hi" }]));
     const slot = toEditorSegment(rows[0]);
     expect(slot.type).toBe("ad");
-    expect(slot.startTime).toBe(0);
+    expect(slot.startTime).toBe(0.5);
     expect(slot.endTime).toBe(3.05);
-    expect(slot.duration).toBe(3.05);
+    expect(slot.duration).toBe(2.55);
     expect(slot.canAddAI).toBe(true);
-    expect(slot.maxChars).toBe(42); // (3.05 - 0.2) s x 15 = 42.75 -> 42
+    expect(slot.maxChars).toBe(35); // (2.55 - 0.2) s x 15 = 35.25 -> 35
     const line = toEditorSegment(rows[1]);
     expect(line.text).toBe("Hi");
     expect(line.maxChars).toBeUndefined();
@@ -141,14 +141,14 @@ describe("SRT export", () => {
 
   test("AD-only file holds just the written descriptions", () => {
     expect(buildSrt(rows, "ad")).toBe(
-      "1\n00:00:00,000 --> 00:00:02,500\nA dim kitchen at night.\n\n" +
+      "1\n00:00:00,500 --> 00:00:02,500\nA dim kitchen at night.\n\n" +
       "2\n00:00:04,250 --> 00:00:06,000\nAna turns to the door.\n",
     );
   });
 
   test("full file interleaves dialogue and descriptions in time order", () => {
     expect(buildSrt(rows, "full")).toBe(
-      "1\n00:00:00,000 --> 00:00:02,500\n[AD] A dim kitchen at night.\n\n" +
+      "1\n00:00:00,500 --> 00:00:02,500\n[AD] A dim kitchen at night.\n\n" +
       "2\n00:00:02,500 --> 00:00:04,250\nAna: Hello.\n\n" +
       "3\n00:00:04,250 --> 00:00:06,000\n[AD] Ana turns to the door.\n\n" +
       "4\n00:00:06,000 --> 00:00:07,000\nHi.\n",
@@ -160,7 +160,7 @@ describe("SRT export", () => {
     withAmp[2].description = "Ana & Leo <whisper>.";
     expect(buildWebVttDescriptions(withAmp)).toBe(
       "WEBVTT\n\n" +
-      "1\n00:00:00.000 --> 00:00:02.500\nA dim kitchen at night.\n\n" +
+      "1\n00:00:00.500 --> 00:00:02.500\nA dim kitchen at night.\n\n" +
       "2\n00:00:04.250 --> 00:00:06.000\nAna &amp; Leo &lt;whisper&gt;.\n",
     );
   });

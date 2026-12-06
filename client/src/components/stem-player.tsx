@@ -6,6 +6,10 @@
  * video comes from another site, so it cannot be routed through Web Audio).
  * The voice-over is one track the server builds (a background job) when Refresh is clicked; it
  * plays in an <audio> element kept in step with the video.
+ *
+ * In the Library (`library`, owner Dec 6, 2026) it opens as a mixer under a
+ * finalized project's video: the same lanes, without Build or Refresh (Finalize
+ * builds the track) and without its own Play choice (the card's sound buttons).
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -97,13 +101,14 @@ function Placeholder({ text }: { text: string }) {
   );
 }
 
-export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideoElement>; fileId: number }) {
+export function StemPlayer({ videoRef, fileId, library = false }: { videoRef: RefObject<HTMLVideoElement>; fileId: number; library?: boolean }) {
   const queryClient = useQueryClient();
   const audio = useRef<HTMLAudioElement>(null);
   const [lanes, setLanes] = useState(loadLanes);
   const [duck, setDuck] = useState(() => localStorage.getItem(`${STORE}-duck`) !== "off");
   // Master: play the original only, or the original with the AD stem (like the final mix).
-  const [withAd, setWithAd] = useState(() => localStorage.getItem(`${STORE}-master`) !== "original");
+  const [withAdChoice, setWithAd] = useState(() => localStorage.getItem(`${STORE}-master`) !== "original");
+  const withAd = library || withAdChoice;
   const [timeS, setTimeS] = useState(0);
   const [durationS, setDurationS] = useState(0);
   const lastSet = useRef<number | null>(null);
@@ -145,7 +150,7 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
     localStorage.setItem(STORE, JSON.stringify({ program: lanes.program.volume, ad: lanes.ad.volume }));
   }, [lanes.program.volume, lanes.ad.volume]);
   useEffect(() => { localStorage.setItem(`${STORE}-duck`, duck ? "on" : "off"); }, [duck]);
-  useEffect(() => { localStorage.setItem(`${STORE}-master`, withAd ? "ad" : "original"); }, [withAd]);
+  useEffect(() => { localStorage.setItem(`${STORE}-master`, withAdChoice ? "ad" : "original"); }, [withAdChoice]);
 
   // Keep the voice-over in step with the video, and set both volumes.
   const apply = useCallback(() => {
@@ -227,8 +232,8 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
   };
 
   return (
-    <div className="mt-3 space-y-2 rounded-md border border-gray-200 p-2 dark:border-gray-700">
-      <div className="flex items-center gap-2" role="radiogroup" aria-label={tx("Play")}>
+    <div className={`${library ? "mt-2" : "mt-3"} space-y-2 rounded-md border border-gray-200 p-2 dark:border-gray-700`} data-testid={library ? "library-mixer" : undefined}>
+      {!library && <div className="flex items-center gap-2" role="radiogroup" aria-label={tx("Play")}>
         <span className="text-xs text-gray-700 dark:text-gray-300">{tx("Play")}</span>
         <div className="inline-flex overflow-hidden rounded-md border border-gray-300 dark:border-gray-600">
           {([[false, tx("Original only")], [true, tx("With AD")]] as const).map(([value, label]) => (
@@ -245,7 +250,7 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
           ))}
         </div>
         {withAd && !adInfo && <span className="text-[11px] text-gray-500">{tx("Build the AD track below to hear it.")}</span>}
-      </div>
+      </div>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium text-gray-900 dark:text-white">{tx("Stems")}</span>
         <div className="flex items-center gap-3">
@@ -253,10 +258,10 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
             <input type="checkbox" checked={duck} onChange={(e) => setDuck(e.target.checked)} />
             {tx("Duck original under AD")}
           </label>
-          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={refresh.isPending} onClick={() => refresh.mutate()}>
+          {!library && <Button size="sm" variant="outline" className="h-7 text-xs" disabled={refresh.isPending} onClick={() => refresh.mutate()}>
             {refresh.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 h-3 w-3" />}
             {adInfo ? tx("Refresh") : tx("Build AD track")}
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -285,10 +290,10 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
               : tx("The voice-over track could not be built. Try again.")}
         </p>
       )}
-      {!adInfo && !refresh.isPending && buildError === null && (
+      {!library && !adInfo && !refresh.isPending && buildError === null && (
         <p className="text-[11px] text-gray-500">{tx("Click Build AD track to hear the descriptions with the video.")}</p>
       )}
-      {adInfo?.builtAt && (
+      {!library && adInfo?.builtAt && (
         <p className="text-[11px] text-gray-500">
           {tx("Voice-over built {{when}}. Edits show after Refresh.", { when: new Date(adInfo.builtAt).toLocaleString(formatLocale()) })}
         </p>

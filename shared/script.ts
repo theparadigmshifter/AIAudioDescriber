@@ -7,6 +7,7 @@
  */
 import type { InsertScriptSegment, ScriptSegment } from "./schema";
 import { isUsableGap, maxCharsForGap } from "./timing";
+import { LEAD_IN_MS } from "./constants";
 import { asLineStatus } from "./line-review";
 
 export interface TranscriptLine {
@@ -69,7 +70,8 @@ export function buildScriptFromTranscript(
       : [];
 
   const rows: Array<Omit<InsertScriptSegment, "fileId" | "order">> = [];
-  let cursorMs = 0;
+  // The first slot starts after the lead-in, so its voice isn't clipped on play.
+  let cursorMs = LEAD_IN_MS;
   for (const line of dialog) {
     rows.push(...slot(cursorMs, line.startMs));
     rows.push(line);

@@ -280,6 +280,54 @@ async function run() {
       if (after >= before) throw new Error("Approve all approved nothing");
       if (after !== below) throw new Error(`Lines left to review (${after}) should be exactly those below the level (${below})`);
     }
+    // Finalize (owner, Dec 6, 2026): Lock all approved and Fix in the Final export window, then Finalize
+    // in the top bar opens +AD and AD only in the Library. Lines Approve all left are approved here
+    // through the app's own route, as a person would after reviewing them.
+    const pid = projectId.replace("project-", "");
+    let finalized = false;
+    {
+      await page.getByTestId("finalize").click();
+      await page.getByText("Not ready to finalize").first().waitFor({ timeout: 15_000 });
+      await page.getByRole("dialog").waitFor({ timeout: 10_000 }); // Finalize opened Final export with what's left
+      await page.evaluate((id) => fetch(`/api/script/${id}/approve-all`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ min: 0 }) }), pid);
+      await page.getByRole("dialog").getByRole("button", { name: "Check again" }).click();
+      const lockAll = page.getByTestId("lock-all-approved");
+      await lockAll.waitFor({ timeout: 15_000 });
+      await feature(lockAll.locator("xpath=.."), "final-export-lock-all.png");
+      await lockAll.click();
+      await page.getByText(/^\d+ lines? locked$/).first().waitFor({ timeout: 30_000 });
+      const fix = page.getByTestId("fix-lead-in");
+      for (let i = 0; i < 5 && (await fix.count()); i++) {
+        if (i === 0) await feature(fix.first().locator("xpath=.."), "final-export-fix-lead-in.png");
+        await fix.first().click();
+        await page.getByText("Moved to 0.5 s").first().waitFor({ timeout: 15_000 });
+        await page.waitForTimeout(800);
+      }
+      let check = await page.evaluate((id) => fetch(`/api/script/${id}/final-check`, { credentials: "include" }).then((r) => r.json()), pid);
+      log("final check after Lock all approved:", check.readyAudio ? "ready" : check.items.filter((i) => i.severity === "block").map((i) => i.code).join(", "));
+      // Test data only: a demo line that's still too long for its time is emptied (unlocked first), so
+      // the rest of the flow can be checked. A person would shorten it instead.
+      if (!check.readyAudio) {
+        const ids = [...new Set(check.items.filter((i) => i.severity === "block" && i.segmentId).map((i) => i.segmentId))];
+        await page.evaluate(async ({ id, ids }) => {
+          for (const s of ids) {
+            await fetch(`/api/script/${id}/segments/${s}/unlock`, { method: "POST", credentials: "include" });
+            await fetch(`/api/script/${id}/segments/${s}`, { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description: "" }) });
+          }
+        }, { id: pid, ids });
+        check = await page.evaluate((id) => fetch(`/api/script/${id}/final-check`, { credentials: "include" }).then((r) => r.json()), pid);
+        log("after emptying", ids.length, "test line(s):", check.readyAudio ? "ready" : check.items.filter((i) => i.severity === "block").map((i) => i.code).join(", "));
+      }
+      await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+      await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 10_000 });
+      if (check.readyAudio) {
+        await page.getByTestId("finalize").click();
+        await page.getByText("Finalized", { exact: true }).first().waitFor({ timeout: 15_000 });
+        await page.waitForFunction(() => document.querySelector("[data-testid=finalize]")?.getAttribute("aria-pressed") === "true", null, { timeout: 30_000 });
+        await feature(page.getByTestId("finalize"), "finalize-button.png");
+        finalized = true;
+      } else log("not finalized: the Library checks the greyed buttons only");
+    }
     // The video plays in the page on phones, never full screen.
     if (!(await page.locator("video").first().evaluate((v) => v.playsInline))) throw new Error("The editor's video isn't set to play inline");
     // The editor on a phone: video on top, lines below.
@@ -315,16 +363,30 @@ async function run() {
     if (homeWider > 1) throw new Error(`On a phone the home page is wider than the screen (by ${homeWider} px)`);
     await page.screenshot({ path: path.join(OUT, "feature-phone-home-header.png"), clip: { x: 0, y: 0, width: 390, height: 120 } });
     await feature(page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }), "phone-library-card.png");
-    // Sound choice on the card once the AD track is built (owner, Dec 6, 2026): Original / +AD / AD only.
+    // Sound choice on the card (owner, Dec 6, 2026): Original / +AD / AD only; the last two open after Finalize.
     const tosCard = page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first();
     if (await tosCard.locator("video").count()) {
       await tosCard.getByTestId("library-sound").waitFor({ timeout: 30_000 });
-      await tosCard.getByTestId("library-sound-ad_only").click();
-      if (!(await tosCard.locator("video").evaluate((v) => v.muted))) throw new Error("AD only should mute the video's own sound");
-      await tosCard.getByTestId("library-sound-original").click();
-      if (await tosCard.locator("video").evaluate((v) => v.muted)) throw new Error("Original should play the video's own sound");
-      await tosCard.getByTestId("library-sound-with_ad").click();
-      await feature(tosCard.getByTestId("library-sound").locator("xpath=.."), "library-sound-choice.png");
+      if (!finalized) {
+        if (!(await tosCard.getByTestId("library-sound-with_ad").isDisabled())) throw new Error("+AD should be off until the project is finalized");
+        await tosCard.getByTestId("library-sound-not-ready").waitFor({ timeout: 10_000 });
+        await feature(tosCard.getByTestId("library-sound").locator("xpath=.."), "library-sound-not-ready.png");
+      } else {
+        // The track is built again from the locked takes after Finalize.
+        for (let t = 0; t < 120 && (await tosCard.getByTestId("library-sound-ad_only").isDisabled()); t++) await page.waitForTimeout(1000);
+        if (await tosCard.getByTestId("library-sound-ad_only").isDisabled()) throw new Error("+AD and AD only didn't open after Finalize");
+        await tosCard.getByTestId("library-sound-ad_only").click();
+        if (!(await tosCard.locator("video").evaluate((v) => v.muted))) throw new Error("AD only should mute the video's own sound");
+        await tosCard.getByTestId("library-sound-original").click();
+        if (await tosCard.locator("video").evaluate((v) => v.muted)) throw new Error("Original should play the video's own sound");
+        await tosCard.getByTestId("library-sound-with_ad").click();
+        await feature(tosCard.getByTestId("library-sound").locator("xpath=.."), "library-sound-choice.png");
+        await tosCard.getByTestId("library-mixer-toggle").click();
+        await tosCard.getByTestId("library-mixer").waitFor({ timeout: 10_000 });
+        if (await tosCard.getByText("Build AD track").count()) throw new Error("The Library mixer shouldn't offer Build AD track");
+        await feature(tosCard.getByTestId("library-mixer").locator("xpath=.."), "library-mixer.png");
+        await tosCard.getByTestId("library-mixer-toggle").click();
+      }
     } else log("no video preview on the card here: sound choice not checked");
     // Cast, then Auto, then the editor, in that order on the card.
     const order = await page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first().evaluate((card) =>

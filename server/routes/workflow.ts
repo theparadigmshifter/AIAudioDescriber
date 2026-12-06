@@ -13,7 +13,7 @@ import { DraftError, DraftStageError, draftEmptySlots, draftForSlot } from "../s
 import { AiBusyError, AiLimitError, MAX_DRAFT_BATCH, checkAiAllowance, guardDescriber, onceAtATime, type AiKind } from "../services/ai-guard";
 import { viewerOf } from "../auth/project-access";
 import type { Request, Response } from "express";
-import { checkFacts, gateFailure, getFinalCheck, wantsFinal } from "../services/final-check";
+import { checkFacts, fixLeadIn, gateFailure, getFinalCheck, wantsFinal } from "../services/final-check";
 import { draftName, finalCheck } from "@shared/final-check";
 
 export function createWorkflowRoutes(storage: IStorage) {
@@ -224,6 +224,18 @@ export function createWorkflowRoutes(storage: IStorage) {
     } catch (error) {
       if (error instanceof RetimeError) return res.status(error.status).json({ error: error.message, locked: error.status === 409 });
       console.error('[SEGMENT TIMING] Error:', error);
+      res.status(500).json({ error: 'Failed to move the line' });
+    }
+  });
+
+  // Final export "Fix" for a line inside the lead-in: moves its In to 0.5 s, keeps its status.
+  router.post('/script/:fileId/segments/:segmentId/lead-in', async (req, res) => {
+    try {
+      const out = await fixLeadIn(parseInt(req.params.fileId), parseInt(req.params.segmentId));
+      if (!out.ok) return res.status(out.status).json({ error: out.error });
+      res.json({ success: true, segment: toEditorSegment(out.segment) });
+    } catch (error) {
+      console.error('[LEAD-IN] Error:', error);
       res.status(500).json({ error: 'Failed to move the line' });
     }
   });

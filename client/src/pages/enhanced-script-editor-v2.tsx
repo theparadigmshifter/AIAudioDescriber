@@ -66,6 +66,7 @@ import { TimecodePanel } from "@/components/timecode-panel";
 import { LineTiming } from "@/components/line-timing";
 import { DescribedAudioDialog } from "@/components/described-audio-dialog";
 import { FinalExportDialog } from "@/components/final-export-dialog";
+import { FinalizeButton } from "@/components/finalize-button";
 import { DownloadError, saveBlob } from "@/lib/download";
 import type { TimedRow } from "@shared/retime";
 import { activeJob, cancelJob, followJob, JobStartError, startJob, useAlive } from "@/lib/jobs";
@@ -189,7 +190,7 @@ function EditorScreen() {
   const [showExportPanel, setShowExportPanel] = useState(false);
   const scriptContainerRef = useRef<HTMLDivElement>(null);
 
-  const { data: scriptData, isLoading } = useQuery<ScriptData>({
+  const { data: scriptData, isLoading, dataUpdatedAt: scriptUpdatedAt } = useQuery<ScriptData>({
     queryKey: [`/api/script/${fileId}`],
     enabled: fileId > 0,
   });
@@ -1034,6 +1035,7 @@ function EditorScreen() {
                   <BadgeCheck className="h-4 w-4 mr-1.5" aria-hidden="true" />
                   {tx("Final export")}
                 </Button>
+                <FinalizeButton fileId={fileId} scriptVersion={scriptUpdatedAt} onNotReady={() => setFinalOpen(true)} />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm" className="text-sm mr-2">

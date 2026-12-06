@@ -3,10 +3,13 @@
  * delivered, with Go to line, and the Final downloads once it passes.
  * Working exports (More exports, Download project) stay free and are named DRAFT.
  * Rules: shared/final-check.ts. A line that runs into dialogue only warns.
+ * One-click helpers (owner, Dec 6, 2026): "Lock all approved" locks approved
+ * lines with the take of their words; "Fix" moves a line out of the first
+ * 0.5 s (the lead-in) without changing its words or status.
  */
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, CircleAlert, Download, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleAlert, Download, Loader2, Lock, MoveRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -30,6 +33,7 @@ function itemText(i: CheckItem): string {
     case "too_long": return v.measured ? tx("Its take is {{s}} s longer than its time.", { s: v.s }) : tx("About {{s}} s too long for its time (estimated).", { s: v.s });
     case "open_comments": return Number(v.n) === 1 ? tx("1 open comment: resolve it.") : tx("{{n}} open comments: resolve them.", { n: v.n });
     case "runs_into_dialogue": return tx("Runs into dialogue by {{s}} s.", { s: v.s });
+    case "starts_too_early": return tx("Starts in the first {{s}} s: move it later so its voice isn't cut off on play.", { s: v.s });
     default: return i.message;
   }
 }
@@ -60,6 +64,47 @@ export function FinalExportDialog({ fileId, open, onOpenChange, basis, openEdits
     queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}/ad-track/info`] }),
   ]);
 
+  // A change to lines: the editor's list and the checks are read again.
+  const changedLines = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }),
+    recheck(),
+  ]);
+  const post = async (url: string) => {
+    const res = await fetch(url, { method: "POST", credentials: "include" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error ?? `The server answered ${res.status}`);
+    return body;
+  };
+  const lockApproved = async () => {
+    setBusy("lock-all");
+    try {
+      const out: { locked: number; noTake: number } = await post(`/api/script/${fileId}/lock-approved`);
+      toast({
+        title: out.locked === 1 ? tx("1 line locked") : tx("{{n}} lines locked", { n: out.locked }),
+        description: out.noTake > 0
+          ? (out.noTake === 1 ? tx("1 line has no take of its words yet: listen to it, then lock it.") : tx("{{n}} lines have no take of their words yet: listen to them, then lock them.", { n: out.noTake }))
+          : undefined,
+      });
+    } catch (e) {
+      toast({ title: tx("Could not lock the lines"), description: friendlyError(e), variant: "destructive" });
+    } finally {
+      setBusy(null);
+      await changedLines();
+    }
+  };
+  const fixLeadIn = async (segmentId: number) => {
+    setBusy(`lead-in-${segmentId}`);
+    try {
+      await post(`/api/script/${fileId}/segments/${segmentId}/lead-in`);
+      toast({ title: tx("Moved to 0.5 s") });
+    } catch (e) {
+      toast({ title: tx("Could not move the line"), description: friendlyError(e), variant: "destructive" });
+    } finally {
+      setBusy(null);
+      await changedLines();
+    }
+  };
+
   const run = async (id: string, work: () => Promise<string | void>) => {
     setBusy(id);
     try {
@@ -80,11 +125,12 @@ export function FinalExportDialog({ fileId, open, onOpenChange, basis, openEdits
   const warns = data?.items.filter((i) => i.severity === "warn") ?? [];
   const textBlocks = blocks.filter((i) => !i.audioOnly);
   const audioOnly = blocks.filter((i) => i.audioOnly);
+  const notLocked = blocks.filter((i) => i.code === "not_locked").length;
   const q = `final=1&basis=${basis}`;
 
   const row = (i: CheckItem, k: number) => (
-    <li key={`${i.code}-${i.segmentId}-${k}`} className="flex items-start justify-between gap-3 py-1.5">
-      <span className="flex items-start gap-2">
+    <li key={`${i.code}-${i.segmentId}-${k}`} className="flex items-start gap-2 py-1.5">
+      <span className="flex flex-1 items-start gap-2">
         {i.severity === "block"
           ? <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
           : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />}
@@ -94,6 +140,14 @@ export function FinalExportDialog({ fileId, open, onOpenChange, basis, openEdits
           {i.audioOnly && <span className="ml-1 text-xs text-gray-500">{tx("(audio exports only)")}</span>}
         </span>
       </span>
+      {i.code === "starts_too_early" && i.segmentId !== null && (
+        <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-xs" disabled={busy !== null}
+          data-testid="fix-lead-in" onClick={() => fixLeadIn(i.segmentId!)}
+          title={tx("Move its start to 0.5 s. Words, take and status stay as they are.")}>
+          {busy === `lead-in-${i.segmentId}` ? <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" /> : <MoveRight className="mr-1 h-3 w-3" aria-hidden="true" />}
+          {tx("Fix")}
+        </Button>
+      )}
       {i.segmentId !== null && (
         <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-xs"
           onClick={() => { onOpenChange(false); onGoTo(i.segmentId!, i.startMs ?? 0); }}
@@ -137,6 +191,15 @@ export function FinalExportDialog({ fileId, open, onOpenChange, basis, openEdits
                   ? <span className="flex items-center gap-1.5 text-green-700"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{tx("Ready: {{n}} description lines checked.", { n: data.lines })}</span>
                   : blocks.length === 1 ? tx("1 thing to fix before a final export") : tx("{{n}} things to fix before a final export", { n: blocks.length })}
               </h3>
+              {notLocked > 0 && (
+                <div className="my-2 flex flex-wrap items-center gap-2 rounded-md bg-blue-50 p-2 dark:bg-blue-900/20">
+                  <Button type="button" size="sm" className="h-8" disabled={busy !== null} onClick={lockApproved} data-testid="lock-all-approved">
+                    {busy === "lock-all" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />}
+                    {tx("Lock all approved ({{n}})", { n: notLocked })}
+                  </Button>
+                  <span className="text-xs text-gray-600 dark:text-gray-300">{tx("Locks each approved line with the take of its words. Lines without one stay approved.")}</span>
+                </div>
+              )}
               {blocks.length > 0 && <ul className="divide-y divide-gray-100 dark:divide-gray-800">{[...textBlocks, ...audioOnly].map(row)}</ul>}
               {warns.length > 0 && (
                 <>
