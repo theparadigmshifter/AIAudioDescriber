@@ -88,7 +88,7 @@ export function DescribedAudioDialog({ fileId, open, onOpenChange }: { fileId: n
                 <Button asChild size="sm"><a href={`/api/script/${fileId}/described-audio.wav`} download><Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tx("Download WAV (best quality)")}</a></Button>
                 <Button asChild size="sm" variant="outline"><a href={`/api/script/${fileId}/described-audio.mp3`} download><Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tx("Download MP3 (smaller)")}</a></Button>
               </div>
-              <p className="mt-2 text-xs text-gray-500">{tx("Edits made after this show after Make again.")}</p>
+              <p className="mt-2 text-xs text-gray-500">{tx("Edits made after this show after Make again.")} {tx("These downloads are named DRAFT; the delivery copy is in Final export.")}</p>
             </div>
           ) : null}
 

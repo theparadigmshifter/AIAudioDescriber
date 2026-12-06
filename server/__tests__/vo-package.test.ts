@@ -65,7 +65,7 @@ describe("voice-over for mixing", () => {
       const chunks: Buffer[] = []; r.on("data", (c: Buffer) => chunks.push(c)); r.on("end", () => cb(null, Buffer.concat(chunks)));
     });
     expect(res.status).toBe(200);
-    expect(res.headers["content-disposition"]).toMatch(/mix_test_AD_voice-over\.zip/);
+    expect(res.headers["content-disposition"]).toMatch(/mix_test_AD_voice-over - DRAFT\.zip/);
     const files = unzip(res.body as Buffer);
     expect([...files.keys()]).toEqual(expect.arrayContaining(["mix_test_AD_full-track.wav", "lines/001_00-00-01.000.wav", "cue-sheet.csv", "README.txt"]));
     const full = readPcm16Mono(files.get("mix_test_AD_full-track.wav")!);

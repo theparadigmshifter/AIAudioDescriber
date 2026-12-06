@@ -53,7 +53,7 @@ test("mixes the programme with the descriptions at the web level, full length, a
 
     const dl = await request(app).get(`/api/script/${fileId}/described-audio.mp3`);
     expect(dl.status).toBe(200);
-    expect(dl.headers["content-disposition"]).toContain('My Film cut 2 - described audio.mp3');
+    expect(dl.headers["content-disposition"]).toContain('My Film cut 2 - described audio - DRAFT.mp3');
   } finally {
     fs.rmSync(media, { force: true });
   }

@@ -16,6 +16,7 @@ import { getOrCreateScript } from "./script-store";
 import { collectVoLines, programEnd, TrackError, type LineHooks } from "./vo-lines";
 import { localMediaPath } from "./media-store";
 import { mediaStatus } from "@shared/media-retention";
+import { audioFingerprint } from "./final-check";
 
 const DIR = path.join(os.tmpdir(), "narratecue-described");
 const dirOf = (fileId: number) => path.join(DIR, String(fileId));
@@ -33,6 +34,8 @@ export interface DescribedAudioInfo {
   lines: number;
   skipped: number;
   loudness: Loudness;
+  /** The script's audio fingerprint when it was made (a Final download needs it to match). */
+  audioKey?: string;
 }
 
 export function describedAudioInfo(fileId: number): DescribedAudioInfo | null {
@@ -74,7 +77,7 @@ export async function buildDescribedAudio(fileId: number, userId: number | null,
   for (const f of [mix.files.adRaw, mix.files.ad, mix.files.programme]) fs.rmSync(f, { force: true });
   await toMp3(mix.files.mix, path.join(out, "described.mp3"));
   const info: DescribedAudioInfo = {
-    built: true, builtAt: now.toISOString(), durationMs, lines: lines.length, skipped: voiced.length - lines.length, loudness: mix.loudness.mix,
+    built: true, builtAt: now.toISOString(), durationMs, lines: lines.length, skipped: voiced.length - lines.length, loudness: mix.loudness.mix, audioKey: audioFingerprint(rows),
   };
   fs.writeFileSync(infoPath(fileId), JSON.stringify(info));
   await hooks.onLine?.(steps, steps);

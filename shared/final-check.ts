@@ -1,0 +1,119 @@
+/**
+ * The final export check (roadmap H2 item 2): what still stands between a
+ * project and a Final export. Working exports stay free and are named DRAFT;
+ * a Final export needs this check to pass.
+ *
+ * Rules (owner decisions, Dec 6, 2026):
+ * - Every description with words is approved or locked (text exports), and
+ *   locked with its take (audio exports: the final mix uses locked takes only).
+ * - Every line fits its time: the take's real length when there is one, else
+ *   the speaking-rate estimate.
+ * - No open review comments.
+ * - A line that runs into dialogue is a warning, never a block.
+ * - Empty description slots (gaps nobody wrote for) are not lines; they are skipped.
+ * Times are milliseconds from the video's first frame.
+ */
+import { asLineStatus } from "./line-review";
+import { lineFit, type TimedRow } from "./retime";
+
+export interface CheckRow extends TimedRow {
+  lockedTakeId?: number | null;
+}
+
+/** What the server knows about each line's audio and comments. */
+export interface CheckFacts {
+  /** The locked take, by line id (missing: no locked take, or it was deleted). */
+  lockedTakes: Record<number, { id: number; durationMs: number | null }>;
+  /** Length of the take a line would use now (locked, else newest of its words), by line id. */
+  takeMs: Record<number, number | null>;
+  /** Open comments, by line id. */
+  openComments: Record<number, number>;
+}
+
+export type CheckCode =
+  | "no_lines" | "not_approved" | "not_locked" | "take_missing" | "too_long" | "open_comments" | "runs_into_dialogue";
+
+export interface CheckItem {
+  code: CheckCode;
+  /** The line it is about (null for the whole project). */
+  segmentId: number | null;
+  startMs: number | null;
+  /** block: stops a Final export. warn: shown, never stops one. */
+  severity: "block" | "warn";
+  /** True when it only stops audio exports (voice-over, described audio). */
+  audioOnly: boolean;
+  /** Plain words for the checklist (English; the editor translates by code). */
+  message: string;
+  /** Numbers the message uses (seconds, counts), for translation. */
+  values?: Record<string, string | number>;
+}
+
+export interface FinalCheck {
+  /** Description lines with words. */
+  lines: number;
+  /** Ready for Final text exports (script, SRT, WebVTT, project zip). */
+  readyText: boolean;
+  /** Ready for Final audio exports (voice-over zip, described audio, AD voice-over). */
+  readyAudio: boolean;
+  items: CheckItem[];
+}
+
+const s1 = (ms: number) => (Math.abs(ms) / 1000).toFixed(1);
+
+export function finalCheck(rows: CheckRow[], facts: CheckFacts): FinalCheck {
+  const items: CheckItem[] = [];
+  const lines = rows.filter((r) => r.type === "ad" && (r.description ?? "").trim()).sort((a, b) => a.startMs - b.startMs);
+  if (!lines.length) {
+    items.push({ code: "no_lines", segmentId: null, startMs: null, severity: "block", audioOnly: false, message: "No description line has words yet." });
+  }
+  for (const r of lines) {
+    const at = { segmentId: r.id, startMs: r.startMs };
+    const status = asLineStatus(r.reviewStatus);
+    if (status === "draft" || status === "needs_review") {
+      items.push({ ...at, code: "not_approved", severity: "block", audioOnly: false,
+        message: status === "draft" ? "Still a draft: approve or lock it." : "Needs review: approve or lock it." });
+    } else if (status === "approved") {
+      items.push({ ...at, code: "not_locked", severity: "block", audioOnly: true, message: "Approved, but its take isn't locked: listen, then lock it." });
+    } else if (!facts.lockedTakes[r.id]) {
+      items.push({ ...at, code: "take_missing", severity: "block", audioOnly: true, message: "Locked, but its take is gone: unlock, listen, and lock it again." });
+    }
+    const fit = lineFit(r, rows, facts.takeMs[r.id] ?? null);
+    if (fit.spareMs !== null && fit.spareMs < 0) {
+      items.push({ ...at, code: "too_long", severity: "block", audioOnly: false,
+        message: fit.measured ? `Its take is ${s1(fit.spareMs)} s longer than its time.` : `About ${s1(fit.spareMs)} s too long for its time (estimated).`,
+        values: { s: s1(fit.spareMs), measured: fit.measured ? 1 : 0 } });
+    }
+    const open = facts.openComments[r.id] ?? 0;
+    if (open > 0) {
+      items.push({ ...at, code: "open_comments", severity: "block", audioOnly: false,
+        message: open === 1 ? "1 open comment: resolve it." : `${open} open comments: resolve them.`, values: { n: open } });
+    }
+    if (fit.overlapsDialogueMs > 0) {
+      items.push({ ...at, code: "runs_into_dialogue", severity: "warn", audioOnly: false,
+        message: `Runs into dialogue by ${s1(fit.overlapsDialogueMs)} s.`, values: { s: s1(fit.overlapsDialogueMs) } });
+    }
+  }
+  const blocks = items.filter((i) => i.severity === "block");
+  return {
+    lines: lines.length,
+    readyText: !blocks.some((i) => !i.audioOnly),
+    readyAudio: blocks.length === 0,
+    items,
+  };
+}
+
+/** A working (not final) export's file name: "DRAFT" before the extension(s). */
+export function draftName(name: string): string {
+  const m = /^(.*?)((?:\.[A-Za-z0-9-]{1,12}){1,2})$/.exec(name);
+  if (!m || !m[1]) return `${name} - DRAFT`;
+  return `${m[1]} - DRAFT${m[2]}`;
+}
+
+/** Whether the audio in a built file still matches the script (same lines, times, words and locked takes). */
+export function audioKey(rows: CheckRow[]): string {
+  return rows
+    .filter((r) => r.type === "ad" && (r.description ?? "").trim())
+    .sort((a, b) => a.startMs - b.startMs)
+    .map((r) => [r.id, r.startMs, r.endMs, asLineStatus(r.reviewStatus), r.lockedTakeId ?? "", r.description ?? ""].join("|"))
+    .join("\n");
+}

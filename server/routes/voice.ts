@@ -14,8 +14,25 @@ import { jobRunner } from "../services/job-runner";
 import { jobView } from "../services/jobs";
 import { localMediaPath } from "../services/media-store";
 import type { ScriptSegment } from "@shared/schema";
+import { draftName } from "@shared/final-check";
+import { audioFingerprint, gateFailure, getFinalCheck, wantsFinal } from "../services/final-check";
 
 const userOf = (req: Request): number | null => req.session?.userId ?? null;
+
+/**
+ * A Final download of a built audio file (described audio, AD voice-over):
+ * the check passes for audio, and the file was built from the script as it is now.
+ */
+async function finalAudioBlocked(fileId: number, builtKey: string | undefined): Promise<{ status: number; body: object } | null> {
+  const got = await getFinalCheck(fileId);
+  if (!got) return { status: 404, body: { error: "File not found" } };
+  const blocked = gateFailure(got.check, "audio");
+  if (blocked) return { status: 409, body: blocked };
+  if (builtKey !== audioFingerprint(got.rows)) {
+    return { status: 409, body: { error: "The script changed after this file was made. Make it again, then download the final.", stale: true } };
+  }
+  return null;
+}
 /** Text the voice reads for this user: the description with their pronunciations applied. */
 async function spokenFor(req: Request, text: string): Promise<string> {
   return applyPronunciations(text, await storage.listPronunciations(userOf(req)));
@@ -112,8 +129,17 @@ voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
     const file = await storage.getFile(fileId);
     const rows = await getOrCreateScript(fileId);
     if (!file || rows === null) return res.status(404).json({ error: "File not found" });
-    const lines = await collectVoLines(userOf(req), rows, req.query.missing !== "skip");
-    const { name, zip } = buildVoPackage(file, lines, programEnd(file, rows), new Date(), asTimeBasis(req.query.basis));
+    const final = wantsFinal(req.query.final);
+    if (final) {
+      const got = await getFinalCheck(fileId);
+      const blocked = got && gateFailure(got.check, "audio");
+      if (blocked) return res.status(409).json(blocked);
+    }
+    // A final uses locked takes only (the check made sure every line has one).
+    const lines = await collectVoLines(userOf(req), rows, !final && req.query.missing !== "skip");
+    const built = buildVoPackage(file, lines, programEnd(file, rows), new Date(), asTimeBasis(req.query.basis));
+    const { zip } = built;
+    const name = final ? built.name : draftName(built.name);
     res.set({ "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
     res.send(zip);
   } catch (error) {
@@ -125,7 +151,12 @@ voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
 // Stem player: the description voice-over as one track. Built only when the
 // writer clicks Refresh (POST), then kept; GET info says whether one exists.
 voiceRouter.get("/script/:fileId/ad-track/info", async (req, res) => {
-  res.json(adTrackInfo(parseInt(req.params.fileId)) ?? { built: false });
+  const fileId = parseInt(req.params.fileId);
+  const info = adTrackInfo(fileId);
+  if (!info) return res.json({ built: false });
+  const rows = await getOrCreateScript(fileId);
+  // current: built from the script as it is now (so it can be the final).
+  res.json({ ...info, current: rows !== null && info.audioKey === audioFingerprint(rows) });
 });
 
 // Builds the AD track in the background (one line at a time, with progress).
@@ -150,8 +181,14 @@ voiceRouter.get("/script/:fileId/ad-track.wav", async (req, res) => {
   res.set("Cache-Control", "no-store");
   // ?download=1 saves it as a file (the voice-over alone, full length, for an editing tool).
   if (req.query.download) {
+    const final = wantsFinal(req.query.final);
+    if (final) {
+      const blocked = await finalAudioBlocked(fileId, adTrackInfo(fileId)?.audioKey);
+      if (blocked) return res.status(blocked.status).json(blocked.body);
+    }
     const file = await storage.getFile(fileId);
-    return res.download(p, downloadName(file ?? {}, "AD voice-over only", "wav"));
+    const name = downloadName(file ?? {}, "AD voice-over only", "wav");
+    return res.download(p, final ? name : draftName(name));
   }
   res.sendFile(p); // supports byte ranges, so the player can seek
 });
@@ -170,8 +207,13 @@ voiceRouter.post("/script/:fileId/described-audio", async (req, res) => {
   }
 });
 
-voiceRouter.get("/script/:fileId/described-audio/info", (req, res) => {
-  res.json(describedAudioInfo(parseInt(req.params.fileId)) ?? { built: false });
+voiceRouter.get("/script/:fileId/described-audio/info", async (req, res) => {
+  const fileId = parseInt(req.params.fileId);
+  const info = describedAudioInfo(fileId);
+  if (!info) return res.json({ built: false });
+  const rows = await getOrCreateScript(fileId);
+  // current: made from the script as it is now (so it can be the final).
+  res.json({ ...info, current: rows !== null && info.audioKey === audioFingerprint(rows) });
 });
 
 voiceRouter.get("/script/:fileId/described-audio.:format(wav|mp3)", async (req, res) => {
@@ -179,9 +221,15 @@ voiceRouter.get("/script/:fileId/described-audio.:format(wav|mp3)", async (req, 
   const format = req.params.format as "wav" | "mp3";
   const p = describedFile(fileId, format);
   if (!p) return res.status(404).json({ error: "Make the described audio first." });
+  const final = wantsFinal(req.query.final);
+  if (final) {
+    const blocked = await finalAudioBlocked(fileId, describedAudioInfo(fileId)?.audioKey);
+    if (blocked) return res.status(blocked.status).json(blocked.body);
+  }
   const file = await storage.getFile(fileId);
   res.set("Cache-Control", "no-store");
-  res.download(p, downloadName(file ?? {}, "described audio", format));
+  const name = downloadName(file ?? {}, "described audio", format);
+  res.download(p, final ? name : draftName(name));
 });
 
 // Stem player: waveform of the programme's own audio (worked out once per video).

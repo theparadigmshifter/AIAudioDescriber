@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown, RotateCcw, RotateCw, Captions } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown, RotateCcw, RotateCw, Captions, BadgeCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
@@ -59,6 +59,8 @@ import { showTime, useClockView } from "@/lib/clock";
 import { TimecodePanel } from "@/components/timecode-panel";
 import { LineTiming } from "@/components/line-timing";
 import { DescribedAudioDialog } from "@/components/described-audio-dialog";
+import { FinalExportDialog } from "@/components/final-export-dialog";
+import { DownloadError, saveBlob } from "@/lib/download";
 import type { TimedRow } from "@shared/retime";
 import { activeJob, cancelJob, followJob, JobStartError, startJob, useAlive } from "@/lib/jobs";
 import type { JobView } from "@shared/jobs";
@@ -132,6 +134,7 @@ export default function EnhancedScriptEditorV2() {
   /** Description lines whose timing fields are open. */
   const [timingOpen, setTimingOpen] = useState<Set<string>>(new Set());
   const [describedOpen, setDescribedOpen] = useState(false);
+  const [finalOpen, setFinalOpen] = useState(false);
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
   const [drafting, setDrafting] = useState(false);
   /** Draft all (a job on the server): how far along it is. */
@@ -667,29 +670,27 @@ export default function EnhancedScriptEditorV2() {
 
   // Export functionality
   // srt = audio descriptions only; srt-full = dialogue + descriptions; json = full script
+  // A working export is named "<video> - DRAFT.<suffix>"; a final one (from Final export,
+  // after the server's check) has the plain name. Throws with the server's reason.
+  const saveTextExport = async (format: 'srt' | 'srt-full' | 'json' | 'vtt', final: boolean): Promise<string> => {
+    const response = await fetch(`/api/script/${fileId}/export?format=${format}&basis=${basis}${final ? '&final=1' : ''}`, { credentials: 'include' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new DownloadError(String(data.error ?? `The server answered ${response.status}`), response.status, data);
+    const blob = new Blob([format === 'json' ? JSON.stringify(data, null, 2) : data.content], {
+      type: format === 'json' ? 'application/json' : format === 'vtt' ? 'text/vtt' : 'text/plain'
+    });
+    const baseName = scriptData?.fileName?.replace(/\.[^/.]+$/, '') || 'script';
+    const fileSuffix = format === 'srt' ? 'ad.srt' : format === 'srt-full' ? 'full.srt' : format === 'vtt' ? 'descriptions.vtt' : 'json';
+    const name = final ? `${baseName}.${fileSuffix}` : `${baseName} - DRAFT.${fileSuffix}`;
+    saveBlob(blob, name);
+    return name;
+  };
   const exportScript = async (format: 'srt' | 'srt-full' | 'json' | 'vtt') => {
     try {
-      const response = await apiRequest('GET', `/api/script/${fileId}/export?format=${format}&basis=${basis}`);
-      const data = await response.json();
-      
-      const blob = new Blob([format === 'json' ? JSON.stringify(data, null, 2) : data.content], {
-        type: format === 'json' ? 'application/json' : format === 'vtt' ? 'text/vtt' : 'text/plain'
-      });
-      
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      const baseName = scriptData?.fileName?.replace(/\.[^/.]+$/, '') || 'script';
-      const fileSuffix = format === 'srt' ? 'ad.srt' : format === 'srt-full' ? 'full.srt' : format === 'vtt' ? 'descriptions.vtt' : 'json';
-      a.download = `${baseName}.${fileSuffix}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      
+      const name = await saveTextExport(format, false);
       toast({
         title: tx("Export Complete"),
-        description: tx("Downloaded {{download}}", { download: a.download }),
+        description: tx("Downloaded {{download}}", { download: name }),
       });
     } catch (error) {
       toast({
@@ -698,6 +699,15 @@ export default function EnhancedScriptEditorV2() {
         variant: "destructive"
       });
     }
+  };
+
+  // Final export's "Go to line": play from the line and bring it into view.
+  const goToLine = (segmentId: number, startMs: number) => {
+    jumpToTime(startMs / 1000);
+    window.setTimeout(() => {
+      const el = scriptContainerRef.current?.querySelector(`[data-segment-id="${segmentId}"]`) as HTMLElement | null;
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus({ preventScroll: true }); }
+    }, 50);
   };
 
   // "Download project": both SRTs, a readable transcript and the script in one zip.
@@ -873,6 +883,16 @@ export default function EnhancedScriptEditorV2() {
                   <Download className="h-4 w-4 mr-1.5" />
                   {tx("Download project")}
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFinalOpen(true)}
+                  className="text-sm mr-2"
+                  title={tx("Check the project and download the files for delivery")}
+                >
+                  <BadgeCheck className="h-4 w-4 mr-1.5" aria-hidden="true" />
+                  {tx("Final export")}
+                </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm" className="text-sm mr-2">
@@ -897,6 +917,7 @@ export default function EnhancedScriptEditorV2() {
                       </DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                     <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-xs font-normal text-gray-500">{tx("Working exports (named DRAFT; for delivery use Final export)")}</DropdownMenuLabel>
                     <DropdownMenuItem onSelect={() => exportScript('srt')}>{tx("SRT (descriptions only)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('srt-full')}>{tx("SRT (with dialogue)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('vtt')}>{tx("WebVTT descriptions (for web players, always from zero)")}</DropdownMenuItem>
@@ -910,6 +931,17 @@ export default function EnhancedScriptEditorV2() {
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <DescribedAudioDialog fileId={fileId} open={describedOpen} onOpenChange={setDescribedOpen} />
+                <FinalExportDialog
+                  fileId={fileId}
+                  open={finalOpen}
+                  onOpenChange={setFinalOpen}
+                  basis={basis}
+                  openEdits={editingSegments.size}
+                  formatMs={(ms) => formatTime(ms / 1000)}
+                  onGoTo={goToLine}
+                  exportText={saveTextExport}
+                  onOpenDescribed={() => setDescribedOpen(true)}
+                />
               </div>
               
               {/* Settings live in a menu so the toolbar fits narrow windows */}
@@ -1033,6 +1065,8 @@ export default function EnhancedScriptEditorV2() {
                 <div
                   key={segment.id}
                   data-segment-index={index}
+                  data-segment-id={segment.id}
+                  tabIndex={-1}
                   className="flex items-center justify-between rounded-md border border-dashed border-gray-300 dark:border-gray-700 px-4 py-1.5 text-xs text-gray-500"
                 >
                   <span>
@@ -1055,7 +1089,9 @@ export default function EnhancedScriptEditorV2() {
                 <div
                   key={segment.id}
                   data-segment-index={index}
-                  className={`group relative transition-all duration-200 ${
+                  data-segment-id={segment.id}
+                  tabIndex={-1}
+                  className={`group relative outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg transition-all duration-200 ${
                     currentSegmentIndex === index ? 'scale-[1.01]' : ''
                   }`}
                 >
