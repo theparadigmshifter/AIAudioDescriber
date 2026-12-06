@@ -1066,5 +1066,15 @@
  "Play uses this take. Open the takes": "Reproducir usa esta toma. Abre las tomas",
  "Take {{n}}": "Toma {{n}}",
  "Take {{n}} of {{count}}": "Toma {{n}} de {{count}}",
- "A take is kept here each time a line is voiced with new words, or you ask for a New take (newest first). Lock the one the final render should use.": "Aquí se guarda una toma cada vez que se locuta una línea con texto nuevo o pides una Nueva toma (la más reciente primero). Bloquea la que debe usar el render final."
+ "A take is kept here each time a line is voiced with new words, or you ask for a New take (newest first). Lock the one the final render should use.": "Aquí se guarda una toma cada vez que se locuta una línea con texto nuevo o pides una Nueva toma (la más reciente primero). Bloquea la que debe usar el render final.",
+ "Auto is drafting and voicing every line. The editor opens when take 1 of every line is ready to play.": "Auto está redactando y locutando cada línea. El editor se abre cuando la toma 1 de cada línea esté lista para escuchar.",
+ "Back to the library": "Volver a la biblioteca",
+ "Open the editor": "Abrir el editor",
+ "Opening the editor…": "Abriendo el editor…",
+ "Preparing the editor…": "Preparando el editor…",
+ "Take 1 of every line is voiced.": "La toma 1 de cada línea ya tiene locución.",
+ "The AD track isn't up to date. Refresh it in the editor.": "La pista de AD no está al día. Actualízala en el editor.",
+ "Your editor is ready": "Tu editor está listo",
+ "Your editor is ready.": "Tu editor está listo.",
+ "{{n}} lines couldn't be voiced. Play makes them in the editor.": "{{n}} líneas no se pudieron locutar. Reproducir las crea en el editor."
 }

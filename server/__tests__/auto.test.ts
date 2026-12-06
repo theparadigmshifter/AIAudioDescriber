@@ -11,7 +11,7 @@ import { registerJobRoutes } from "../routes/jobs";
 import type { Describer } from "../services/describers";
 import type { GapFrame } from "../services/frames";
 import type { AutoResult } from "@shared/jobs";
-import { readTakeAudio, removeTakeAudio } from "../services/take-audio";
+import { editorReadiness, readTakeAudio, removeTakeAudio } from "../services/take-audio";
 
 const frames = async (_s: string, a: number, b: number): Promise<GapFrame[]> => [{ ms: a, role: "inside", jpeg: Buffer.from("x") }, { ms: b, role: "after", jpeg: Buffer.from("y") }];
 const describer: Describer = { async describe() { return { text: "She waits.", provider: "anthropic", model: "claude-haiku-5-5", inputTokens: 100, outputTokens: 10 }; } };
@@ -43,6 +43,11 @@ test("drafts the empty gaps, keeps written lines, voices everything and builds t
     expect(takes.map((t) => t.text)).toEqual([x.description]);
     expect(await readTakeAudio(f.id, takes[0].id)).not.toBeNull();
   }
+  // The editor may open: every line voiced, the AD track built from the script as it is.
+  expect(await editorReadiness(f.id, (await getOrCreateScript(f.id))!)).toMatchObject({ ready: true, lines: after.length, unvoiced: 0, trackCurrent: true });
+  // A changed line has no take yet and the track is out of date: not ready.
+  await saveSegmentEdit(f.id, after[1].id, { description: "She waits by the door." });
+  expect(await editorReadiness(f.id, (await getOrCreateScript(f.id))!)).toMatchObject({ ready: false, unvoiced: 1, trackCurrent: false });
   await removeTakeAudio(f.id);
   expect(await readTakeAudio(f.id, (await storage.listTakes(after[0].id))[0].id)).toBeNull();
 }, 30_000);
@@ -75,6 +80,11 @@ describe("routes", () => {
     expect(enqueued[0]).toMatchObject({ kind: "auto", input: { toDraft: est.body.toDraft } });
     expect(started.body.job).toMatchObject({ kind: "auto", input: { toDraft: est.body.toDraft } });
     expect((await request(app).get(`/api/files/999999/auto/estimate`)).status).toBe(404);
+    // Nothing voiced yet: the editor isn't ready to open after Auto.
+    const ready = await request(app).get(`/api/files/${f.id}/auto/ready`);
+    expect(ready.status).toBe(200);
+    expect(ready.body).toMatchObject({ ready: false, lines: 0 });
+    expect((await request(app).get(`/api/files/999999/auto/ready`)).status).toBe(404);
   });
 });
 
