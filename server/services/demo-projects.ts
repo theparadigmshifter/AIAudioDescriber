@@ -114,6 +114,8 @@ export async function addDemoProjects(viewer: { userId: number | null; owner: bo
       transcript: null, speakerSegments: null, thumbnailMap: null, hasCustomTranscript: false,
       startTimecode: "00:00:00:00", frameRate: film.frameRate, timecodeSource: "file",
       metadata: { duration: CLIP_SECONDS, hasScriptFile: true, scriptFileName: path.basename(film.script), demo: info },
+      // Demos show the app at its best: the stronger AI model (owner, Dec 6, 2026).
+      aiTier: "best",
       ownerId: viewer.userId,
     } as Parameters<typeof storage.createFile>[0]);
     const text = fs.readFileSync(path.join(demosDir(), film.script), "utf8");
