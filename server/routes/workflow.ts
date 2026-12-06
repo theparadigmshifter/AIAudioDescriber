@@ -8,7 +8,7 @@ import { suggestShorter } from "../services/shorten";
 import { getCharacters, saveCharacters, lineCounts, descriptionsBeforeCast, keepDescription } from "../services/character-store";
 import { approve, getReadiness } from "../services/readiness";
 import { AI_MODELS } from "../config/ai-models";
-import { getOrCreateScript, saveSegmentEdit, LockedLineError } from "../services/script-store";
+import { getOrCreateScript, saveSegmentEdit, saveSegmentTiming, LockedLineError, RetimeError } from "../services/script-store";
 import { DraftError, DraftStageError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
 import { AiBusyError, AiLimitError, MAX_DRAFT_BATCH, checkAiAllowance, guardDescriber, onceAtATime, type AiKind } from "../services/ai-guard";
 import { viewerOf } from "../auth/project-access";
@@ -205,6 +205,24 @@ export function createWorkflowRoutes(storage: IStorage) {
       if (error instanceof LockedLineError) return res.status(409).json({ error: error.message, locked: true });
       console.error('[SEGMENT UPDATE] Error updating segment:', error);
       res.status(500).json({ error: 'Failed to update segment' });
+    }
+  });
+
+  // Move a description line: { startMs?, endMs? } in ms from the first frame.
+  // Snaps to frames when the rate is known; locked lines refuse; an approved
+  // line that moves goes back to Needs review.
+  router.patch('/script/:fileId/segments/:segmentId/timing', async (req, res) => {
+    try {
+      const fileId = parseInt(req.params.fileId);
+      const segmentId = parseInt(req.params.segmentId);
+      const { startMs, endMs } = req.body ?? {};
+      if (startMs === undefined && endMs === undefined) return res.status(400).json({ error: 'Send startMs, endMs or both.' });
+      const updated = await saveSegmentTiming(fileId, segmentId, { startMs, endMs });
+      res.json({ success: true, segment: toEditorSegment(updated) });
+    } catch (error) {
+      if (error instanceof RetimeError) return res.status(error.status).json({ error: error.message, locked: error.status === 409 });
+      console.error('[SEGMENT TIMING] Error:', error);
+      res.status(500).json({ error: 'Failed to move the line' });
     }
   });
 

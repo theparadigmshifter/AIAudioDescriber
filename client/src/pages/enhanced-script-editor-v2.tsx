@@ -57,6 +57,9 @@ import type { MediaStatus } from "@shared/media-retention";
 import { t as tx } from "@/i18n";
 import { showTime, useClockView } from "@/lib/clock";
 import { TimecodePanel } from "@/components/timecode-panel";
+import { LineTiming } from "@/components/line-timing";
+import { DescribedAudioDialog } from "@/components/described-audio-dialog";
+import type { TimedRow } from "@shared/retime";
 import { activeJob, cancelJob, followJob, JobStartError, startJob, useAlive } from "@/lib/jobs";
 import type { JobView } from "@shared/jobs";
 import { draftSummary, type DraftAllResult } from "@/lib/draft-summary";
@@ -66,6 +69,9 @@ interface ScriptSegment {
   id: number | string;
   startTime: number;
   endTime: number;
+  /** Exact times in ms, when the server sent them. */
+  startMs?: number;
+  endMs?: number;
   text: string;
   emotion: string;
   speaker?: string;
@@ -123,6 +129,9 @@ export default function EnhancedScriptEditorV2() {
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
   /** Short gaps the writer chose to open (they are folded by default). */
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  /** Description lines whose timing fields are open. */
+  const [timingOpen, setTimingOpen] = useState<Set<string>>(new Set());
+  const [describedOpen, setDescribedOpen] = useState(false);
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
   const [drafting, setDrafting] = useState(false);
   /** Draft all (a job on the server): how far along it is. */
@@ -642,6 +651,20 @@ export default function EnhancedScriptEditorV2() {
     catch (error) { setStoppingDraft(false); toast({ title: tx("Could not stop Draft all"), description: friendlyError(error), variant: 'destructive' }); }
   };
 
+  // The AD track the stem player builds, saved as one full-length WAV (for an editing tool).
+  const downloadAdTrack = async () => {
+    try {
+      const info = await (await fetch(`/api/script/${fileId}/ad-track/info`, { credentials: 'include' })).json();
+      if (!info?.built) {
+        toast({ title: tx("Build the AD track first"), description: tx("Under the video, click Build AD track (or Refresh), then download it here.") });
+        return;
+      }
+      window.location.href = `/api/script/${fileId}/ad-track.wav?download=1`;
+    } catch (error) {
+      toast({ title: tx("Download failed"), description: friendlyError(error), variant: 'destructive' });
+    }
+  };
+
   // Export functionality
   // srt = audio descriptions only; srt-full = dialogue + descriptions; json = full script
   const exportScript = async (format: 'srt' | 'srt-full' | 'json' | 'vtt') => {
@@ -735,6 +758,13 @@ export default function EnhancedScriptEditorV2() {
   // Utility functions
   // Project timecode when the frame rate is known (and chosen in Settings), else m:ss.
   const formatTime = (seconds: number): string => showTime(seconds * 1000, projectClock, clockView);
+  // Rows in ms for the timing tools (the server sends exact ms; seconds are the fallback).
+  const timedRow = (seg: ScriptSegment): TimedRow => ({
+    id: Number(seg.id), type: seg.type ?? 'dialog',
+    startMs: seg.startMs ?? Math.round(seg.startTime * 1000), endMs: seg.endMs ?? Math.round(seg.endTime * 1000),
+    description: seg.description, reviewStatus: seg.reviewStatus,
+  });
+  const timedRows = (scriptData?.segments ?? []).map(timedRow);
   // The first exported line's time, so the export choice shows what it changes.
   const firstLineMs = (scriptData?.segments ?? []).filter((x) => x.type === 'ad' && x.description?.trim()).reduce((m, x) => Math.min(m, x.startTime * 1000), Infinity);
   const exportPreview = (b: TimeBasis) => {
@@ -874,8 +904,12 @@ export default function EnhancedScriptEditorV2() {
                     <DropdownMenuItem onSelect={downloadVoiceOver} disabled={buildingVo}>
                       {buildingVo ? tx("Building the voice-over…") : tx("Voice-over for mixing (zip)")}
                     </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => setDescribedOpen(true)}>{tx("Described audio for YouTube…")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={downloadAdTrack}>{tx("AD voice-over only (full-length WAV)")}</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                <DescribedAudioDialog fileId={fileId} open={describedOpen} onOpenChange={setDescribedOpen} />
               </div>
               
               {/* Settings live in a menu so the toolbar fits narrow windows */}
@@ -1057,10 +1091,23 @@ export default function EnhancedScriptEditorV2() {
                             </Badge>
                           )}
                           
-                          {/* Timing */}
-                          <span className="text-xs text-gray-500 font-mono bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">
-                            {formatTime(segment.startTime)} → {formatTime(segment.endTime)}
-                          </span>
+                          {/* Timing: description lines can be moved (In, Out, Duration) */}
+                          {segment.type === 'ad' ? (
+                            <LineTiming
+                              fileId={fileId}
+                              row={timedRow(segment)}
+                              rows={timedRows}
+                              clock={projectClock}
+                              view={clockView}
+                              currentMs={Math.round(currentTime * 1000)}
+                              open={timingOpen.has(String(segment.id))}
+                              onOpenChange={(o) => setTimingOpen((prev) => { const n = new Set(prev); if (o) n.add(String(segment.id)); else n.delete(String(segment.id)); return n; })}
+                            />
+                          ) : (
+                            <span className="text-xs text-gray-500 font-mono bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">
+                              {formatTime(segment.startTime)} → {formatTime(segment.endTime)}
+                            </span>
+                          )}
                           
                           {/* Emotion Tag */}
                           {segment.type === 'dialog' && segment.emotion && (

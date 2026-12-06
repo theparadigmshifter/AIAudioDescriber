@@ -5,6 +5,7 @@
 import type { ScriptSegment } from "@shared/schema";
 import { buildScriptFromTranscript, type TranscriptLine } from "@shared/script";
 import { storage } from "../storage";
+import { checkRetime } from "@shared/retime";
 import { asLineStatus, editBlockedReason, statusAfterEdit, type LineFields } from "@shared/line-review";
 
 /** An edit to a locked line: refused until someone clicks "Unlock to edit". */
@@ -86,5 +87,28 @@ export async function saveSegmentEdit(fileId: number, segmentId: number, edit: S
     const next = statusAfterEdit(status, current, asked);
     if (next !== status) Object.assign(updates, { reviewStatus: next, statusAt: new Date() });
   }
+  return storage.updateScriptSegment(segmentId, updates);
+}
+
+/** A move a person can fix (shown as is), with the HTTP status to answer. */
+export class RetimeError extends Error {
+  constructor(message: string, public status: number) { super(message); this.name = "RetimeError"; }
+}
+
+/**
+ * Moves one description line (In and/or Out). Locked lines refuse; an approved
+ * line that moves goes back to Needs review (shared/retime.ts).
+ */
+export async function saveSegmentTiming(fileId: number, segmentId: number, want: { startMs?: number; endMs?: number }): Promise<ScriptSegment> {
+  const file = await storage.getFile(fileId);
+  const rows = await getOrCreateScript(fileId);
+  if (!file || rows === null) throw new RetimeError("File not found", 404);
+  const videoMs = Math.round(Number((file.metadata as { duration?: unknown } | null)?.duration) * 1000);
+  const programEndMs = Math.max(Number.isFinite(videoMs) ? videoMs : 0, ...rows.map((r) => r.endMs));
+  const out = checkRetime(rows, segmentId, want, { programEndMs, clock: { startTimecode: file.startTimecode ?? null, frameRate: file.frameRate ?? null } });
+  if (!out.ok) throw new RetimeError(out.error, out.status ?? 400);
+  const row = rows.find((r) => r.id === segmentId)!;
+  const updates: Partial<ScriptSegment> = { startMs: out.startMs, endMs: out.endMs };
+  if (out.status !== asLineStatus(row.reviewStatus)) Object.assign(updates, { reviewStatus: out.status, statusAt: new Date() });
   return storage.updateScriptSegment(segmentId, updates);
 }

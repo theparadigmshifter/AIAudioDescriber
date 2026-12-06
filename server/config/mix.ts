@@ -55,3 +55,11 @@ export const MIX: MixSettings = {
   duck: { thresholdDb: -24, ratio: 2.5, attackMs: 33, releaseMs: 999 }, // owner: −24, under 3:1, 33 ms, 999 ms
   master: { lufs: -23, truePeakDb: -1, lra: 11 }, // EBU R128 delivery default; per-client targets later
 };
+
+/**
+ * For files people upload to YouTube and other web players, which play
+ * everything at about −14 LUFS: a −23 LUFS track would sound much quieter than
+ * the original when a viewer switches to the described audio. Same chain,
+ * different delivery level. Claude's default (Dec 6, 2026); owner may tune it.
+ */
+export const MIX_WEB: MixSettings = { ...MIX, master: { lufs: -14, truePeakDb: -1, lra: 11 } };

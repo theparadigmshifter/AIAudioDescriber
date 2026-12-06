@@ -7,18 +7,9 @@ import { ChevronLeft, ChevronRight, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { showTime, type ClockView } from "@/lib/clock";
-import { frameFloorMs, frameMs, msFromProjectTimecode, parseTimecodeEntry, type ProjectClock } from "@shared/timecode";
+import { readTime, showTime, type ClockView } from "@/lib/clock";
+import { frameFloorMs, frameMs, type ProjectClock } from "@shared/timecode";
 import { t as tx } from "@/i18n";
-
-/** "4:05", "1:02:03" or "245" (seconds) typed as elapsed time; null when not a time. */
-function parseElapsed(text: string): number | null {
-  const t = text.trim();
-  if (!/^\d+(:\d{1,2}){0,2}(\.\d+)?$/.test(t)) return null;
-  const [whole, frac = ""] = t.split(".");
-  const secs = whole.split(":").map(Number).reduce((a, p) => a * 60 + p, 0);
-  return Math.round((secs + (frac ? Number(`0.${frac}`) : 0)) * 1000);
-}
 
 export function TimecodePanel({ videoRef, currentMs, durationMs, clock, view, onSetClock }: {
   videoRef: RefObject<HTMLVideoElement>;
@@ -46,14 +37,9 @@ export function TimecodePanel({ videoRef, currentMs, durationMs, clock, view, on
   const step = (frames: number) => seek(frameFloorMs(currentMs, clock) + frames * frameMs(clock));
 
   const go = () => {
-    let ms: number | null = null;
-    if (timecode && /[:;.]\d{1,2}[:;.]\d{1,2}[:;.]\d{1,2}$|^\d{5,8}$/.test(goTo.trim())) {
-      const entry = parseTimecodeEntry(goTo, clock.frameRate);
-      if (!entry.ok) { setGoError(entry.error); return; }
-      ms = msFromProjectTimecode(entry.tc, clock);
-    } else {
-      ms = parseElapsed(goTo);
-    }
+    const read = readTime(goTo, clock, timecode ? "timecode" : "elapsed");
+    if (read.error) { setGoError(read.error); return; }
+    const ms = read.ms;
     if (ms === null) { setGoError(tx("Type a time such as 4:05, or a timecode such as 10:35:53:04.")); return; }
     if (ms < 0 || (durationMs && ms > durationMs)) { setGoError(tx("That time is outside the video.")); return; }
     setGoError(null);

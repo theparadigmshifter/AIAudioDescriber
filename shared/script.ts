@@ -99,6 +99,9 @@ export function toEditorSegment(row: ScriptSegment) {
     startTime,
     endTime,
     duration,
+    /** Exact times in ms (startTime/endTime are the same in seconds). */
+    startMs: row.startMs,
+    endMs: row.endMs,
     text: row.originalText,
     description: row.description,
     emotion: row.emotion,
