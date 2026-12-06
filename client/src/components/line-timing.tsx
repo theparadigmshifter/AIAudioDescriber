@@ -39,6 +39,8 @@ export function FitNote({ row, rows }: { row: TimedRow; rows: TimedRow[] }) {
   );
 }
 
+const UNDER_DIALOGUE_KEY = "narratecue.moments.underDialogue";
+
 export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, onOpenChange, moments }: {
   fileId: number;
   row: TimedRow;
@@ -60,6 +62,14 @@ export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, on
   const [durText, setDurText] = useState(((row.endMs - row.startMs) / 1000).toFixed(2));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Sounds under dialogue: hidden by default, one switch remembered in this browser (owner, Dec 6, 2026).
+  const [underDialogue, setUnderDialogue] = useState(() => {
+    try { return localStorage.getItem(UNDER_DIALOGUE_KEY) === "1"; } catch { return false; }
+  });
+  const toggleUnderDialogue = (on: boolean) => {
+    setUnderDialogue(on);
+    try { localStorage.setItem(UNDER_DIALOGUE_KEY, on ? "1" : "0"); } catch { /* private mode */ }
+  };
   // Follow saved times (and the display choice) when they change.
   useEffect(() => {
     setInText(show(row.startMs)); setOutText(show(row.endMs)); setDurText(((row.endMs - row.startMs) / 1000).toFixed(2));
@@ -102,7 +112,7 @@ export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, on
     if (whole?.ok) { setError(null); await queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); return; }
     await move({ startMs }); // the whole line doesn't fit there: move only its In (shows why if that fails too)
   };
-  const near = nearbyMoments(row, moments);
+  const near = nearbyMoments(row, moments, 6, { underDialogue });
   const onHit = startsOnHit(row, moments);
 
   const commitTime = (which: "in" | "out") => {
@@ -181,7 +191,16 @@ export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, on
           </div>
           {/* Moments near the line (cuts and sound hits): start the line there. */}
           <div className="mt-3" data-testid="line-moments">
-            <div className="text-xs font-medium text-gray-700 dark:text-gray-300">{tx("Start at a moment")}</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-gray-700 dark:text-gray-300">{tx("Start at a moment")}</div>
+              {moments ? (
+                <label className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400">
+                  <input type="checkbox" className="h-3.5 w-3.5" checked={underDialogue} onChange={(e) => toggleUnderDialogue(e.target.checked)}
+                    data-testid="moments-under-dialogue" />
+                  {tx("Also sounds under dialogue")}
+                </label>
+              ) : null}
+            </div>
             {moments === null ? (
               <p className="mt-1 text-xs text-gray-500">{tx("Looking for cuts and sounds in the film…")}</p>
             ) : moments === undefined ? null : near.length === 0 ? (
@@ -191,13 +210,17 @@ export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, on
                 {near.map((m) => {
                   const here = Math.abs(m.startMs - row.startMs) < step;
                   return (
-                    <Button key={`${m.kind}-${m.atMs}`} type="button" size="sm" variant={here ? "secondary" : "outline"} className="h-7 px-2 text-xs"
+                    <Button key={`${m.kind}-${m.atMs}`} type="button" size="sm" variant={here ? "secondary" : "outline"}
+                      className={`h-7 px-2 text-xs${m.underDialogue ? " border-dashed" : ""}`}
                       disabled={locked || saving || here} onClick={() => snap(m.startMs)} data-testid={`moment-${m.kind}`}
                       title={m.kind === "cut"
                         ? tx("Start the line at this cut ({{t}})", { t: show(m.startMs) })
-                        : tx("Start the line just after this sound ({{t}})", { t: show(m.startMs) })}>
+                        : m.underDialogue
+                          ? tx("A sound under dialogue. Start the line just after it ({{t}})", { t: show(m.startMs) })
+                          : tx("Start the line just after this sound ({{t}})", { t: show(m.startMs) })}>
                       {m.kind === "cut" ? <Clapperboard className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> : <AudioLines className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
-                      {m.kind === "cut" ? tx("Cut {{t}}", { t: show(m.atMs) }) : tx("Sound {{t}}", { t: show(m.atMs) })}
+                      {m.kind === "cut" ? tx("Cut {{t}}", { t: show(m.atMs) })
+                        : m.underDialogue ? tx("Sound under dialogue {{t}}", { t: show(m.atMs) }) : tx("Sound {{t}}", { t: show(m.atMs) })}
                     </Button>
                   );
                 })}

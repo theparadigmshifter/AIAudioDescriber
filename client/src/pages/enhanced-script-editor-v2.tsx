@@ -163,12 +163,12 @@ function EditorScreen() {
   // Where the panels start (the header has two rows, and the review row wraps on a phone), so they fill the rest of the screen.
   const [headerHeight, setHeaderHeight] = useState(100);
   // Cuts and sound hits in the film (found once in the background; free): offered as places to start a line.
-  const momentsQuery = useQuery<{ ready: boolean; building?: boolean; cutsMs?: number[]; hitsMs?: number[] }>({
+  const momentsQuery = useQuery<{ ready: boolean; building?: boolean; cutsMs?: number[]; hitsMs?: number[]; speechHitsMs?: number[] }>({
     queryKey: [`/api/script/${fileId}/moments`], enabled: !!fileId, staleTime: Infinity, retry: false,
     refetchInterval: (q) => (q.state.data?.building ? 5000 : false),
   });
   const filmMoments = momentsQuery.data?.ready
-    ? { cutsMs: momentsQuery.data.cutsMs ?? [], hitsMs: momentsQuery.data.hitsMs ?? [] }
+    ? { cutsMs: momentsQuery.data.cutsMs ?? [], hitsMs: momentsQuery.data.hitsMs ?? [], speechHitsMs: momentsQuery.data.speechHitsMs ?? [] }
     : momentsQuery.data?.building || momentsQuery.isLoading ? null : undefined;
   const headerObserver = useRef<ResizeObserver | null>(null);
   const headerRef = useCallback((el: HTMLDivElement | null) => {

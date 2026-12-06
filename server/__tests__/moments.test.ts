@@ -24,13 +24,15 @@ describe("finding moments", () => {
     expect(parseLevels("RMS_level=-52.6\nRMS_level=-inf\nRMS_level=-12")).toEqual([-52.6, -120, -12]);
   });
 
-  test("a sound hit: a sudden jump near the film's loud level, outside dialogue, one per second", () => {
+  test("a sound hit: a sudden jump near the film's loud level, one per second; those under dialogue kept apart", () => {
     const levels = Array(200).fill(-50);
     levels[40] = -20; levels[41] = -20; // 2.0 s: a hit (and its tail, not a second hit)
-    levels[100] = -20;                  // 5.0 s: inside dialogue, skipped
+    for (let i = 101; i < 130; i++) levels[i] = -40; // a voice talking
+    levels[100] = -20;                  // 5.0 s: inside dialogue, a big jump: kept apart
+    levels[125] = -30;                  // 6.25 s: inside dialogue, 10 dB over the voice: skipped
     levels[160] = -22;                  // 8.0 s: a hit
     for (let i = 0; i < 10; i++) levels[180 + i] = -18; // loud enough for the 95th percentile
-    expect(findHits(levels, [[4500, 5500]])).toEqual([2000, 8000, 9000]);
+    expect(findHits(levels, [[4500, 6500]])).toEqual({ gaps: [2000, 8000, 9000], underSpeech: [5000] });
   });
 
   test("finds cuts and a beep in a made clip (ffmpeg)", async () => {
@@ -46,11 +48,12 @@ describe("finding moments", () => {
     expect(m.cutsMs.map((t) => Math.round(t / 100) * 100)).toEqual([3000, 6000]);
     expect(m.hitsMs).toHaveLength(1);
     expect(Math.abs(m.hitsMs[0] - 4500)).toBeLessThanOrEqual(100);
+    expect(m.speechHitsMs).toEqual([]);
   }, 60_000);
 });
 
 describe("moments near a line", () => {
-  const m = { cutsMs: [500, 9000, 12_000, 30_000], hitsMs: [10_500, 40_000] };
+  const m = { cutsMs: [500, 9000, 12_000, 30_000], hitsMs: [10_500, 40_000], speechHitsMs: [13_000] };
   const row = { startMs: 10_000, endMs: 14_000 };
 
   test("from a little before the slot to its end; a line starts just after a sound, at a cut", () => {
@@ -60,6 +63,12 @@ describe("moments near a line", () => {
       { kind: "cut", atMs: 12_000, startMs: 12_000 },
     ]);
     expect(nearbyMoments(row, null)).toEqual([]);
+  });
+
+  test("sounds under dialogue only when asked for", () => {
+    expect(nearbyMoments(row, m, 6, { underDialogue: true }).at(-1))
+      .toEqual({ kind: "sound", atMs: 13_000, startMs: 13_000 + AFTER_HIT_MS, underDialogue: true });
+    expect(nearbyMoments(row, m).some((x) => x.underDialogue)).toBe(false);
   });
 
   test("a voice that starts on a loud sound is flagged; one placed just after it is not", () => {
@@ -78,7 +87,7 @@ describe("moments route", () => {
     expect(first.body).toEqual({ ready: false, building: true });
     expect((await storage.listJobs(f.id, 20)).filter((j) => j.kind === "moments")).toHaveLength(1);
 
-    await storage.updateFile(f.id, { metadata: { duration: 9, moments: { v: MOMENTS_VERSION, at: "x", cutsMs: [3000], hitsMs: [4500] } } });
-    expect((await app().get(`/api/script/${f.id}/moments`)).body).toEqual({ ready: true, cutsMs: [3000], hitsMs: [4500] });
+    await storage.updateFile(f.id, { metadata: { duration: 9, moments: { v: MOMENTS_VERSION, at: "x", cutsMs: [3000], hitsMs: [4500], speechHitsMs: [6000] } } });
+    expect((await app().get(`/api/script/${f.id}/moments`)).body).toEqual({ ready: true, cutsMs: [3000], hitsMs: [4500], speechHitsMs: [6000] });
   });
 });

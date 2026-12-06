@@ -241,7 +241,7 @@ voiceRouter.get("/script/:fileId/moments", async (req, res) => {
     const file = await storage.getFile(fileId);
     if (!file) return res.status(404).json({ error: "File not found" });
     const found = storedMoments(file.metadata);
-    if (found) return res.json({ ready: true, cutsMs: found.cutsMs, hitsMs: found.hitsMs });
+    if (found) return res.json({ ready: true, cutsMs: found.cutsMs, hitsMs: found.hitsMs, speechHitsMs: found.speechHitsMs });
     if (mediaStatus(file).state === "expired") return res.json({ ready: false, unavailable: true });
     const last = (await storage.listJobs(fileId, 20)).find((j) => j.kind === "moments");
     // One try per video by itself; a failed search isn't started again in a loop.

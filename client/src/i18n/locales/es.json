@@ -1195,5 +1195,8 @@
  "Start the line at this cut ({{t}})": "Empezar la línea en este corte ({{t}})",
  "Start the line just after this sound ({{t}})": "Empezar la línea justo después de este sonido ({{t}})",
  "Cut {{t}}": "Corte {{t}}",
- "Sound {{t}}": "Sonido {{t}}"
+ "Sound {{t}}": "Sonido {{t}}",
+ "Also sounds under dialogue": "También sonidos bajo el diálogo",
+ "A sound under dialogue. Start the line just after it ({{t}})": "Un sonido bajo el diálogo. Empezar la línea justo después ({{t}})",
+ "Sound under dialogue {{t}}": "Sonido bajo diálogo {{t}}"
 }
