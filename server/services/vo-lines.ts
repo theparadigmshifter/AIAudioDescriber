@@ -7,7 +7,7 @@ import type { ScriptSegment } from "@shared/schema";
 import { applyPronunciations } from "@shared/pronunciation";
 import { renderLine } from "./tts";
 import { wavDurationMs } from "./tts/wav";
-import { takeAudio } from "./take-audio";
+import { takeAudio, trackTakeOf } from "./take-audio";
 import { storage } from "../storage";
 import { getOrCreateScript } from "./script-store";
 import { placeLines, type VoLine } from "./vo-package";
@@ -31,8 +31,7 @@ export async function collectVoLines(userId: number | null, rows: ScriptSegment[
     if (hooks.shouldStop?.()) throw new StoppedError("Stopped");
     const gapMs = row.endMs - row.startMs;
     const takes = await storage.listTakes(row.id); // newest first
-    const take = (row.reviewStatus === "locked" && takes.find((t) => t.id === row.lockedTakeId))
-      || takes.find((t) => t.text === row.description && row.description.trim());
+    const take = trackTakeOf(row, takes); // the same take the captions are timed to
     if (take) {
       // The take's kept audio (rendered again only if it is missing).
       const wav = await takeAudio(take, gapMs);

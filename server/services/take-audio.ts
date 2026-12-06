@@ -81,6 +81,12 @@ export function reusableTake(row: Pick<ScriptSegment, "reviewStatus" | "lockedTa
   return newest && newest.text === text && newest.spokenText === spoken ? newest : null;
 }
 
+/** The take the AD track plays for a line: its locked take, else a take with the line's words as written. */
+export function trackTakeOf(row: Pick<ScriptSegment, "description" | "reviewStatus" | "lockedTakeId">, takes: VoiceTake[]): VoiceTake | undefined {
+  return (row.reviewStatus === "locked" ? takes.find((t) => t.id === row.lockedTakeId) : undefined)
+    || (row.description.trim() ? takes.find((t) => t.text === row.description) : undefined);
+}
+
 /**
  * The take the editor shows as current for a line (the badge's "Take N"): the
  * locked take of a locked line, else the newest take if it has the line's words.
