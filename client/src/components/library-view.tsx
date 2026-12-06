@@ -16,6 +16,8 @@ import { LibraryPreview } from "@/components/library-preview";
 import type { MediaStatus } from "@shared/media-retention";
 
 import { t as tx } from "@/i18n";
+import { elapsedClock } from "@shared/timecode";
+import { ProjectClockDialog } from "@/components/project-clock-dialog";
 interface LibraryFile {
   id: number;
   filename: string;
@@ -26,6 +28,9 @@ interface LibraryFile {
   mimeType: string;
   size: number;
   processingProgress?: number | null;
+  startTimecode?: string | null;
+  frameRate?: string | null;
+  timecodeSource?: string | null;
   metadata?: { duration?: number; transcribeError?: string; language?: string | null; transcribedWith?: string };
   createdAt: string;
   media?: MediaStatus;
@@ -44,6 +49,8 @@ export function LibraryView() {
     queryClient.invalidateQueries({ queryKey: ['/api/files'] }); // speaker count on the card
   }, [queryClient]);
   /** A script whose times need the video's start timecode (asked for, then sent again). */
+  // "Timecode and frame rate" for one project.
+  const [clockFor, setClockFor] = useState<LibraryFile | null>(null);
   const [askTimecode, setAskTimecode] = useState<{ fileId: number; scriptFile?: File; message: string } | null>(null);
   const [timecode, setTimecode] = useState("");
 
@@ -109,7 +116,7 @@ export function LibraryView() {
     onSuccess: (out) => {
       // A short summary: counts, a few names, where the video starts. The cast dialog has the full list.
       const names = out.speakers.slice(0, 4).join(', ') + (out.speakers.length > 4 ? ' ' + tx("and {{n}} more", { n: out.speakers.length - 4 }) : '');
-      const how = out.offsetFrom === 'video' ? tx("from the video's own timecode") : out.offsetFrom === 'matched' ? tx("found by matching the words") : tx("as you typed it");
+      const how = out.offsetFrom === 'video' ? tx("from the video's own timecode") : out.offsetFrom === 'project' ? tx("from the project's timecode") : out.offsetFrom === 'matched' ? tx("found by matching the words") : tx("as you typed it");
       const parts = [
         tx("{{lines}} lines, {{n}} speakers", { lines: out.lines, n: out.speakers.length }) + (names ? `: ${names}.` : '.'),
         out.offsetMs ? tx("Starts at {{tc}} ({{how}}).", { tc: out.startTimecode ?? '00:00:00:00', how }) : '',
@@ -171,12 +178,7 @@ export function LibraryView() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
-  const formatDuration = (seconds: number): string => {
-    const whole = Math.round(seconds); // e.g. 132.024 s -> "2:12"
-    const mins = Math.floor(whole / 60);
-    const secs = whole % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
+  const formatDuration = (seconds: number): string => elapsedClock(Math.round(seconds) * 1000); // 132.024 s -> "2:12"
 
   const getStatusBadge = (status: string) => {
     const statusMap = {
@@ -248,6 +250,17 @@ export function LibraryView() {
 
             <CardContent className="space-y-3">
               <MediaExpiryNotice media={file.media} />
+
+              <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-600 dark:text-gray-400">
+                <span>
+                  {file.frameRate
+                    ? tx("Timecode {{tc}} · {{rate}} fps", { tc: file.startTimecode ?? '00:00:00:00', rate: file.frameRate.replace('df', ' DF') })
+                    : tx("Timecode not set")}
+                </span>
+                <button type="button" className="underline" onClick={() => setClockFor(file)} aria-label={tx("Timecode and frame rate for {{filename}}", { filename: file.filename })}>
+                  {file.frameRate ? tx("Change") : tx("Set")}
+                </button>
+              </p>
 
               {file.status === 'transcribing' && (
                 <div className="flex items-center gap-2 text-xs text-gray-600" role="status">
@@ -358,6 +371,15 @@ export function LibraryView() {
       )}
 
       {/* The script's timecodes need the video's start timecode */}
+      {clockFor && (
+        <ProjectClockDialog
+          fileId={clockFor.id}
+          filename={clockFor.filename}
+          clock={clockFor}
+          open={!!clockFor}
+          onOpenChange={(o) => { if (!o) setClockFor(null); }}
+        />
+      )}
       <AlertDialog open={!!askTimecode} onOpenChange={(o) => { if (!o) setAskTimecode(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

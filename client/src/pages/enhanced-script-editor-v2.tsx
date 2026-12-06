@@ -55,6 +55,10 @@ const EDITOR_LAYOUT = { scriptPct: 72 } as const;
 import type { MediaStatus } from "@shared/media-retention";
 
 import { t as tx } from "@/i18n";
+import { showTime, useClockView } from "@/lib/clock";
+import { TimecodePanel } from "@/components/timecode-panel";
+import { ProjectClockDialog, type ClockInfo } from "@/components/project-clock-dialog";
+import { elapsedClock, exportClock, projectTimecode, type TimeBasis } from "@shared/timecode";
 interface ScriptSegment {
   id: number | string;
   startTime: number;
@@ -130,10 +134,17 @@ export default function EnhancedScriptEditorV2() {
   });
 
   const { data: readiness } = useReadiness(fileId);
-  const { data: fileData } = useQuery<{ filename?: string }>({
+  const { data: fileData } = useQuery<{ filename?: string } & ClockInfo>({
     queryKey: [`/api/files/${fileId}`],
     enabled: fileId > 0,
   });
+  // The project's clock: timecode on the first frame and frame rate (display and export only).
+  const projectClock = { startTimecode: fileData?.startTimecode ?? null, frameRate: fileData?.frameRate ?? null };
+  const [clockView, setClockView] = useClockView();
+  const [clockOpen, setClockOpen] = useState(false);
+  // Where exported SRT, transcript and voice-over times count from. WebVTT and JSON always from zero.
+  const [basisChoice, setBasisChoice] = useState<TimeBasis | null>(null);
+  const basis: TimeBasis = basisChoice ?? (projectClock.frameRate && projectClock.startTimecode ? "project" : "zero");
 
   // Get video source with S3 URL fallback
   const mediaExpired = scriptData?.media?.state === "expired";
@@ -622,7 +633,7 @@ export default function EnhancedScriptEditorV2() {
   // srt = audio descriptions only; srt-full = dialogue + descriptions; json = full script
   const exportScript = async (format: 'srt' | 'srt-full' | 'json' | 'vtt') => {
     try {
-      const response = await apiRequest('GET', `/api/script/${fileId}/export?format=${format}`);
+      const response = await apiRequest('GET', `/api/script/${fileId}/export?format=${format}&basis=${basis}`);
       const data = await response.json();
       
       const blob = new Blob([format === 'json' ? JSON.stringify(data, null, 2) : data.content], {
@@ -657,7 +668,7 @@ export default function EnhancedScriptEditorV2() {
   // Built from the saved script, so lines still open for editing aren't included.
   const downloadProject = async () => {
     try {
-      const response = await fetch(`/api/script/${fileId}/package`);
+      const response = await fetch(`/api/script/${fileId}/package?basis=${basis}`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
       const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '');
@@ -688,7 +699,7 @@ export default function EnhancedScriptEditorV2() {
     setBuildingVo(true);
     toast({ title: tx("Building the voice-over…"), description: tx("Each line is rendered with its locked or newest take. This can take a minute.") });
     try {
-      const response = await fetch(`/api/script/${fileId}/vo-package`);
+      const response = await fetch(`/api/script/${fileId}/vo-package?basis=${basis}`);
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `HTTP ${response.status}`);
       const blob = await response.blob();
       const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '');
@@ -700,7 +711,7 @@ export default function EnhancedScriptEditorV2() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast({ title: tx("Voice-over downloaded"), description: tx("Put the full-length WAV on its own track at 00:00. README.txt lists lines that aren't locked yet.") });
+      toast({ title: tx("Voice-over downloaded"), description: tx("Put the full-length WAV on its own track at {{tc}}, where the video starts. README.txt lists lines that aren't locked yet.", { tc: basis === "project" ? (projectTimecode(0, projectClock) ?? "00:00:00:00") : "00:00:00:00" }) });
     } catch (error) {
       toast({ title: tx("Download failed"), description: friendlyError(error), variant: "destructive" });
     } finally {
@@ -709,10 +720,15 @@ export default function EnhancedScriptEditorV2() {
   };
 
   // Utility functions
-  const formatTime = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  // Project timecode when the frame rate is known (and chosen in Settings), else m:ss.
+  const formatTime = (seconds: number): string => showTime(seconds * 1000, projectClock, clockView);
+  // The first exported line's time, so the export choice shows what it changes.
+  const firstLineMs = (scriptData?.segments ?? []).filter((x) => x.type === 'ad' && x.description?.trim()).reduce((m, x) => Math.min(m, x.startTime * 1000), Infinity);
+  const exportPreview = (b: TimeBasis) => {
+    if (!Number.isFinite(firstLineMs)) return '';
+    const ms = exportClock(projectClock, b)(firstLineMs);
+    const t = Math.round(ms), two = (n: number) => String(n).padStart(2, '0');
+    return `${two(Math.floor(t / 3_600_000))}:${two(Math.floor(t / 60_000) % 60)}:${two(Math.floor(t / 1000) % 60)},${String(t % 1000).padStart(3, '0')}`;
   };
 
   const getEmotionColor = (emotion: string): string => {
@@ -821,10 +837,26 @@ export default function EnhancedScriptEditorV2() {
                       <ChevronDown className="h-3 w-3 ml-1" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
+                  <DropdownMenuContent align="end" className="w-80">
+                    <DropdownMenuLabel className="text-xs font-normal text-gray-500">{tx("Times in SRT, transcript and voice-over count from")}</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup value={basis} onValueChange={(v) => setBasisChoice(v as TimeBasis)}>
+                      <DropdownMenuRadioItem value="project" disabled={!projectClock.frameRate} onSelect={(e) => e.preventDefault()}>
+                        <div>
+                          <div>{projectClock.frameRate ? tx("Project timecode ({{tc}})", { tc: projectTimecode(0, projectClock) ?? '' }) : tx("Project timecode (set the frame rate first)")}</div>
+                          {projectClock.frameRate && exportPreview('project') && <div className="text-xs text-gray-500">{tx("First description at {{t}}", { t: exportPreview('project') })}</div>}
+                        </div>
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="zero" onSelect={(e) => e.preventDefault()}>
+                        <div>
+                          <div>{tx("Zero (00:00:00:00)")}</div>
+                          {exportPreview('zero') && <div className="text-xs text-gray-500">{tx("First description at {{t}}", { t: exportPreview('zero') })}</div>}
+                        </div>
+                      </DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={() => exportScript('srt')}>{tx("SRT (descriptions only)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('srt-full')}>{tx("SRT (with dialogue)")}</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => exportScript('vtt')}>{tx("WebVTT descriptions (for web players)")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => exportScript('vtt')}>{tx("WebVTT descriptions (for web players, always from zero)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('json')}>{tx("JSON")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={downloadVoiceOver} disabled={buildingVo}>
                       {buildingVo ? tx("Building the voice-over…") : tx("Voice-over for mixing (zip)")}
@@ -873,6 +905,18 @@ export default function EnhancedScriptEditorV2() {
                       <div className="text-xs text-gray-500">{tx("The script follows the line playing now.")}</div>
                     </div>
                   </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={clockView === 'timecode' && !!projectClock.frameRate}
+                    disabled={!projectClock.frameRate}
+                    onCheckedChange={(v) => setClockView(v ? 'timecode' : 'elapsed')}
+                    onSelect={(e) => e.preventDefault()}
+                  >
+                    <div>
+                      <div>{tx("Show timecode")}</div>
+                      <div className="text-xs text-gray-500">{projectClock.frameRate ? tx("Off: minutes and seconds from the start.") : tx("Set the frame rate to show timecode.")}</div>
+                    </div>
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuItem onSelect={() => setClockOpen(true)}>{tx("Timecode and frame rate…")}</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs font-normal text-gray-500">{tx("Skip back and forward by")}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup value={String(skipSeconds)} onValueChange={(v) => setSkipSeconds(Number(v))}>
@@ -1390,6 +1434,15 @@ export default function EnhancedScriptEditorV2() {
             {scriptData?.media?.state === "expiring" && (
               <div className="mt-3"><MediaExpiryNotice media={scriptData.media} /></div>
             )}
+            <TimecodePanel
+              videoRef={videoRef}
+              currentMs={currentTime * 1000}
+              durationMs={duration * 1000}
+              clock={projectClock}
+              view={clockView}
+              onSetClock={() => setClockOpen(true)}
+            />
+            <ProjectClockDialog fileId={fileId} filename={fileData?.filename} clock={fileData ?? {}} open={clockOpen} onOpenChange={setClockOpen} />
             <StemPlayer videoRef={videoRef} fileId={fileId} />
           </div>
           
@@ -1399,7 +1452,7 @@ export default function EnhancedScriptEditorV2() {
               <div className="text-sm">
                 <div className="font-medium text-gray-900 dark:text-white mb-2">{tx("Playback Info")}</div>
                 <div className="space-y-1 text-xs text-gray-600 dark:text-gray-400">
-                  <div>{tx("Duration:")} {formatTime(duration)}</div>
+                  <div>{tx("Duration:")} {elapsedClock(duration * 1000)}</div>
                   <div>{tx("Current:")} {formatTime(currentTime)}</div>
                   <div>{tx("Segment:")} {currentSegmentIndex + 1} {tx("of")} {scriptData.segments.length}</div>
                   <div>{tx("Auto-scroll:")} {autoScroll ? tx("Active") : tx("Disabled")}</div>

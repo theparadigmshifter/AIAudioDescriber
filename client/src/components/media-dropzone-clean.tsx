@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { t as tx } from "@/i18n";
+import { FrameRateSelect } from "@/components/project-clock-dialog";
 
 /**
  * One drop for a video and its supporting files. Each file's role is worked
@@ -39,6 +40,8 @@ interface Item {
   matchWhy?: MatchReason;
   /** For videos: an optional start timecode typed in the checklist. */
   startTimecode: string;
+  /** A FrameRateId the person chose; "" = read it from the video. */
+  frameRate: string;
   status: Status;
   progress: number;
   message?: string;
@@ -140,7 +143,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
     for (const file of dropped) {
       const head = needsHead(file.name) ? await file.slice(0, HEAD_BYTES).text().catch(() => "") : undefined;
       const found = classify({ name: file.name, size: file.size, type: file.type, head });
-      const item: Item = { key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, file, found, skip: false, blocked: false, video: null, startTimecode: "", status: "ready", progress: 0 };
+      const item: Item = { key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, file, found, skip: false, blocked: false, video: null, startTimecode: "", frameRate: "", status: "ready", progress: 0 };
       if (found.role === "video" || found.role === "audio") {
         const valid = validateFile(file);
         if (!valid.valid) { item.skip = item.blocked = true; item.message = valid.error; }
@@ -192,7 +195,8 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
         const form = new FormData();
         form.append("file", v.file);
         if (captions) form.append("scriptFile", captions.file);
-        if (captions && v.startTimecode.trim()) form.append("startTimecode", v.startTimecode.trim());
+        if (v.startTimecode.trim()) form.append("startTimecode", v.startTimecode.trim());
+        if (v.frameRate) form.append("frameRate", v.frameRate);
         const out = await send(form, (pct) => update(v.key, { progress: pct }));
         // Transcription runs in the background; a waiting script places itself when it finishes.
         await fetch(`/api/files/${out.id}/transcribe`, { method: "POST" }).catch(() => undefined);
@@ -329,18 +333,28 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                             <p className="mt-1 text-xs text-gray-500">{tx("Screenplays will help the AI describe scenes soon. Not uploaded for now.")}</p>
                           )}
 
-                          {isMedia && hasCaptions && !it.skip && it.status === "ready" && (
-                            <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-700">
-                              {tx("Start timecode (optional)")}
-                              <Input
-                                value={it.startTimecode}
-                                onChange={(e) => update(it.key, { startTimecode: e.target.value })}
-                                placeholder="00:00:00:00"
-                                className="h-7 w-36 text-xs"
-                                disabled={busy}
-                              />
-                              <span className="text-gray-500">{tx("The timecode on the first frame. Leave it empty and the app finds it from the words.")}</span>
-                            </label>
+                          {isMedia && !it.skip && it.status === "ready" && (
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-700">
+                              <label className="flex items-center gap-2">
+                                {tx("Frame rate")}
+                                <FrameRateSelect value={it.frameRate} onChange={(v) => update(it.key, { frameRate: v })} emptyLabel={tx("Read from the video")} disabled={busy} />
+                              </label>
+                              <label className="flex items-center gap-2">
+                                {tx("Start timecode (optional)")}
+                                <Input
+                                  value={it.startTimecode}
+                                  onChange={(e) => update(it.key, { startTimecode: e.target.value })}
+                                  placeholder="00:00:00:00"
+                                  className="h-7 w-36 text-xs"
+                                  disabled={busy}
+                                />
+                              </label>
+                              <span className="text-gray-500">
+                                {hasCaptions
+                                  ? tx("The timecode on the first frame. Leave it empty and the app reads it from the video, or finds it from the words.")
+                                  : tx("The timecode on the first frame, as your editing tool shows it. Leave it empty to read it from the video.")}
+                              </span>
+                            </div>
                           )}
 
                           {it.status === "uploading" && isMedia && <Progress value={it.progress} className="mt-2 h-1.5" />}
