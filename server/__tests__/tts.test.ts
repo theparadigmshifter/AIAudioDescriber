@@ -158,3 +158,28 @@ describe("silence trim", () => {
     expect(e.calls).toHaveLength(1);
   });
 });
+
+describe("one render at a time", () => {
+  test("renders never overlap, and a Play request goes ahead of waiting background lines", async () => {
+    const order: string[] = [];
+    let busy = 0;
+    let most = 0;
+    const slow: VoiceEngine = {
+      id: "slow-test", paid: false, defaultVoice: "v",
+      voices: () => [{ id: "v", label: "V" }],
+      async render(text: string) {
+        busy++; most = Math.max(most, busy);
+        await new Promise((r) => setTimeout(r, 20));
+        order.push(text); busy--;
+        return { wav: pcm16Wav(new Float32Array(240), 24000), durationMs: 10 };
+      },
+    };
+    const tag = `${Date.now()}`; // fresh text, so nothing comes from the disk cache
+    const bg = [1, 2, 3].map((i) => renderLine(`background ${i} ${tag}`, { engine: slow }));
+    await new Promise((r) => setTimeout(r, 5)); // the first background line is rendering
+    const play = renderLine(`play ${tag}`, { engine: slow, urgent: true });
+    await Promise.all([...bg, play]);
+    expect(most).toBe(1);
+    expect(order.map((t) => t.split(" ")[0] + (t.startsWith("background") ? t.split(" ")[1] : ""))).toEqual(["background1", "play", "background2", "background3"]);
+  });
+});

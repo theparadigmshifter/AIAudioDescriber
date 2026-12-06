@@ -68,7 +68,7 @@ voiceRouter.post("/script/:fileId/segments/:segmentId/listen", async (req, res) 
 
     // The written text is never changed; only what the voice reads.
     const spoken = await spokenFor(req, text);
-    const line = await renderLine(spoken, { gapMs: slot.endMs - slot.startMs, voice, baseSpeed });
+    const line = await renderLine(spoken, { gapMs: slot.endMs - slot.startMs, voice, baseSpeed, urgent: true });
     const [previous] = await storage.listTakes(segmentId, 1);
     const take = await storage.createTake({
       fileId, segmentId, userId: userOf(req), text, spokenText: spoken, engine: line.engine, voice: line.voice,
@@ -255,7 +255,7 @@ voiceRouter.post("/script/:fileId/takes/:takeId/play", async (req, res) => {
     if (!take || take.fileId !== fileId) return res.status(404).json({ error: "Take not found" });
     const segment = await storage.getScriptSegment(take.segmentId);
     const line = await renderLine(take.spokenText, {
-      gapMs: segment ? segment.endMs - segment.startMs : undefined, voice: take.voice, baseSpeed: take.baseSpeedMilli / 1000,
+      gapMs: segment ? segment.endMs - segment.startMs : undefined, voice: take.voice, baseSpeed: take.baseSpeedMilli / 1000, urgent: true,
     });
     res.set({ "Content-Type": "audio/wav", "Cache-Control": "no-store" });
     res.send(line.wav);
