@@ -33,7 +33,7 @@ Load each with the **Script** button on the demo project's card in the Library (
 
 | File | Tests | Result (Dec 6, 2026) |
 |---|---|---|
-| `01_whole-film-subtitles_en.srt` | All 76 lines of the 12-minute film on a 5-minute clip; Windows line endings | **Refused**: "Only 35 of the script's 76 lines fall inside this 300-second video..." The message was misleading before; fixed in this change. **Your decision:** should the app keep the 35 lines that fit when the words match the clip exactly? Today it keeps the fitting lines only when at least half of them fit. |
+| `01_whole-film-subtitles_en.srt` | All 76 lines of the 12-minute film on a 5-minute clip; Windows line endings | **Works** (since the owner's Dec 6 decision): the words match the clip, so the 35 lines on it are kept and 41 counted as left out. Before, it was refused with a misleading message. If there is no transcript to match yet, it says "Only 35 of the script's 76 lines fall inside this 300-second video..." |
 | `02_timecode-starts-at-01h_en.srt` | Broadcast-style times starting at 01:00:00:00 | Works: found by matching the words, 35 lines |
 | `03_speaker-names_en.srt` | `NAME: line` speaker labels | Works: 8 speakers in the cast |
 | `04_not-utf8-latin1_es.srt` | Spanish saved in an old Windows/Latin-1 encoding (internal only) | **Refused**: "That script is not UTF-8 text." Expected today; roadmap: convert it automatically |

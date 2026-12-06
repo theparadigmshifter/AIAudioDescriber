@@ -111,8 +111,12 @@ export async function importTimedScript(fileId: number, content: string, opts: I
     .filter((l) => typeof l.start === "number" && typeof l.text === "string")
     .map((l) => ({ startMs: Math.round(l.start * 1000), endMs: Math.round((l.end ?? l.start) * 1000), text: String(l.text) }));
   const m = heard.length ? matchScriptOffset(placeCues(cues, rate, 0), heard) : null;
-  // Accept the match if most of the script lands on the video (a clip may be shorter than its script).
-  const matched = m && insideAt(m.offsetMs) * 2 >= cues.length ? m.offsetMs : null;
+  // Accept the match if most of the script lands on the video (a clip may be shorter than its script),
+  // or if the words clearly place it: at least 3 lines, and at least half of the lines that land
+  // on the video, match what is heard (e.g. a whole film's subtitles on a clip cut from it;
+  // owner's decision, Dec 6, 2026).
+  const strong = !!m && m.matches >= 3 && m.matches * 2 >= insideAt(m.offsetMs);
+  const matched = m && (insideAt(m.offsetMs) * 2 >= cues.length || strong) ? m.offsetMs : null;
   const suggestion = matched !== null ? formatTimecode(msToTimecode(matched, rate, dropFrame)) : undefined;
   const agrees = (off: number) => matched === null || Math.abs(off - matched) <= 2000;
 
@@ -140,7 +144,8 @@ export async function importTimedScript(fileId: number, content: string, opts: I
   // the others aside, as long as most of the script lands on the video and
   // the script's words don't place it somewhere else.
   const inside = placed.filter(fits);
-  const mostlyInside = inside.length > 0 && inside.length * 2 >= placed.length && agrees(offsetMs);
+  const placedByWords = strong && matched !== null && Math.abs(offsetMs - matched) <= 2000;
+  const mostlyInside = inside.length > 0 && (inside.length * 2 >= placed.length || placedByWords) && agrees(offsetMs);
   const leftOut = { before: 0, after: 0 };
   if (!placed.every(fits) && mostlyInside) {
     leftOut.before = placed.filter((l) => !fits(l) && l.startMs < -500).length;
