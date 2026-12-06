@@ -90,6 +90,10 @@ seen on screen between the gap's start and end times; everything before and
 after is context only.`
   : `You are given still frames from the video. Describe only what the frames
 show happening in the gap; frames marked BEFORE or AFTER are context only.`}
+Describe only what you can actually see happen in the gap. Never infer an
+action from the dialogue: if someone talks about food, do not say anyone eats
+unless a frame shows it. Say who does what only when the frames make clear
+which person it is.
 Do not invent names: use a name only if the cast list below or the dialogue
 makes it clear who is on screen; otherwise describe the person briefly.
 Speaker names in the dialogue are for identification only: a name from the

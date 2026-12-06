@@ -100,3 +100,12 @@ export function trimToFit(text: string, gapSeconds: number): string {
   const lastSpace = cut.lastIndexOf(" ");
   return (lastSpace > 0 ? cut.slice(0, lastSpace) : normalized.slice(0, maxChars)).trimEnd();
 }
+
+/**
+ * An empty description slot that bulk drafting (Auto, Draft all) fills.
+ * Gaps under SHORT_GAP_SECONDS hold a word or two, too little to describe
+ * anything; they stay empty and folded unless the writer opens one.
+ */
+export function isAutoDraftable(row: { type: string; description: string; startMs: number; endMs: number }): boolean {
+  return row.type === "ad" && !row.description.trim() && !isShortGap((row.endMs - row.startMs) / 1000);
+}
