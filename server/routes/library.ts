@@ -9,6 +9,7 @@ import fs from "fs";
 import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
 import { MAX_MEDIA_SECONDS, STORAGE_ALLOWANCE_BYTES, storageUsedBy } from "@shared/limits";
+import { addDemoProjects, DemoError } from "../services/demo-projects";
 import { probeDurationSec } from "../services/duration";
 import { viewerOf } from "../auth/project-access";
 import { transcribeMedia } from "../services/transcription";
@@ -221,6 +222,19 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
     } catch (error) {
       console.error("Library upload error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  });
+
+  // Demo projects: three short films with their dialogue and cast, for anyone to try the app.
+  app.post("/api/library/demo-projects", async (req: Request, res: Response) => {
+    try {
+      const viewer = viewerOf(req) ?? { userId: req.session?.userId ?? null, owner: false };
+      const added = await addDemoProjects(viewer);
+      res.json({ added });
+    } catch (error) {
+      if (error instanceof DemoError) return res.status(error.status).json({ error: error.message });
+      console.error("Demo projects error:", error);
+      res.status(500).json({ error: "Could not add the demo projects" });
     }
   });
 

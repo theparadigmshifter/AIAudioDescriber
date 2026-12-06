@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText } from "lucide-react";
+import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText, Clapperboard } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
@@ -31,7 +31,7 @@ interface LibraryFile {
   startTimecode?: string | null;
   frameRate?: string | null;
   timecodeSource?: string | null;
-  metadata?: { duration?: number; transcribeError?: string; language?: string | null; transcribedWith?: string };
+  metadata?: { duration?: number; transcribeError?: string; language?: string | null; transcribedWith?: string; demo?: { demo: string; credit: string; usOnly: boolean } };
   createdAt: string;
   media?: MediaStatus;
   ownerName?: string; // only in the owner's view: whose project it is
@@ -53,6 +53,30 @@ export function LibraryView() {
   const [clockFor, setClockFor] = useState<LibraryFile | null>(null);
   const [askTimecode, setAskTimecode] = useState<{ fileId: number; scriptFile?: File; message: string } | null>(null);
   const [timecode, setTimecode] = useState("");
+
+  // Demo projects: three short films with dialogue and cast, for trying the app (no upload, no cost).
+  const addDemos = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/library/demo-projects', { method: 'POST', credentials: 'include' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `The server answered ${res.status}`);
+      return body as { added: Array<{ id: number; title: string }> };
+    },
+    onSuccess: ({ added }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/files'] });
+      toast(added.length
+        ? { title: added.length === 1 ? tx("1 demo project added") : tx("{{n}} demo projects added", { n: added.length }), description: tx("Each opens with its dialogue and cast. Approve the cast, then start describing.") }
+        : { title: tx("You already have the demo projects") });
+    },
+    onError: (e) => toast({ title: tx("Could not add the demo projects"), description: friendlyError(e), variant: 'destructive' }),
+  });
+  const demoButton = (variant: "default" | "outline") => (
+    <Button size="sm" variant={variant} onClick={() => addDemos.mutate()} disabled={addDemos.isPending}
+      title={tx("Add three short films (Tears of Steel, Sintel, Night of the Living Dead) to try the app")}>
+      {addDemos.isPending ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" aria-hidden="true" /> : <Clapperboard className="w-4 h-4 mr-1.5" aria-hidden="true" />}
+      {addDemos.isPending ? tx("Adding demo projects…") : tx("Add demo projects")}
+    </Button>
+  );
 
   const { data: files = [], isLoading } = useQuery<LibraryFile[]>({
     queryKey: ['/api/files'],
@@ -211,7 +235,10 @@ export function LibraryView() {
           <h2 className="text-2xl font-semibold text-brand-night">{tx("Your video library")}</h2>
           <p className="text-sm text-gray-600">{tx("Find your videos and work on their audio descriptions.")}</p>
         </div>
-        <p className="text-sm text-gray-600">{files.length} {files.length === 1 ? tx("video") : tx("videos")}</p>
+        <div className="flex items-center gap-3">
+          {files.length > 0 && demoButton("outline")}
+          <p className="text-sm text-gray-600">{files.length} {files.length === 1 ? tx("video") : tx("videos")}</p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -250,6 +277,12 @@ export function LibraryView() {
 
             <CardContent className="space-y-3">
               <MediaExpiryNotice media={file.media} />
+              {file.metadata?.demo && (
+                <p className="text-xs text-gray-500">
+                  <span className="font-medium text-gray-700">{tx("Demo project.")}</span> {file.metadata.demo.credit}
+                  {file.metadata.demo.usOnly && <> {tx("Shown in the US only: ask before using it in a demo elsewhere.")}</>}
+                </p>
+              )}
 
               <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-600 dark:text-gray-400">
                 <span>
@@ -367,6 +400,10 @@ export function LibraryView() {
           <FileVideo className="w-12 h-12 text-gray-400 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">{tx("No videos yet")}</h3>
           <p className="text-gray-600">{tx("Add your first video to start an audio description.")}</p>
+          <div className="mt-5 flex flex-col items-center gap-2">
+            {demoButton("default")}
+            <p className="text-xs text-gray-500">{tx("Or try three short films first: dialogue and cast are ready, nothing to upload.")}</p>
+          </div>
         </div>
       )}
 

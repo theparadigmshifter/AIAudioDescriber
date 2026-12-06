@@ -951,5 +951,16 @@
  "{{n}} lines are still open for editing. Exports use saved lines: save them first.": "{{n}} líneas siguen abiertas para edición. Las exportaciones usan las líneas guardadas: guárdalas primero.",
  "{{n}} open comments: resolve them.": "{{n}} comentarios abiertos: resuélvelos.",
  "{{n}} things to fix before a final export": "{{n}} cosas por corregir antes de una exportación final",
- "{{n}} warnings (don't stop a final export)": "{{n}} avisos (no impiden una exportación final)"
+ "{{n}} warnings (don't stop a final export)": "{{n}} avisos (no impiden una exportación final)",
+ "1 demo project added": "Se agregó 1 proyecto de demostración",
+ "Add demo projects": "Agregar proyectos de demostración",
+ "Add three short films (Tears of Steel, Sintel, Night of the Living Dead) to try the app": "Agrega tres cortos (Tears of Steel, Sintel, Night of the Living Dead) para probar la app",
+ "Adding demo projects…": "Agregando proyectos de demostración…",
+ "Could not add the demo projects": "No se pudieron agregar los proyectos de demostración",
+ "Demo project.": "Proyecto de demostración.",
+ "Each opens with its dialogue and cast. Approve the cast, then start describing.": "Cada uno abre con su diálogo y su reparto. Aprueba el reparto y empieza a describir.",
+ "Or try three short films first: dialogue and cast are ready, nothing to upload.": "O prueba primero con tres cortos: el diálogo y el reparto están listos, no hay nada que subir.",
+ "Shown in the US only: ask before using it in a demo elsewhere.": "Solo para Estados Unidos: pregunta antes de usarlo en una demostración en otro país.",
+ "You already have the demo projects": "Ya tienes los proyectos de demostración",
+ "{{n}} demo projects added": "Se agregaron {{n}} proyectos de demostración"
 }
