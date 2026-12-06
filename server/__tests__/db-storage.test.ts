@@ -187,4 +187,18 @@ maybe("DbStorage (Postgres)", () => {
     expect(await storage.countOpenComments(f.id)).toEqual({ [seg.id]: 1 });
     expect((await storage.listComments(seg.id)).map((c) => c.resolvedAt !== null)).toEqual([true, false]);
   });
+
+  it("keeps the AI spending ledger after the project is deleted", async () => {
+    const f = await storage.createFile(file());
+    const before = new Date(Date.now() - 1000);
+    const row = await storage.recordAiUsage({
+      userId: null, fileId: f.id, kind: "draft", provider: "anthropic", model: "claude-haiku-5-5",
+      inputTokens: 1200, outputTokens: 40, audioMs: null, costMicroUsd: 140,
+    });
+    expect(row.id).toBeGreaterThan(0);
+    await storage.deleteFile(f.id);
+    const rows = (await storage.listAiUsageSince(before)).filter((r) => r.id === row.id);
+    expect(rows).toEqual([expect.objectContaining({ fileId: null, costMicroUsd: 140, model: "claude-haiku-5-5" })]);
+    expect(await storage.listAiUsageSince(new Date(Date.now() + 60_000))).toEqual([]);
+  });
 });

@@ -182,3 +182,27 @@ export const segmentComments = pgTable("segment_comments", {
 }, (t) => [index("segment_comments_segment_idx").on(t.segmentId), index("segment_comments_file_idx").on(t.fileId)]);
 
 export type SegmentComment = typeof segmentComments.$inferSelect;
+
+/**
+ * The AI spending ledger: one row per paid call (a draft, a shorter version,
+ * a Whisper transcription). Rows outlive the project and the person, so the
+ * owner can always see where the money went. Cost is in millionths of a
+ * dollar (whole numbers add up exactly); null when the model has no price on file.
+ */
+export const aiUsage = pgTable("ai_usage", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+  fileId: integer("file_id").references(() => files.id, { onDelete: "set null" }),
+  kind: text("kind").notNull(), // "draft" | "shorten" | "transcribe"
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  /** Audio sent for transcription, in milliseconds. */
+  audioMs: integer("audio_ms"),
+  costMicroUsd: integer("cost_micro_usd"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("ai_usage_created_idx").on(t.createdAt), index("ai_usage_user_idx").on(t.userId), index("ai_usage_file_idx").on(t.fileId)]);
+
+export type AiUsage = typeof aiUsage.$inferSelect;
+export type InsertAiUsage = Omit<AiUsage, "id" | "createdAt">;

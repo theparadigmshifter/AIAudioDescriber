@@ -111,7 +111,7 @@ describe("private projects", () => {
     }
 
     // Routes that name the project in the request body.
-    for (const path of ["/api/suggestions/generate", "/api/netflix-ad/generate", "/api/netflix-ad/validate"]) {
+    for (const path of ["/api/netflix-ad/validate"]) {
       expect((await ben.post(path).send({ fileId: anaFile.id, gapStart: 0, gapEnd: 3 })).status).toBe(404);
     }
 
@@ -123,11 +123,11 @@ describe("private projects", () => {
     const { ben, anaFile } = await setup();
     const id = anaFile.id;
     for (const path of [`/api/files/${id}abc`, `/api/FILES/${id}`, `/api/Script/${id}`, `/api/files/%3${id}`,
-      `/api/files/${id}.0`, `/api/files/0${id}`, `/api/analysis/Transcript/${id}`]) {
+      `/api/files/${id}.0`, `/api/files/0${id}`, `/api/Library/${id}`]) {
       expect((await ben.get(path)).status).toBe(404);
     }
-    expect((await ben.post("/api/suggestions/generate").send({ fileId: `${id}abc`, gapStart: 0, gapEnd: 3 })).status).toBe(404);
-    expect((await ben.post("/api/suggestions/generate").send({ fileId: [id], gapStart: 0, gapEnd: 3 })).status).toBe(404);
+    expect((await ben.post("/api/netflix-ad/validate").send({ fileId: `${id}abc`, description: "x", duration: 3 })).status).toBe(404);
+    expect((await ben.post("/api/netflix-ad/validate").send({ fileId: [id], description: "x", duration: 3 })).status).toBe(404);
     expect((await ben.get(`/api/files?fileId=${id}`)).status).toBe(404);
   });
 
@@ -179,14 +179,6 @@ describe("private projects", () => {
     const moved = await storage.getFile(anaFile.id);
     expect(moved!.ownerId).toBe((await storage.getUserByUsername("studio-owner"))!.id);
     expect((await owner.get(`/api/files/${anaFile.id}`)).status).toBe(200);
-  });
-
-  test("only the owner changes the shared settings", async () => {
-    const { owner, ana } = await setup();
-    const settings = { audioQuality: "high", processingMode: "balanced", descriptionStyle: "concise", autoProcess: true };
-    expect((await ana.post("/api/config").send(settings)).status).toBe(403);
-    expect((await ana.get("/api/config")).status).toBe(200);
-    expect((await owner.post("/api/config").send(settings)).status).toBe(200);
   });
 });
 

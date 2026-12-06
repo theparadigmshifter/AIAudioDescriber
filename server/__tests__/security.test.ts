@@ -11,8 +11,6 @@ import { MemStorage } from "../storage";
 
 // nanoid ships only as an ES module, which this Jest setup does not load.
 jest.mock("nanoid", () => ({ nanoid: () => "test-id" }));
-// The speaker service pulls in OCR tooling the upload checks never use.
-jest.mock("../services/speaker-detection", () => ({ SpeakerDetectionService: class {} }));
 // Never touch the real bucket from tests: keep "S3" copies on disk only.
 jest.mock("../services/s3", () => ({
   s3Configured: () => false,
@@ -182,10 +180,11 @@ describe("library upload route", () => {
   afterAll(() => {
     for (const f of fs.existsSync("uploads") ? fs.readdirSync("uploads") : []) if (!before.has(f)) fs.rmSync(path.join("uploads", f), { force: true, recursive: true });
   });
-  const app = () => {
+  const app = (opts: { seconds?: number | null; storage?: MemStorage; userId?: number } = {}) => {
     const a = express();
     a.use(express.json());
-    registerLibraryRoutes(a, new MemStorage());
+    if (opts.userId) a.use((req, _res, next) => { (req as any).session = { userId: opts.userId, username: "ana" }; next(); });
+    registerLibraryRoutes(a, opts.storage ?? new MemStorage(), { measure: async () => (opts.seconds === undefined ? 60 : opts.seconds) });
     a.use(errorHandler(false));
     return a;
   };
@@ -207,6 +206,29 @@ describe("library upload route", () => {
     expect(r.body.mimeType).toBe("video/mp4");
     expect(fs.existsSync(path.join("uploads", r.body.fileName))).toBe(true);
     expect(fs.existsSync(path.join("server", "evil.mp4"))).toBe(false);
+  });
+
+  it("refuses a video longer than 15 minutes, even sent straight to the API", async () => {
+    const r = await request(app({ seconds: 15 * 60 + 30 })).post("/api/library/upload").attach("file", mp4, { filename: "long.mp4" });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(/longer than 15 minutes/);
+  });
+
+  it("refuses a file whose length can't be read", async () => {
+    const r = await request(app({ seconds: null })).post("/api/library/upload").attach("file", mp4, { filename: "odd.mp4" });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(/couldn't read this file's length/);
+  });
+
+  it("refuses an upload that would go over the person's 5 GB", async () => {
+    const storage = new MemStorage();
+    await storage.createFile({ filename: "big.mp4", originalName: "big.mp4", fileName: "big.mp4", size: 5 * 1024 ** 3 - 10, mimeType: "video/mp4", s3Key: "local/big.mp4", status: "uploaded", ownerId: 42 } as any);
+    const r = await request(app({ storage, userId: 42 })).post("/api/library/upload").attach("file", mp4, { filename: "more.mp4" });
+    expect(r.status).toBe(413);
+    expect(r.body.error).toMatch(/5 GB/);
+    // Someone else's files don't count against this person.
+    const other = await request(app({ storage, userId: 7 })).post("/api/library/upload").attach("file", mp4, { filename: "more.mp4" });
+    expect(other.status).toBe(200);
   });
 
   it("refuses a binary file sent as the script", async () => {

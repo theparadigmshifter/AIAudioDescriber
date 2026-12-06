@@ -124,6 +124,50 @@ export interface GenreSpecificGuidelines {
   educational: EducationalContent;
 }
 
+export interface SubtitleHandling {
+  readVerbatim: boolean;
+  dipOriginalAudio: boolean;
+  stateSubtitles: boolean;
+  multipleVoicesForHeavySubtitles: boolean;
+}
+
+export interface LogoDescription {
+  includeStudioCompany: boolean;
+  includeImageDetails: boolean;
+  maintainConsistency: boolean;
+  describeNetflixIdent: boolean;
+}
+
+export interface CreditHandling {
+  includeOpeningClosing: boolean;
+  adjustTone: boolean;
+  groupingAllowed: boolean;
+  prioritizeByAppearance: boolean;
+  requiredCredits: string[];
+}
+
+export interface ConsistencyRules {
+  sameVoiceTalentSeries: boolean;
+  sameVoiceTalentSequels: boolean;
+  consultForExceptions: boolean;
+}
+
+export interface EducationalContent {
+  clarifyAudienceAddress: boolean;
+  identifyViewerInstructions: boolean;
+  supportFollowAlongActions: boolean;
+}
+
+export interface TechnicalRequirements {
+  centerChannelMix: boolean;
+  dipCenterChannelOnly: boolean;
+  loudnessCompliance: boolean;
+  /** dB range for dipping the programme under narration. */
+  dipRange: { min: number; max: number };
+  clearIntelligible: boolean;
+  naturalPresence: boolean;
+}
+
 export interface ChildrenContent {
   ageAppropriateVocabulary: boolean;
   intimateStyle: boolean;

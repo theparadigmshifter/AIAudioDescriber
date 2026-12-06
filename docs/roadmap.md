@@ -61,6 +61,45 @@ fixed; NarrateCue name.
 a self-playing 5-step tour, a compact upload strip, Library cards with
 video previews and play controls, warm and professional copy).
 
+## Engineering hardening (from the Dec 6, 2026 audit): stabilise before more features
+
+An outside read-only audit of `main` (revision 745e10d, Dec 6) rated the app a strong MVP, fit for internal testing and a supervised pilot, **not** for open launch. Claude checked every specific finding against the code on Dec 6: all confirmed. Its advice, which Claude shares: don't rewrite, consolidate; shift from new features to making existing ones predictable, testable and recoverable. The audit text is kept with the owner; the plan below is ours.
+
+**Confirmed findings (Dec 6):**
+- **104 type errors**, and `npm run build` doesn't run the type check. About two-thirds sit in code no user reaches: the old editor page (31; imported, never routed), old AI suggestions (11), OCR (14), analysis (7), media processor (11), old editor v2 parts.
+- **Fake results route:** `POST /api/files/:id/process` (server/routes.ts) still writes "Sample transcription text" and marks the project done. The app doesn't call it, but it's reachable.
+- **Broken save:** `server/routes/netflix-ad.ts` calls `storage.getFileById`, which doesn't exist; the error is swallowed, so "saved" can be untrue.
+- **Old AI routes still live:** `/api/generateAD` (one paid call per gap in a list, no limit) and `/api/suggestions/*`; no per-user AI limits anywhere.
+- **Upload limits only in the browser:** 15 minutes and the 5 GB allowance aren't checked by the server.
+- **Transcription runs inside the web server:** a restart or deploy mid-job leaves the file "transcribing" until someone retries after 50 minutes.
+- **Exports have no final check:** script, package and VO exports don't require approved/locked lines; the VO package uses the newest take or renders missing ones.
+- **Single-server assumptions:** login throttle in memory; AD track and peaks cached on local disk; peaks read the whole decoded audio into memory.
+
+**H1: Stabilise: done Dec 6, 2026** (one session). Daily AI limits start at $2 per tester, $3 per project (testers only) and $25 app-wide; the owner can change them with the `AI_DAILY_LIMIT_USD_*` settings. Transcription is recorded in the ledger and checked before a manual re-run; uploads are already capped by length and storage.
+1. **Retire legacy code** after checking nothing uses it: the fake `/process` route, old editor page, `/api/generateAD`, `/api/suggestions/*`, old analysis/OCR/media-processor paths. One upload→transcribe pipeline, one AI drafting pipeline (gap-describer), one review system, one export pipeline.
+2. **Type errors to zero**: fix what remains after (1). Then `npm run build` runs the type check, and the CLAUDE.md rule changes from "keep at or below 104" to "zero" (owner to approve the rule change).
+3. **Fix the Netflix AD save** and make save failures visible.
+4. **Server-side upload limits:** duration (ffprobe, 15 min) and per-user storage before accepting a file or starting paid work.
+5. **AI spending guard:** one place every paid AI call goes through, with per-user and per-project daily limits, a batch-size cap, duplicate-request protection, and a usage ledger (user, project, model, tokens, estimated cost). The owner sees the ledger.
+6. **CI on every PR** (GitHub Actions, free tier): type check, tests with a real Postgres service, client build. The `db-storage` tests then run instead of being skipped locally.
+
+- **Follow-up from H1 CI (Dec 6):** on ffmpeg 8.0 (Ubuntu 26.04) the mix comes out 0.15 s short of the programme and the ducking-depth test reads no level. The live app uses Debian's ffmpeg 5.1, so CI now tests in that same image. Before the Dockerfile moves to a newer ffmpeg, fix the mix for 8.x.
+
+**H2: Reliable (second)**
+1. **Durable jobs.** A job table in Postgres (pg-boss, open source, no new AWS service) for transcription, drafting, voicing and AD track renders: retries, timeouts, no duplicates, progress, and a sweep at startup that picks up jobs a deploy interrupted. SQS + a separate worker only when volume needs it.
+2. **Final export gate** (was "QA gate before export"; now a release requirement): **Working exports** stay free and are marked DRAFT in the file; **Final export** requires every description approved or locked, takes locked, every line fits, no missing audio, no open comments. A checklist shows what's left, with jump-to-line. Joins the Localization suite's check report.
+3. **Generated files to private S3** (presigned links only), not local disk; waveform peaks computed as a stream.
+4. **Login throttle in Postgres** (shared, survives restarts).
+5. **Error reporting and logs:** one error format, request IDs, alerts on failed jobs (CloudWatch).
+6. **End-to-end browser test** of the main journey: upload → transcribe → cast → draft → edit → voice → approve → final export (Playwright, AI and voice calls stubbed so tests spend nothing).
+7. Resumable uploads and virus scan (= one-drop upload P1b).
+
+**H3: Complete the professional workflow** (the existing Phase 3 and the Localization suite's AD steps): Voice all, Mix and review, mastered audio and MP4 export, loudness profiles, deliverable approval checklist, **roles** (admin, editor, reviewer, read-only client; only reviewers approve or lock).
+
+**H4: Commercial operation:** monitoring and alerts, customer-level budgets, database backup and restore drill, written deploy and rollback steps, load test with several users at once, customer-facing retention and privacy text (90-day media retention, what stays after media expires), then a controlled external beta.
+
+**Order with feature work (Claude's recommendation; owner decides):** H1 now, before project timecode. Then alternate: H2 items 1–2 next to project timecode, the rest of H2 next to Cast C2 and one-drop P1b. No public launch or paid pilot before H1 and H2 are done.
+
 **Next up (Dec 6, owner's priority):**
 - **Project timecode and frame rate.** Set on upload or from the Library card (filled in from the file when it records them): start timecode (e.g. 10:35:53:04) and frame rate (23.976, 24, 25, 29.97 DF/NDF, 30, 50, 59.94, 60). Times stay stored in ms from the first frame; timecode is only display and export, so changing it never moves a line.
   - **Editor shows timecode by default** (owner decided), with a switch back to minutes:seconds. Its look and shortcuts come from the DAW/NLE/caption-tool research (agent task 019, reviewed by Claude).
@@ -72,9 +111,10 @@ video previews and play controls, warm and professional copy).
 - **One-drop upload (owner's request, Dec 6; research: docs/marketing/2026-12-06-020-media-ingest.md):** drop the video and its supporting files together; the app sorts out each file's role, matches it to the video, lines it up and opens a ready editor. The user only fixes what the app wasn't sure about.
   - **P1a (after project timecode):** one drop or picker for several files (keyboard and screen-reader friendly). Roles are read from content (MP4/MOV, SRT, Premiere text). A "files found" checklist shows each file, its role, the video it matches and why (same name, words match, timecode), with inline fixes: change role, type a start timecode. Captions apply by themselves once the video's transcript is ready, with the evidence shown. Unrecognised files are kept as attachments or rejected with a reason.
   - **P1b:** resumable uploads straight to private S3 in parts (Uppy + S3 multipart, MIT): pause/resume, survives a dropped connection; reselect the file if the tab was closed. Virus scan on the server before processing.
-  - **P2:** folders; WebVTT; screenplays (Fountain, FDX, PDF, joining Screenplay S1–S3); burned-in timecode read from the picture (shown as a suggestion with the cropped frame).
+  - **P2:** folders; screenplays (Fountain, FDX, PDF, joining Screenplay S1–S3); burned-in timecode read from the picture (shown as a suggestion with the cropped frame).
   - **P3:** zip packages, several cuts in one drop (one project each), SCC and EBU STL captions, scanned PDFs, WAV stems, EDL/XML.
 - **Screenplay ingest S1–S5:** after project timecode (see "Screenplay ingest" below).
+- **Intelligent ingest I1–I2 and cloud storage K1–K3:** owner's requests, Dec 6 (see their sections below; findings from the demo packages in `demos/`).
 - **Cast management (owner's request, Dec 6).** Cast is the first step after a video and its captions are matched.
   - **C1 (built Dec 6):** the Cast window opens by itself once a dropped video's captions are placed, and the upload box ends with "Check the cast / Open editor / Upload more files". Each card's line count opens its lines, and each line has a "Who says this" picker (another character or a new one), so a wrong card like MARSHALL-EPICUS can be split. Changes apply on Save; locked lines are reported, never forced.
   - **C2: AI casting assistant (on request, button in the Cast window).** It suggests, and never applies by itself: unlabelled lines → likely speaker (from captions, turn-taking, names said aloud, voice similarity); cards that look like two people (two voices, two faces) → a split; two cards that look like one person → a merge; names from the screenplay's character list. Each suggestion shows its evidence and has Accept / Dismiss. Low cost: text-only model on the dialogue and the cast list; face or voice checks only when asked.
@@ -990,6 +1030,27 @@ Test material: a 5-minute clip of a feature (burned-in timecode starts 10:35:53:
 - **S5, in the editor:** a "Screenplay" panel showing the matched scene next to the current line, with its scene heading; a "from script" hint on drafts informed by it; a speaker-name suggestion from the character cues (the SRT already has "THE CONDUCTOR:" style labels).
 - **Rules:** the screenplay is client material: stored privately in S3 like the video, never sent to the OpenAI agent, deleted with the project. Only the matched scenes go to the drafting AI, never the whole script.
 - **Owner's decisions:** whether drafts may say "from script" to reviewers; whether the Cast page should take character names from the screenplay automatically or as suggestions.
+
+### Intelligent ingest: the complications of ingest, simplified by AI (planned Dec 6, 2026, owner's request)
+The owner's aim: the user drops in what the client sent, and the app works out the rest. Builds on One-drop upload (P1–P3) and Screenplay ingest (S1–S5). Test material: the three demo packages in `demos/` (each film's IMPORT-GUIDE.md has the stress files and what happened, Dec 6).
+- **I1, find and explain, don't just refuse** (no AI call needed for most): each problem found on import is shown as a plain sentence with a one-click fix, never a dead end.
+  - Encoding: read Latin-1 / Windows-1252, Windows Arabic (1256) and Hebrew (1255) subtitles and convert them to UTF-8, showing a sample of the text so the user can confirm it reads right (today: refused, "not UTF-8 text").
+  - Wrong language: compare the script's language with the audio's (Whisper/Amazon Transcribe already report it) and warn: "These subtitles are French; the audio is English" (today: accepted silently).
+  - Frame-rate drift: compare the script's timing with the transcript at the start and at the end; a steady stretch (24 vs 23.976 fps is 0.1%) is offered as a fix (today: accepted silently, 0.3 s late after 5 minutes).
+  - A whole film's subtitles on a clip: when the words match exactly, keep the lines that fall on the clip even if fewer than half do (owner to decide; today refused with a count).
+  - Music or silence turned into speech: Whisper invents lines over music (tested: 15 x "Watch your left." on a music-and-effects track with no dialogue). Flag repeated identical lines, lines with a high "no speech" score (Whisper's verbose output gives one per segment; never trust it alone), and lines where a voice detector (Silero VAD, free) hears no voice, and leave them out with a note. VAD can miss whispered speech, so set lines aside visibly, never delete them.
+  - Files that aren't scripts: a PDF or a screenplay gets "this looks like a screenplay; it can't be placed on the timeline yet" instead of "not UTF-8 text".
+  - Containers: accept MKV (and fold 5.1 sound down to stereo for the working copy), keeping the original.
+- **I2, AI sorting for the unclear cases:** a low-cost model reads a sample of any file the rules can't place (unknown role, odd caption format, names in a strange layout) and proposes its role and settings, shown as a suggestion with the evidence. Client files go only to the app's own AI providers, never to the OpenAI agent.
+- **Already works (tested Dec 6):** WebVTT, BOM + Windows line endings, messy SRTs (short milliseconds, dots, tags, overlaps, wrong numbers), `NAME:` speaker labels, subtitles timed to the full film or starting at 01:00:00:00 (placed by matching the words).
+
+### Cloud storage connections: work where the files already are (planned Dec 6, 2026, owner's request)
+The user connects their cloud storage; NarrateCue takes the files from there and delivers the approved files back.
+- **K1, bring in:** connect Google Drive, Dropbox, OneDrive/SharePoint, Box or the client's own S3 bucket (sign-in with the provider, read-only to start; least access: a chosen folder, not the whole drive). Pick a folder; its video and supporting files go through Intelligent ingest as one drop. Large files are copied server-to-server into our private S3 (the user's laptop and connection aren't involved).
+- **K2, deliver back:** once a project is approved, the deliverables (AD script, WebVTT/SRT, mixed audio, VO package) are written to a chosen folder in the same storage, with a delivery note. Needs write access, asked for only at that point.
+- **K3, watch a folder (later):** new files in a watched folder start a project by themselves and notify the owner.
+- **Rules:** connection tokens stored encrypted (Secrets Manager or the database, never in logs); disconnecting removes them; the app never deletes or overwrites a client's original files; every copy in and out is recorded in the project history.
+- **Things to check first:** Google's review for apps that read Drive files (restricted scopes need a security assessment; the `drive.file` scope with Google's file picker avoids it, but covers only the files the user picks, not the contents of a picked folder: so K1 starts with picking files, and "pick a folder" / K3 need the restricted scope and its assessment); Dropbox and Box app review; whether a ready-made connector service (several have free tiers) is cheaper than building each one.
 
 ### AI listener check: a simulated blind-viewer pass (planned Dec 5, 2026, owner's request; build only if it can be arranged)
 - **What:** after a script is approved, a second AI listens to the program *without the picture*: only the dialogue track plus the description lines, in timing order. It writes what it thinks happened, then a separate step compares that account with what the frames show and gives a rating.

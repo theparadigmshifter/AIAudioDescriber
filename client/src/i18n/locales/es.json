@@ -792,5 +792,20 @@
  "All set. Next, check the cast, then open the editor.": "Todo listo. Ahora revisa el reparto y luego abre el editor.",
  "Check the cast for {{name}}": "Revisar el reparto de {{name}}",
  "Check the cast": "Revisar el reparto",
- "Upload more files": "Subir más archivos"
+ "Upload more files": "Subir más archivos",
+ "Drafts": "Borradores",
+ "Shorter versions": "Versiones más cortas",
+ "Transcriptions": "Transcripciones",
+ "Nothing yet.": "Nada todavía.",
+ "{{count}} calls": "{{count}} llamadas",
+ "{{count}} without a price": "{{count}} sin precio",
+ "Account no longer exists": "La cuenta ya no existe",
+ "AI spending": "Gasto en IA",
+ "Estimates from the app's price list, so they can differ a little from the providers' bills. Days run on UTC time.": "Son estimaciones según la lista de precios de la app, así que pueden diferir un poco de las facturas de los proveedores. Los días se cuentan en hora UTC.",
+ "Today": "Hoy",
+ "Last 30 days": "Últimos 30 días",
+ "Daily limits: {{total}} for the whole app, {{tester}} per tester, {{project}} per project (testers only).": "Límites diarios: {{total}} para toda la app, {{tester}} por probador y {{project}} por proyecto (solo probadores).",
+ "By person, last 30 days": "Por persona, últimos 30 días",
+ "By kind of work, last 30 days": "Por tipo de trabajo, últimos 30 días",
+ "By model, last 30 days": "Por modelo, últimos 30 días"
 }

@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<FinalDraft DocumentType="Script" Template="No" Version="5">
+  <Content>
+    <Paragraph Type="Transition">
+      <Text>FADE IN:</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="1">
+      <Text>EXT. ORBIT - ABOVE THE EARTH - NIGHT</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Darkness. Then the thunder of engines: the glowing bells of a huge rocket fill the frame, firing.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="2">
+      <Text>EXT. INDUSTRIAL WASTELAND - DAWN</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A pale white beam rises from a city of pipes and towers into a hazy sky.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="3">
+      <Text>EXT. AMSTERDAM - CANAL BRIDGE - DAY</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Spring. Trees in fresh leaf, old brick houses along a canal. On a narrow bridge, CELIA (20s, one hand replaced by a mechanical claw) faces YOUNG THOM (20s, dark leather jacket).</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>CELIA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>You're a jerk, Thom.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>YOUNG THOM</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Look Celia, we have to follow our passions; you have your robotics, and I just want to be awesome in space.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>CELIA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Why don't you just admit that you're freaked out by my robot hand?</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>YOUNG THOM</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>I'm not freaked out by- it's... alright! Fine! I'm freaked out! I have nightmares that I'm being chased... by these giant robotic claws of death...</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>CELIA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Whatever, Thom. We're done.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>She walks away. He stays on the bridge.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>SUPER: "40 YEARS LATER"</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="4">
+      <Text>INT. CELIA'S WORKSHOP - NIGHT</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Neon screens in pink and green flicker over a cluttered bench. Celia, now old, hair in a long braid, works on the guts of a machine. A screen reads: "MEMORY SYNC".</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>COMPUTER VOICE (V.O.)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Robot's memory synced and locked!</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="5">
+      <Text>INT. BLACK SCREEN</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A title card drifts out of the dark.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>VOICE (O.S.)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>This is pretty freaky.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="6">
+      <Text>EXT. AMSTERDAM - RUINED CITY - DAY</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A grey, ruined Amsterdam. Through a sniper scope: a hulking robot walks between broken rooftops. Smoke rises over the canals.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="7">
+      <Text>INT. OLD CHURCH TOWER - DAY</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Blue light through tall windows. An OLD MAN (60s, long grey hair, beard) kneels over a bedroll beside a SOLDIER who checks a rifle.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SOLDIER</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Shouldn't you be down there?</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>The old man doesn't answer. He ties a rope to a pillar.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SOLDIER (CONT'D)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>I heard you guys talking last night.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>OLD MAN</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>It's not my fault, you know.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>He climbs down out of frame.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="8">
+      <Text>INT. CHURCH - NAVE - DAY</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Organ pipes, scaffolding, fallen beams. The old man walks through a dim hall full of machinery.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="9">
+      <Text>INT. ROOM WITH ANTIQUES - DAY</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Lamps, old books, a chandelier. The old man stands still among them. A MAN IN A RED SHIRT (40s, heavy-set, a lens device over one eye) and a WOMAN IN COMBAT GEAR (30s) join him.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>MAN IN RED SHIRT</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Are you ready?</Text>
+    </Paragraph>
+    <Paragraph Type="Parenthetical">
+      <Text>(beat)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Of course you're ready, you're a rockstar.</Text>
+    </Paragraph>
+    <Paragraph Type="Parenthetical">
+      <Text>(to the woman)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>How's it looking, Barley?</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARLEY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>We should have about ten minutes...</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>MAN IN RED SHIRT</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Well that's perfect.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>He shouts into the room.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>MAN IN RED SHIRT (CONT'D)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>We're on in one! All systems go! Yeah you, go!</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="10">
+      <Text>EXT. AMSTERDAM - CANAL STREET - CONTINUOUS</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A giant robot stands over the canal houses. Soldiers run past.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>MAN IN RED SHIRT (O.S.)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Go! Move your asses! Go go go! I love it! Come on, go!</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>The old man and the man in the red shirt walk onto the street, arm in arm.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>OLD MAN</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>That's nice.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>MAN IN RED SHIRT</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Nothing to worry about.</Text>
+    </Paragraph>
+    <Paragraph Type="Parenthetical">
+      <Text>(calling)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Thom.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="11">
+      <Text>EXT. AMSTERDAM - BRIDGE - DAY</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A young man in a patterned jacket, YOUNG THOM (or someone made to look like him), stands on the bridge, holding a page of notes.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>MAN IN RED SHIRT (V.O.)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>There she is. Now. You love her. She is your passion! Be tender to her. Be honest! Eh- be tender. Remind her what love is.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Behind Young Thom, a robot's metal legs fill the street.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="12">
+      <Text>INT. ROOM WITH ANTIQUES - DAY</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>The man in the red shirt leans in over a desk of lamps and monitors, watching.</Text>
+    </Paragraph>
+    <Paragraph Type="Transition">
+      <Text>CUT TO:</Text>
+    </Paragraph>
+  </Content>
+  <TitlePage>
+    <Content>
+      <Paragraph Alignment="Center" Type="Action"><Text>TEARS OF STEEL (excerpt, 00:00-05:00)</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>Test screenplay transcribed from the film</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>Tears of Steel (2012), Blender Foundation, mango.blender.org. Film licensed CC BY 3.0.</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>Written for AIAudioDescriber ingest testing. NOT the original shooting script. Dialogue as heard in the film (official English subtitles); scene headings and action written by us from the picture. Names of minor speakers are descriptive, not the film's.</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>December 6, 2026</Text></Paragraph>
+    </Content>
+  </TitlePage>
+</FinalDraft>

@@ -2,7 +2,7 @@ import type { Character } from "@shared/characters";
 import { databaseUrl, getDb } from "./db";
 import { DbStorage } from "./db-storage";
 import { afterTranscriptChange } from "./storage-rules";
-import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment, type PronunciationRow, type VoiceTake, type InsertVoiceTake, type SegmentComment } from "@shared/schema";
+import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment, type PronunciationRow, type VoiceTake, type InsertVoiceTake, type SegmentComment, type AiUsage, type InsertAiUsage } from "@shared/schema";
 
 export interface IStorage {
   // User methods
@@ -60,6 +60,11 @@ export interface IStorage {
   setCommentResolved(id: number, resolved: boolean): Promise<SegmentComment | undefined>;
   /** Unresolved comments per line of one project: { segmentId: count }. */
   countOpenComments(fileId: number): Promise<Record<number, number>>;
+
+  // AI spending ledger
+  recordAiUsage(row: InsertAiUsage): Promise<AiUsage>;
+  /** Every paid call since `since`, oldest first. */
+  listAiUsageSince(since: Date): Promise<AiUsage[]>;
 }
 
 /** Data kept in memory: development and tests only (lost on restart). */
@@ -388,6 +393,16 @@ export class MemStorage implements IStorage {
     const out: Record<number, number> = {};
     for (const c of Array.from(this.comments.values())) if (c.fileId === fileId && !c.resolvedAt) out[c.segmentId] = (out[c.segmentId] ?? 0) + 1;
     return out;
+  }
+
+  private aiUsageRows: AiUsage[] = [];
+  async recordAiUsage(row: InsertAiUsage): Promise<AiUsage> {
+    const saved: AiUsage = { ...row, id: this.aiUsageRows.length + 1, createdAt: new Date() };
+    this.aiUsageRows.push(saved);
+    return saved;
+  }
+  async listAiUsageSince(since: Date): Promise<AiUsage[]> {
+    return this.aiUsageRows.filter((r) => r.createdAt >= since);
   }
 
   async deleteScriptSegments(fileId: number): Promise<void> {

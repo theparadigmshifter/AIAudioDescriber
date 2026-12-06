@@ -1,0 +1,335 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<FinalDraft DocumentType="Script" Template="No" Version="5">
+  <Content>
+    <Paragraph Type="Transition">
+      <Text>FADE IN:</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="1">
+      <Text>INT. JOHNNY'S CAR - MOVING - EVENING</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Black and white. A country road at dusk. BARBRA (20s, blonde, light trench coat) sits in the passenger seat. JOHNNY (20s, her brother, dark suit, thick glasses, driving gloves) drives.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>They ought to make the day the time changes the first day of summer.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>What?</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Well, it's eight o'clock and it's still light.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>A lot of good the extra daylight does us. Now we've still got a three-hour drive back. We're not going to be home until after midnight.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Well, if it really bugged you, Johnny, you wouldn't do it.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>You think I want to blow Sunday on a scene like this? You know, I figure we're either going to have to move mother out here, or move the grave into Pittsburgh.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>She can't make a trip like this.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Oh, you know that she can't.</Text>
+    </Paragraph>
+    <Paragraph Type="Parenthetical">
+      <Text>(beat)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Is there any of that candy left?</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>No.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Look at this thing. "We still remember." I don't. You know, I don't even remember what the man looks like.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Johnny, it takes you five minutes.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Yeah, five minutes to put the wreath on the grave and six hours to drive back and forth. Mother wants to remember, so we trot two hundred miles into the country and she stays at home.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Well, we're here, John, all right?</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>She switches on the car radio. Static.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>RADIO ANNOUNCER (V.O.)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Test it... back on. Uh, ladies and gentlemen, we're coming back on the air after an interruption due to technical problems.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Johnny switches it off.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="2">
+      <Text>EXT. CEMETERY - GRAVEL ROAD - EVENING</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>The car pulls in by the cemetery gate. Johnny gets out with the wreath, a box tied with ribbon.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>There's nothing wrong with the radio. Must have been the station.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Which row is it in?</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="3">
+      <Text>EXT. CEMETERY - AMONG THE GRAVES - CONTINUOUS</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Pines and old headstones on a hillside. The two walk up between the graves, small in the wide frame.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>I don't know. Well, there's no one around.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Well, it's late.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>You'd have gotten up earlier. Oh, look, I already lost an hour's sleep on the time change.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>I think you complain just to hear yourself talk.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>There it is.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="4">
+      <Text>EXT. CEMETERY - THE FAMILY GRAVE - CONTINUOUS</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A low granite stone. Johnny kneels and digs the old wreath marker out of the grass.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>I wonder what happened to the one from last year. Each year we spend good money on these things. We come out here and the one from last year's gone.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Well, the flowers die, and the caretaker or somebody takes them away.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Yeah, a little spit and polish, you can clean this up. Sell it next year. I wonder how many times we bought the same one.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Barbra kneels at the grave, eyes closed, and prays. Johnny stands, bored, hands on hips.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY (CONT'D)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Hey, come on, Barb. Church was this morning, huh?</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>She ignores him.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY (CONT'D)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Hey, I mean, praying's for church, huh? Come on.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>I haven't seen you in church lately.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Well, there's not much sense in my going to church.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>He looks off across the graves and grins.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY (CONT'D)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Do you remember one time when we were small, we were out here? It was from right over there. I jumped out at you from behind the tree, and Grandpa got all excited, and he shook his fist at me, and he said, "Boy, you'll be damned to hell." Remember that? Right over there. Well, you used to really be scared here.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Johnny.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>You're still afraid.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Stop it now, I mean it.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>In the far distance, a lone MAN in a dark suit walks slowly between the headstones, stiff and unsteady.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Parenthetical">
+      <Text>(spooky voice)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>They're coming to get you, Barbra.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Stop it. You're ignorant.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>They're coming for you, Barbra.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Stop it. You're acting like a child.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>They're coming for you.</Text>
+    </Paragraph>
+    <Paragraph Type="Parenthetical">
+      <Text>(pointing at the man)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Look, there comes one of them now.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>He'll hear you.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>JOHNNY</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Here he comes now. I'm getting out of here.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Johnny backs off, laughing. Barbra walks on toward the man to apologize.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>The MAN lurches at Barbra and grabs her. She screams and claws at his face.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Johnny!</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Johnny runs in and pulls the man off her. They fight. Barbra stumbles back against a tall headstone, sobbing.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>The man throws Johnny down. Johnny's head strikes the corner of a gravestone. He goes limp, glasses askew.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>BARBRA (CONT'D)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Johnny! Johnny! Johnny!</Text>
+    </Paragraph>
+    <Paragraph Type="Transition">
+      <Text>CUT TO:</Text>
+    </Paragraph>
+  </Content>
+  <TitlePage>
+    <Content>
+      <Paragraph Alignment="Center" Type="Action"><Text>NIGHT OF THE LIVING DEAD (excerpt, film 02:15-07:15)</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>Test screenplay transcribed from the film</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>Night of the Living Dead (1968), directed by George A. Romero. The film is in the public domain in the United States.</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>Written for AIAudioDescriber ingest testing. NOT the original shooting script (that script is not public domain). Dialogue from our own transcription of the film; scene headings and action written by us from the picture. Times in this excerpt start at 0:00 = film 02:15.</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>December 6, 2026</Text></Paragraph>
+    </Content>
+  </TitlePage>
+</FinalDraft>

@@ -131,14 +131,14 @@ export async function tagEmotion(line: string): Promise<string> {
   return result.choices[0].message.content?.trim().toLowerCase() || "neutral";
 }
 
+/**
+ * Checks the key works without spending anything: looking up a model's
+ * details is free (a chat message, even a tiny one, is billed).
+ */
 export async function testOpenAIConnection(): Promise<boolean> {
   try {
-    const response = await openai.chat.completions.create({
-      model: AI_MODELS.chat,
-      messages: [{ role: "user", content: "Test connection" }],
-      max_tokens: 5,
-    });
-    return !!response.choices[0].message.content;
+    const model = await openai.models.retrieve(AI_MODELS.transcription);
+    return !!model.id;
   } catch (error) {
     console.error("OpenAI connection test failed:", error);
     return false;

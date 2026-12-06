@@ -12,6 +12,7 @@ import { castForPrompt, type Character } from "@shared/characters";
 import { getCharacters } from "./character-store";
 import { getReadiness } from "./readiness";
 import { getDescriber, type Describer } from "./describers";
+import { AiBusyError, AiLimitError, MAX_DRAFT_BATCH } from "./ai-guard";
 import { framesForGap, type GapFrame } from "./frames";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS } from "./netflix-ad-standards";
 import { getOrCreateScript, saveSegmentEdit } from "./script-store";
@@ -141,7 +142,7 @@ async function step<T>(stage: DraftStage, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
-    if (e instanceof DraftError || e instanceof DraftStageError) throw e;
+    if (e instanceof DraftError || e instanceof DraftStageError || e instanceof AiLimitError || e instanceof AiBusyError) throw e;
     throw new DraftStageError(stage, explainStageFailure(stage, e), e);
   }
 }
@@ -216,7 +217,9 @@ export async function draftEmptySlots(fileId: number, deps: DraftDeps = {}, only
   await assertReady(fileId);
   const adSlots = rows.filter((r) => r.type === "ad");
   const wanted = onlyIds ? new Set(onlyIds) : null;
-  const empty = adSlots.filter((r) => r.description.trim() === "" && (!wanted || wanted.has(r.id)));
+  const allEmpty = adSlots.filter((r) => r.description.trim() === "" && (!wanted || wanted.has(r.id)));
+  // One request never drafts more than MAX_DRAFT_BATCH slots; the rest wait for the next request.
+  const empty = allEmpty.slice(0, MAX_DRAFT_BATCH);
   const drafts: Draft[] = [];
   const failed: Array<{ segmentId: number; error: string }> = [];
   const describer = deps.describer ?? getDescriber();
@@ -231,6 +234,7 @@ export async function draftEmptySlots(fileId: number, deps: DraftDeps = {}, only
         drafts.push(d);
       }
     } catch (e) {
+      if (e instanceof AiLimitError) throw e; // a limit stops the whole batch, not just this slot
       failed.push({ segmentId: slot.id, error: e instanceof Error ? e.message : String(e) });
     }
   }
@@ -238,6 +242,8 @@ export async function draftEmptySlots(fileId: number, deps: DraftDeps = {}, only
   const costs = drafts.map((d) => d.usage.costUsd);
   return {
     drafted: drafts.length,
+    /** Empty slots left for a later request (more than MAX_DRAFT_BATCH were asked for). */
+    remaining: allEmpty.length - empty.length,
     skippedWithText: (wanted ? adSlots.filter((r) => wanted.has(r.id)) : adSlots).filter((r) => r.description.trim() !== "").length,
     failed,
     overLength: drafts.filter((d) => !d.fit.fits).map((d) => ({ segmentId: d.segmentId, overBy: d.fit.overBy })),

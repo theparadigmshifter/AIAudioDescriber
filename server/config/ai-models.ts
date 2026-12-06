@@ -87,3 +87,19 @@ export function estimateCostUsd(model: string, inputTokens: number, outputTokens
   const p = TOKEN_PRICES_USD_PER_MILLION[model];
   return p ? (inputTokens * p.input + outputTokens * p.output) / 1_000_000 : null;
 }
+
+/**
+ * Transcription prices, US dollars per minute of audio, for the cost log.
+ * whisper-1 (OpenAI) is used in development; Amazon Transcribe (standard,
+ * first price tier) on the live app. Check both pricing pages when they change.
+ */
+export const TRANSCRIPTION_USD_PER_MINUTE: Record<string, number> = {
+  "whisper-1": 0.006,
+  "amazon-transcribe": 0.024,
+};
+
+/** Estimated cost of transcribing `audioMs` of audio, or null if the engine has no price on file. */
+export function estimateTranscriptionUsd(engine: string, audioMs: number): number | null {
+  const perMinute = TRANSCRIPTION_USD_PER_MINUTE[engine];
+  return perMinute === undefined ? null : (audioMs / 60_000) * perMinute;
+}
