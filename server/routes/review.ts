@@ -79,6 +79,27 @@ reviewRouter.post("/script/:fileId/segments/:segmentId/lock", async (req, res) =
   res.json({ segment: toEditorSegment(updated) });
 });
 
+/**
+ * "Lock all approved" (owner, Dec 6, 2026), from the Final export window: locks
+ * every approved line with its take (the newest that reads it as written).
+ * Lines without such a take stay approved and are counted, so the person can
+ * listen to them first. Never edits words.
+ */
+reviewRouter.post("/script/:fileId/lock-approved", async (req, res) => {
+  const fileId = parseInt(req.params.fileId);
+  const rows = (await storage.getFile(fileId)) ? await getOrCreateScript(fileId) : null;
+  if (rows === null) return res.status(404).json({ error: "File not found" });
+  let locked = 0, noTake = 0;
+  for (const r of rows) {
+    if (r.type !== "ad" || !r.description.trim() || asLineStatus(r.reviewStatus) !== "approved") continue;
+    const picked = takeToLock(r.description, await storage.listTakes(r.id, 200));
+    if ("error" in picked) { noTake++; continue; }
+    await storage.updateScriptSegment(r.id, { reviewStatus: "locked", lockedTakeId: picked.take.id, statusBy: userOf(req), statusAt: new Date() });
+    locked++;
+  }
+  res.json({ locked, noTake });
+});
+
 // "Unlock to edit": the line goes back to Needs review.
 reviewRouter.post("/script/:fileId/segments/:segmentId/unlock", async (req, res) => {
   const seg = await lineOf(req);

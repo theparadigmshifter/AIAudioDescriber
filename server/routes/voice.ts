@@ -17,7 +17,7 @@ import type { ScriptSegment, VoiceTake } from "@shared/schema";
 import { AD_TIMING } from "@shared/constants";
 import { recordTake, reusableTake, takeAudio } from "../services/take-audio";
 import { draftName } from "@shared/final-check";
-import { audioFingerprint, gateFailure, getFinalCheck, wantsFinal } from "../services/final-check";
+import { audioFingerprint, finalizedKey, gateFailure, getFinalCheck, wantsFinal, withFinalized } from "../services/final-check";
 
 const userOf = (req: Request): number | null => req.session?.userId ?? null;
 
@@ -176,10 +176,55 @@ voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
 voiceRouter.get("/script/:fileId/ad-track/info", async (req, res) => {
   const fileId = parseInt(req.params.fileId);
   const info = adTrackInfo(fileId);
-  if (!info) return res.json({ built: false });
-  const rows = await getOrCreateScript(fileId);
+  const file = await storage.getFile(fileId);
+  const rows = file ? await getOrCreateScript(fileId) : null;
+  const key = rows ? audioFingerprint(rows) : null;
+  // finalized: Finalize was clicked and nothing changed since (see services/final-check.ts).
+  const finalized = key !== null && finalizedKey(file) === key;
   // current: built from the script as it is now (so it can be the final).
-  res.json({ ...info, current: rows !== null && info.audioKey === audioFingerprint(rows) });
+  const current = !!info && info.audioKey === key;
+  // A finalized project whose track is missing (the server restarted) or older
+  // is built again in the background; the job queue keeps it to one at a time.
+  // A build that just failed isn't started again by itself for 10 minutes
+  // (the Library looks every few seconds while building).
+  let building = false, buildFailed = false;
+  if (finalized && !current) {
+    const last = (await storage.listJobs(fileId, 20)).find((j) => j.kind === "ad_track");
+    buildFailed = last?.status === "failed" && !!last.finishedAt && Date.now() - new Date(last.finishedAt).getTime() < 10 * 60_000;
+  }
+  if (finalized && !current && !buildFailed) {
+    try {
+      await jobRunner.enqueue({ fileId, kind: "ad_track", userId: userOf(req) });
+      building = true;
+    } catch (error) {
+      console.error("[voice] AD track rebuild failed to start:", error);
+    }
+  }
+  // ready: the Library may offer +AD and AD only.
+  if (!info) return res.json({ built: false, current: false, finalized, building, buildFailed, ready: false });
+  res.json({ ...info, current, finalized, building, buildFailed, ready: finalized && current });
+});
+
+// Finalize (owner, Dec 6, 2026): marks the project done once its final check
+// passes for audio, and builds the AD track from the locked takes if needed.
+// The Library then offers +AD and AD only.
+voiceRouter.post("/script/:fileId/finalize", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const file = await storage.getFile(fileId);
+    const got = file ? await getFinalCheck(fileId) : null;
+    if (!file || !got) return res.status(404).json({ error: "File not found" });
+    const blocked = gateFailure(got.check, "audio");
+    if (blocked) return res.status(409).json(blocked);
+    const key = audioFingerprint(got.rows);
+    await storage.updateFile(fileId, { metadata: withFinalized(file.metadata, key) });
+    const building = adTrackInfo(fileId)?.audioKey !== key;
+    if (building) await jobRunner.enqueue({ fileId, kind: "ad_track", userId: userOf(req) });
+    res.json({ finalized: true, building });
+  } catch (error) {
+    console.error("[voice] Finalize failed:", error);
+    res.status(500).json({ error: "Could not finalize the project" });
+  }
 });
 
 // Builds the AD track in the background (one line at a time, with progress).

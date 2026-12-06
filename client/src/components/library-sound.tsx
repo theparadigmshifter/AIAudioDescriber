@@ -1,7 +1,11 @@
 /**
  * Library sound choice (owner, Dec 6, 2026): watch a project with its original
  * sound, with the audio description (+AD), or the description alone (AD only).
- * Shown once the project's AD track is built. The AD voice-over plays in an
+ * Shown under every video; +AD and AD only open once the project is finalized
+ * (editor: Finalize) and its AD track is built from the locked takes. Until
+ * then they are greyed, with what's missing and how to make it ready. "Mixer"
+ * opens the editor's stem player (lanes with mute, solo and volume) instead.
+ * The AD voice-over plays in an
  * <audio> element kept in step with the card's video, like the editor's stem
  * player; the original dips under each line with +AD, and is muted for AD only.
  *
@@ -11,25 +15,37 @@
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Info, Loader2, SlidersHorizontal } from "lucide-react";
 import { t as tx } from "@/i18n";
 import { soundGains, type SoundMode } from "./stem-player-math";
+import { StemPlayer } from "./stem-player";
 
 const MAX_DRIFT_S = 0.15;
 const STORE = "narratecue-library-sound";
 
-interface AdInfo { built: boolean; builtAt?: string; cues?: { startMs: number; endMs: number }[] }
+interface AdInfo {
+  built: boolean; builtAt?: string; cues?: { startMs: number; endMs: number }[];
+  finalized?: boolean; ready?: boolean; building?: boolean; buildFailed?: boolean;
+}
 
 export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: RefObject<HTMLVideoElement> }) {
-  const info = useQuery<AdInfo>({ queryKey: [`/api/script/${fileId}/ad-track/info`], staleTime: 60_000, retry: false });
+  const info = useQuery<AdInfo>({
+    queryKey: [`/api/script/${fileId}/ad-track/info`], staleTime: 60_000, retry: false,
+    // While the track builds after Finalize, look again every few seconds.
+    refetchInterval: (q) => (q.state.data?.building ? 5000 : false),
+  });
   const [mode, setMode] = useState<SoundMode>(() => (localStorage.getItem(`${STORE}-${fileId}`) as SoundMode) || "original");
+  const [mixer, setMixer] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
-  const ad = info.data?.built ? info.data : null;
+  // +AD and AD only: finalized, and the track built from the script as it is now.
+  const ad = info.data?.built && info.data.ready ? info.data : null;
+  const synced = ad && !mixer; // the mixer plays the voice-over itself
 
   useEffect(() => { localStorage.setItem(`${STORE}-${fileId}`, mode); }, [fileId, mode]);
 
   useEffect(() => {
     const v = videoRef.current, a = audio.current;
-    if (!v) return;
+    if (!v || mixer) return;
     const cues = ad?.cues ?? [];
     let raf = 0;
     const apply = () => {
@@ -59,9 +75,7 @@ export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: R
       v.muted = false;
       v.volume = 1;
     };
-  }, [videoRef, ad, mode]);
-
-  if (!ad) return null;
+  }, [videoRef, ad, mode, mixer]);
 
   const choose = (m: SoundMode) => {
     // iOS: start and stop the voice-over inside the tap, so it may play later.
@@ -74,25 +88,68 @@ export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: R
     { id: "with_ad", label: tx("+AD"), hint: tx("The video's sound with the audio description") },
     { id: "ad_only", label: tx("AD only"), hint: tx("The audio description alone") },
   ];
+  const building = !!info.data?.building;
+  const failed = !!info.data?.buildFailed;
+  const locked = (id: SoundMode) => id !== "original" && !ad;
+  const shown: SoundMode = ad ? mode : "original";
   return (
     <div className="px-3 pt-2">
-      <div role="radiogroup" aria-label={tx("Sound")} className="grid grid-cols-3 gap-1 rounded-md bg-gray-100 p-1" data-testid="library-sound">
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            role="radio"
-            aria-checked={mode === o.id}
-            title={o.hint}
-            data-testid={`library-sound-${o.id}`}
-            onClick={() => choose(o.id)}
-            className={`min-h-9 rounded px-2 text-xs font-semibold uppercase tracking-wide transition-colors ${mode === o.id ? "bg-brand-night text-white shadow-sm" : "text-gray-700 hover:bg-white"}`}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-      <audio ref={audio} src={`/api/script/${fileId}/ad-track.wav?v=${encodeURIComponent(ad.builtAt ?? "")}`} preload="none" />
+      {!mixer && (
+        <div role="radiogroup" aria-label={tx("Sound")} className="grid grid-cols-3 gap-1 rounded-md bg-gray-100 p-1" data-testid="library-sound">
+          {options.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={shown === o.id}
+              aria-disabled={locked(o.id)}
+              disabled={locked(o.id)}
+              title={locked(o.id) ? tx("The AD track isn't ready yet") : o.hint}
+              data-testid={`library-sound-${o.id}`}
+              onClick={() => choose(o.id)}
+              className={`min-h-9 rounded px-2 text-xs font-semibold uppercase tracking-wide transition-colors ${shown === o.id ? "bg-brand-night text-white shadow-sm" : locked(o.id) ? "cursor-not-allowed text-gray-400" : "text-gray-700 hover:bg-white"}`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {!ad && !info.isLoading && (
+        failed ? (
+          <p role="alert" className="mt-1.5 rounded-md bg-red-50 p-2 text-xs text-red-800" data-testid="library-sound-failed">
+            {tx("The AD track couldn't be built. Open the editor and click Finalize again, or try in a few minutes.")}
+          </p>
+        ) : building ? (
+          <p role="status" className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-600" data-testid="library-sound-building">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            {tx("Building the AD track from the locked takes… +AD and AD only open when it's done.")}
+          </p>
+        ) : (
+          <div className="mt-1.5 rounded-md bg-amber-50 p-2 text-xs text-amber-900" data-testid="library-sound-not-ready">
+            <p className="flex items-center gap-1.5 font-medium"><Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{tx("The AD track isn't done yet, so +AD and AD only are off.")}</p>
+            <p className="mt-1">{tx("To make it ready, open the editor and:")}</p>
+            <ol className="ml-4 mt-0.5 list-decimal space-y-0.5">
+              <li>{tx("Approve every description (Approve all helps).")}</li>
+              <li>{tx("Open Final export and click Lock all approved; fix anything it lists.")}</li>
+              <li>{tx("Click Finalize in the top bar.")}</li>
+            </ol>
+          </div>
+        )
+      )}
+      {ad && (
+        <button
+          type="button"
+          onClick={() => setMixer((m) => !m)}
+          aria-expanded={mixer}
+          data-testid="library-mixer-toggle"
+          className="mt-1.5 inline-flex items-center gap-1 rounded px-1.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          {mixer ? tx("Close mixer") : tx("Mixer")}
+        </button>
+      )}
+      {ad && mixer && <StemPlayer videoRef={videoRef} fileId={fileId} library />}
+      {synced && <audio ref={audio} src={`/api/script/${fileId}/ad-track.wav?v=${encodeURIComponent(ad.builtAt ?? "")}`} preload="none" />}
     </div>
   );
 }

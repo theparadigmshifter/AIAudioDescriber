@@ -22,7 +22,7 @@ test("a script is built once, keeps millisecond times, and saved text survives a
   const file = await newFile(transcript);
   const first = (await getOrCreateScript(file.id))!;
   expect(first.map((r) => [r.type, r.startMs, r.endMs])).toEqual([
-    ["ad", 0, 1250],
+    ["ad", 500, 1250],
     ["dialog", 1250, 3500],
     ["ad", 3500, 6750],
     ["dialog", 6750, 8000],

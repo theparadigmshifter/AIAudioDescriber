@@ -61,7 +61,15 @@ export const AD_TIMING = {
    * words for the model. Never use it to validate length.
    */
   CHARS_PER_WORD_ESTIMATE: 6,
+  /**
+   * Lead-in: no description starts before this, so the first words aren't
+   * clipped when a player starts. Owner decision, Dec 6, 2026.
+   */
+  LEAD_IN_SECONDS: 0.5,
 } as const;
+
+/** The lead-in in milliseconds (see AD_TIMING.LEAD_IN_SECONDS). */
+export const LEAD_IN_MS = Math.round(AD_TIMING.LEAD_IN_SECONDS * 1000);
 
 export const OCR_CONFIG = {
   CONFIDENCE_THRESHOLD: 0.7,

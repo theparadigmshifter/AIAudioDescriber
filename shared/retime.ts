@@ -11,7 +11,7 @@
  * - With a known frame rate, In and Out land on frame starts.
  * Times are milliseconds from the video's first frame.
  */
-import { AD_TIMING } from "./constants";
+import { AD_TIMING, LEAD_IN_MS } from "./constants";
 import { estimateSpeakingSeconds } from "./timing";
 import { frameFloorMs, frameMs, type ProjectClock } from "./timecode";
 import { asLineStatus, LOCKED_MESSAGE, reviewAgain, type LineStatus } from "./line-review";
@@ -59,6 +59,10 @@ export function checkRetime(
   const startMs = snapToFrame(want.startMs ?? row.startMs, opts.clock);
   const endMs = snapToFrame(want.endMs ?? row.endMs, opts.clock);
   if (startMs < 0) return { ok: false, error: "In can't be before the start of the video.", status: 400 };
+  // Lead-in (owner, Dec 6, 2026): only checked when In moves, so an older line can still change its Out.
+  if (want.startMs !== undefined && startMs < LEAD_IN_MS && startMs !== row.startMs) {
+    return { ok: false, error: `Leave at least ${sec(LEAD_IN_MS)} s before a description starts, so its voice isn't cut off.`, status: 400 };
+  }
   if (opts.programEndMs > 0 && endMs > opts.programEndMs) return { ok: false, error: "Out can't be after the end of the video.", status: 400 };
   if (startMs >= endMs) return { ok: false, error: "In must come before Out.", status: 400 };
   if (endMs - startMs < MIN_LINE_MS) return { ok: false, error: `A description needs at least ${sec(MIN_LINE_MS)} s between In and Out.`, status: 400 };
@@ -93,4 +97,26 @@ export function lineFit(row: TimedRow, rows: TimedRow[], takeMs?: number | null)
     if (o > overlapsDialogueMs) overlapsDialogueMs = o;
   }
   return { gapMs, spokenMs, measured: takeMs != null, spareMs: spokenMs === null ? null : gapMs - spokenMs, overlapsDialogueMs };
+}
+
+/**
+ * "Fix" for a line that starts inside the lead-in (owner, Dec 6, 2026): moves
+ * only its In to the lead-in (the next frame start at or after it). The words
+ * and take don't change, so its review status (approved or locked) stays, as
+ * long as the line still fits its time; otherwise the person moves it by hand.
+ */
+export function checkLeadInFix(
+  rows: TimedRow[], segmentId: number, takeMs: number | null, clock?: ProjectClock | null,
+): RetimeResult {
+  const row = rows.find((r) => r.id === segmentId);
+  if (!row) return { ok: false, error: "Segment not found in this script", status: 404 };
+  if (row.type !== "ad") return { ok: false, error: "Only description lines can be moved here.", status: 400 };
+  if (row.startMs >= LEAD_IN_MS) return { ok: false, error: "This line already starts after the lead-in.", status: 409 };
+  const startMs = clock?.frameRate ? Math.max(LEAD_IN_MS, snapToFrame(LEAD_IN_MS + frameMs(clock) / 2, clock)) : LEAD_IN_MS;
+  const moved = { ...row, startMs };
+  const fit = lineFit(moved, rows, takeMs);
+  if (row.endMs - startMs < MIN_LINE_MS || (fit.spareMs !== null && fit.spareMs < 0)) {
+    return { ok: false, error: "It wouldn't fit its time after moving. Move its Out later or shorten it, then try again.", status: 409 };
+  }
+  return { ok: true, startMs, endMs: row.endMs, status: asLineStatus(row.reviewStatus) };
 }

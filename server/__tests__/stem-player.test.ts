@@ -48,7 +48,7 @@ describe("stem player", () => {
       metadata: { duration: 8 },
     } as any);
     forgetStems(f.id);
-    expect((await app().get(`/api/script/${f.id}/ad-track/info`)).body).toEqual({ built: false });
+    expect((await app().get(`/api/script/${f.id}/ad-track/info`)).body).toMatchObject({ built: false, finalized: false, ready: false });
     expect((await app().get(`/api/script/${f.id}/ad-track.wav`)).status).toBe(404);
 
     const rows = (await getOrCreateScript(f.id))!;
