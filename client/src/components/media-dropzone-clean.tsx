@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
+import { Link } from "wouter";
 import { useDropzone } from "react-dropzone";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle, FileQuestion, FileText, FileVideo, FileAudio, Loader2, ScrollText, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle, Edit, FileQuestion, FileText, FileVideo, FileAudio, Loader2, ScrollText, Upload, Users, X } from "lucide-react";
 import { friendlyError } from "@shared/friendly-error";
 import { validateFile, formatFileSize } from "@shared/utils";
 import { classify, matchToVideo, needsHead, type Classified, type ClassifyReason, type MatchReason } from "@shared/ingest";
 import { Card, CardContent } from "@/components/ui/card";
+import { LibraryCast } from "@/components/cast-and-approvals";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -40,6 +42,9 @@ interface Item {
   progress: number;
   message?: string;
   durationS?: number;
+  /** For uploaded videos: the library file, and whether its captions are already placed (so the cast is ready). */
+  fileId?: number;
+  castReady?: boolean;
 }
 
 const HEAD_BYTES = 64 * 1024;
@@ -164,13 +169,18 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
     });
   const remove = (key: string) => setItems((prev) => rematch(prev.filter((i) => i.key !== key)));
   const clear = () => { setItems([]); setAnnounce(""); };
+  /** The Cast window, opened by itself after a video and its captions are in, or from a button. */
+  const [castFor, setCastFor] = useState<number | null>(null);
 
   const ready = videos.filter((v) => v.status === "ready");
+  /** Every video is uploaded (or failed) and nothing is left to send. */
+  const finished = !busy && ready.length === 0 && videos.some((v) => v.status === "done");
   const unassigned = items.filter((i) => i.found.role === "captions" && !i.skip && i.video === null);
 
   const start = async () => {
     setBusy(true);
     let ok = 0;
+    const castReady: number[] = [];
     for (const v of ready) {
       const vi = videoIndex(v);
       const captions = items.find((i) => i.found.role === "captions" && !i.skip && i.video === vi);
@@ -185,7 +195,12 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
         const out = await send(form, (pct) => update(v.key, { progress: pct }));
         // Transcription runs in the background; a waiting script places itself when it finishes.
         await fetch(`/api/files/${out.id}/transcribe`, { method: "POST" }).catch(() => undefined);
-        update(v.key, { status: "done", progress: 100, message: tx("In your library. Transcription is running.") });
+        const placed = !!captions && !out.scriptPending;
+        if (placed) castReady.push(out.id);
+        update(v.key, {
+          status: "done", progress: 100, fileId: out.id, castReady: placed,
+          message: placed ? tx("In your library. Its captions are placed, so the cast is ready to check.") : tx("In your library. Transcription is running."),
+        });
         if (captions) {
           update(captions.key, out.scriptPending
             ? { status: "waiting", message: tx("Will be placed by matching its words once the transcript is ready.") }
@@ -206,6 +221,8 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
       toast({ title: tx("Added to your library"), description: tx("{{n}} video(s) uploaded. Transcription is running; captions that wait are placed when it finishes.", { n: ok }) });
       setAnnounce(tx("{{n}} video(s) uploaded.", { n: ok }));
     }
+    // One video with its captions placed: go straight to checking its cast.
+    if (castReady.length === 1) setCastFor(castReady[0]);
   };
 
   const icon = (it: Item) => {
@@ -347,6 +364,28 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                 })}
               </ul>
 
+              {finished ? (
+                <div className="mt-4 rounded-md border border-green-200 bg-green-50 p-3" data-testid="drop-finished">
+                  <p className="text-sm font-medium text-green-800">{tx("All set. Next, check the cast, then open the editor.")}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {videos.filter((v) => v.fileId).map((v) => (
+                      <span key={v.key} className="flex flex-wrap items-center gap-2">
+                        {v.castReady && (
+                          <Button size="sm" onClick={() => setCastFor(v.fileId!)} aria-label={tx("Check the cast for {{name}}", { name: v.file.name })}>
+                            <Users className="mr-1 h-4 w-4" aria-hidden="true" />{tx("Check the cast")}
+                          </Button>
+                        )}
+                        <Link href={`/enhanced-script-editor/${v.fileId}`}>
+                          <Button size="sm" variant="outline" aria-label={tx("Open editor for {{filename}}", { filename: v.file.name })}>
+                            <Edit className="mr-1 h-4 w-4" aria-hidden="true" />{tx("Open editor")}
+                          </Button>
+                        </Link>
+                      </span>
+                    ))}
+                    <Button size="sm" variant="ghost" onClick={clear}>{tx("Upload more files")}</Button>
+                  </div>
+                </div>
+              ) : (
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <Button onClick={start} disabled={busy || ready.length === 0 || unassigned.length > 0}>
                   {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="mr-2 h-4 w-4" aria-hidden="true" />}
@@ -357,10 +396,12 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                 )}
                 {unassigned.length > 0 && <span className="text-sm text-amber-700">{tx("Choose which video each caption file goes with.")}</span>}
               </div>
+              )}
             </section>
           )}
         </div>
       </CardContent>
+      {castFor !== null && <LibraryCast key={castFor} fileId={castFor} onDone={() => setCastFor(null)} />}
     </Card>
   );
 }

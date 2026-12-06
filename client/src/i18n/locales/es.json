@@ -779,5 +779,18 @@
  "{{name}} is waiting: it needs the video's start timecode.": "{{name}} está en espera: necesita el timecode de inicio del video.",
  "The script": "El guion",
  "Type the timecode of the video's first frame.": "Escribe el timecode del primer cuadro del video.",
- "Finish script import": "Terminar de importar el guion"
+ "Finish script import": "Terminar de importar el guion",
+ "Some lines kept their speaker": "Algunas líneas conservaron su personaje",
+ "Locked or changed lines at {{times}}. Unlock them in the editor, then try again.": "Líneas bloqueadas o cambiadas en {{times}}. Desbloquéalas en el editor y vuelve a intentarlo.",
+ "{{n}} line(s) moved to another character.": "{{n}} línea(s) pasaron a otro personaje.",
+ "See their lines, and move a line to someone else": "Ver sus líneas y pasar una línea a otro personaje",
+ "Lines said by {{name}}": "Líneas de {{name}}",
+ "Who says this line": "Quién dice esta línea",
+ "New character…": "Personaje nuevo…",
+ "Click a line count to see those lines and give one to someone else (or to a new character).": "Haz clic en el número de líneas para verlas y pasar una a otro personaje (o a uno nuevo).",
+ "In your library. Its captions are placed, so the cast is ready to check.": "Ya está en tu biblioteca. Sus subtítulos están ubicados, así que el reparto está listo para revisar.",
+ "All set. Next, check the cast, then open the editor.": "Todo listo. Ahora revisa el reparto y luego abre el editor.",
+ "Check the cast for {{name}}": "Revisar el reparto de {{name}}",
+ "Check the cast": "Revisar el reparto",
+ "Upload more files": "Subir más archivos"
 }
