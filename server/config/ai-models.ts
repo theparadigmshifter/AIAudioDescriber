@@ -32,6 +32,14 @@ export const AI_MODELS = {
   get judge(): string {
     return process.env.AI_JUDGE_MODEL || "claude-sonnet-5-5";
   },
+  /**
+   * Optional AI review of description lines (owner's choice, Dec 6, 2026):
+   * Sonnet, a different model from the writer (Haiku on Fast, Opus on Best),
+   * so it doesn't grade its own work. About 1.5 cents per line.
+   */
+  get reviewer(): string {
+    return process.env.AI_REVIEW_MODEL || "claude-sonnet-5-5";
+  },
   /** The Claude model for a project's setting. */
   claudeFor(tier: ClaudeTier | string | null | undefined): string {
     return tier === "best" ? this.claudeBest : this.claude;
@@ -115,5 +123,14 @@ export const DRAFT_TOKENS_ESTIMATE = { input: 6_500, output: 200 } as const;
 export function estimateDraftsUsd(count: number, tier: ClaudeTier | string | null | undefined): number | null {
   const model = AI_MODELS.descriptionProvider === "openai" ? AI_MODELS.chat : AI_MODELS.claudeFor(tier);
   const one = estimateCostUsd(model, DRAFT_TOKENS_ESTIMATE.input, DRAFT_TOKENS_ESTIMATE.output);
+  return one === null ? null : one * count;
+}
+
+/** A rough size of one AI review (the line, its frames and the dialogue around it; a short answer). */
+export const REVIEW_TOKENS_ESTIMATE = { input: 6_500, output: 250 } as const;
+
+/** Estimated cost of reviewing `count` lines. Null if the model has no price on file. */
+export function estimateReviewsUsd(count: number): number | null {
+  const one = estimateCostUsd(AI_MODELS.reviewer, REVIEW_TOKENS_ESTIMATE.input, REVIEW_TOKENS_ESTIMATE.output);
   return one === null ? null : one * count;
 }

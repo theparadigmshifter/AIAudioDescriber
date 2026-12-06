@@ -5,9 +5,10 @@
  */
 import { Router, type Request } from "express";
 import { storage } from "../storage";
-import { toEditorSegment } from "@shared/script";
+import { currentAiReview, toEditorSegment } from "@shared/script";
 import { getOrCreateScript } from "../services/script-store";
 import { scoreScript } from "../services/line-score";
+import { effectiveScore } from "@shared/line-review";
 import { asLineStatus, LINE_STATUSES, setStatusBlockedReason, takeToLock, type LineStatus } from "@shared/line-review";
 
 export const reviewRouter = Router();
@@ -38,7 +39,7 @@ reviewRouter.post("/script/:fileId/segments/:segmentId/status", async (req, res)
 /**
  * "Approve all ≥ X%" (owner, Dec 6, 2026): approves every draft or needs-review
  * line with words whose rule score (server/services/line-score.ts) is at least
- * `min`. Lines below the level, and lines with open comments, stay as they are
+ * `min` (or, when the line has a current AI review, the lower of the two). Lines below the level, and lines with open comments, stay as they are
  * for the person to review by hand. Never edits words.
  */
 reviewRouter.post("/script/:fileId/approve-all", async (req, res) => {
@@ -55,7 +56,7 @@ reviewRouter.post("/script/:fileId/approve-all", async (req, res) => {
     if (r.type !== "ad" || !r.description.trim()) continue;
     const status = asLineStatus(r.reviewStatus);
     if (status !== "draft" && status !== "needs_review") continue;
-    if ((scores.get(r.id)?.score ?? 0) < min) { belowLevel++; continue; }
+    if (effectiveScore(scores.get(r.id)?.score, currentAiReview(r).aiScore) < min) { belowLevel++; continue; }
     if ((comments[r.id] ?? 0) > 0) { withComments++; continue; }
     await storage.updateScriptSegment(r.id, { reviewStatus: "approved", statusBy: userOf(req), statusAt: new Date() });
     approved++;

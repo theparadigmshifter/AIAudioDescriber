@@ -115,7 +115,17 @@ export function toEditorSegment(row: ScriptSegment) {
     reviewStatus: asLineStatus(row.reviewStatus),
     lockedTakeId: row.lockedTakeId ?? null,
     maxChars: row.type === "ad" ? maxCharsForGap(duration) : undefined,
+    ...currentAiReview(row),
   };
+}
+
+/**
+ * The optional AI review score, only while it is about the line's current
+ * words: an edit after the review makes it stale, and then it isn't shown.
+ */
+export function currentAiReview(row: Pick<ScriptSegment, "description" | "aiScore" | "aiReasons" | "aiReviewedText">): { aiScore: number | null; aiReasons: string[] } {
+  const current = row.aiScore !== null && row.aiScore !== undefined && row.aiReviewedText === row.description;
+  return { aiScore: current ? row.aiScore! : null, aiReasons: current ? row.aiReasons ?? [] : [] };
 }
 
 /** SRT timestamp from whole milliseconds (no floating-point drift). */

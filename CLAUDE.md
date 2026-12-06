@@ -51,6 +51,20 @@ AI audio description platform. See docs/migration-brief.md for full context.
 - Tests: `TEST_DATABASE_URL=postgres://aiad@localhost:55432/aiad_test npx jest`.
   Type errors: zero (`npx tsc --noEmit` must pass; CI checks it). Owner decided Dec 6, 2026.
 
+## Planning every PR (owner, Dec 6, 2026)
+- Intuitive gate: before building, ask "will this work as the owner
+  intends?". If unsure, ask first. Plan so that fix-up rounds after release
+  are unlikely (think through edge cases, real data, phone and slow network),
+  and say in the PR how confident you are that it works as intended.
+- Agentic workload and delegation: in the plan, name the parts that can be
+  delegated (subagents, OpenAI agent jobs, low-cost calls, the owner by hand)
+  and whether a new agent would help; the rules under "Balancing credits"
+  still apply.
+- User-friendliness and UI: forecast how the PR changes what people see and
+  do (crowding, wording, accessibility, Spanish length, mobile), plan how to
+  soften any downside, and note what to adjust next, so quality builds from
+  PR to PR.
+
 ## Balancing credits: hand off what you can
 - Anything that can be handed to an agent to balance Claude usage is welcome:
   OpenAI agent jobs (research, drafts, reviews, marketing) or a direct
