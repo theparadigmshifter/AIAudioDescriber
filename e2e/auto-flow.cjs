@@ -144,6 +144,17 @@ async function run() {
       }
     } catch (e) { log("no close-up", "quality-beside-auto", e.message); }
 
+    // Close-up: one-click Approve on a drafted line.
+    await feature(page.getByRole("button", { name: "Approve", exact: true }).first().locator("xpath=.."), "approve-one-click.png");
+    // The editor on a phone: video on top, lines below.
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(1000);
+      await page.screenshot({ path: path.join(OUT, "feature-phone-editor.png") });
+      await page.setViewportSize({ width: 1400, height: 950 });
+      await page.waitForTimeout(500);
+    } catch (e) { log("no close-up", "phone-editor", e.message); }
+
     const master = await page.evaluate(() => localStorage.getItem("narratecue-stems-master"));
     if (master !== "ad") throw new Error(`The player should be on With AD, but it is on "${master}"`);
     const summary = await page.locator("[role=status]").filter({ hasText: "Your AD version is ready." }).first().innerText();

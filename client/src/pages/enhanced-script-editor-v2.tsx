@@ -11,13 +11,13 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { TimingValidator } from "@/components/timing-validator";
-import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown, RotateCcw, RotateCw, Captions, BadgeCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, Play, Pause, Save, Check, X, Wand2, Users, FileText, Download, Settings, Mic, Volume2, VideoOff, Lock, ChevronDown, RotateCcw, RotateCw, Captions, BadgeCheck, Sparkles, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
 import { TakesDialog, PronunciationsDialog } from "@/components/takes-and-pronunciations";
 import { NewTakeMenu } from "@/components/new-take-menu";
-import { LineStatusMenu, CommentsButton, CommentsDialog, useLineReview } from "@/components/line-review";
+import { LineStatusMenu, ApproveButton, CommentsButton, CommentsDialog, useLineReview } from "@/components/line-review";
 import { asLineStatus } from "@shared/line-review";
 import { pronunciationsIn } from "@shared/pronunciation";
 import { ToolbarScroller } from "@/components/toolbar-scroller";
@@ -220,6 +220,17 @@ export default function EnhancedScriptEditorV2() {
     });
   };
   const [previewingId, setPreviewingId] = useState<string | number | null>(null);
+  // Phone-width screens stack the video above the lines.
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 767px)").matches);
+  useEffect(() => {
+    const m = window.matchMedia?.("(max-width: 767px)");
+    if (!m) return;
+    const on = () => setNarrow(m.matches);
+    m.addEventListener?.("change", on);
+    return () => m.removeEventListener?.("change", on);
+  }, []);
+  // The line whose voice-over is being made for Play (the first play of a line takes a few seconds).
+  const [voicingId, setVoicingId] = useState<string | number | null>(null);
   const preview = useRef<{ stop: () => void } | null>(null);
   const stopPreview = () => {
     preview.current?.stop();
@@ -253,12 +264,23 @@ export default function EnhancedScriptEditorV2() {
     try {
       if (segment.type !== 'dialog' && words) {
         // The server keeps rendered voice-overs, so a line already heard comes back at once.
-        const response = await fetch(`/api/script/${fileId}/segments/${segment.id}/listen`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(edited !== undefined ? { text: edited } : {}),
-        });
-        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Could not render this line');
+        setVoicingId(segment.id);
+        let response: Response;
+        try {
+          response = await fetch(`/api/script/${fileId}/segments/${segment.id}/listen`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(edited !== undefined ? { text: edited } : {}),
+          });
+        } finally {
+          setVoicingId(null);
+        }
+        if (!response.ok) {
+          // A reply that isn't the app's own (a time-out at the web server) still says what happened.
+          const body = await response.json().catch(() => ({} as { error?: string; ref?: string }));
+          if (!body.error) throw new Error(response.status === 504 || response.status === 502 ? 'timed out (504)' : `Could not make the voice-over (${response.status})`);
+          throw new Error(body.ref ? `${body.error} Reference: ${body.ref}` : body.error);
+        }
         voiceUrl = URL.createObjectURL(await response.blob());
         voice = new Audio(voiceUrl);
         await new Promise<void>((resolve, reject) => {
@@ -1053,13 +1075,19 @@ export default function EnhancedScriptEditorV2() {
       {/* Main Layout - Two Columns */}
       {/* Script on the left, video on the right; drag the bar between them to resize.
           The size is remembered in this browser; double-click the bar to reset it. */}
-      <ResizablePanelGroup direction="horizontal" autoSaveId="narratecue-editor-layout" className="!h-[calc(100vh-3.5rem)]">
+      {/* On a phone the video sits on top and the lines scroll below it (owner, Dec 6, 2026). */}
+      <ResizablePanelGroup
+        key={narrow ? "phone" : "wide"}
+        direction={narrow ? "vertical" : "horizontal"}
+        autoSaveId={narrow ? "narratecue-editor-layout-phone" : "narratecue-editor-layout"}
+        className={narrow ? "!h-[calc(100dvh-3.5rem)] !flex-col-reverse" : "!h-[calc(100vh-3.5rem)]"}
+      >
         <ResizablePanel id="script" order={1} defaultSize={EDITOR_LAYOUT.scriptPct} minSize={40} className="flex flex-col overflow-hidden">
           {/* Script Content */}
           <div className="flex-1 overflow-hidden">
             <div 
               ref={scriptContainerRef}
-              className="h-full overflow-y-auto px-6 py-6 space-y-3"
+              className="h-full overflow-y-auto px-3 pt-3 pb-24 sm:px-6 sm:py-6 space-y-3"
               style={{ 
                 scrollbarWidth: 'none', 
                 msOverflowStyle: 'none',
@@ -1191,7 +1219,9 @@ export default function EnhancedScriptEditorV2() {
                             className="text-xs px-2 py-1 h-7"
                             title={(segment.type !== 'dialog' ? tx("Play this moment: {{before}} s before, the line with its voice-over, then {{after}} s after", { before: (playRoll.preMs / 1000).toFixed(1), after: (playRoll.postMs / 1000).toFixed(1) }) : tx("Play this moment: {{before}} s before, the line, then {{after}} s after", { before: (playRoll.preMs / 1000).toFixed(1), after: (playRoll.postMs / 1000).toFixed(1) }))}
                           >
-                            {previewingId === segment.id ? <><Pause className="h-3 w-3 mr-1" />{tx("Stop")}</> : <><Play className="h-3 w-3 mr-1" />{tx("Play")}</>}
+                            {voicingId === segment.id
+                              ? <span role="status" className="inline-flex items-center"><Loader2 className="h-3 w-3 mr-1 animate-spin" aria-hidden="true" />{tx("Making the voice-over…")}</span>
+                              : previewingId === segment.id ? <><Pause className="h-3 w-3 mr-1" />{tx("Stop")}</> : <><Play className="h-3 w-3 mr-1" />{tx("Play")}</>}
                           </Button>
                           {segment.type === 'ad' && (
                             <Button
@@ -1216,12 +1246,18 @@ export default function EnhancedScriptEditorV2() {
                                 status={asLineStatus(segment.reviewStatus)}
                                 hasText={!!segment.description?.trim()}
                               />
+                              <ApproveButton
+                                fileId={fileId}
+                                segmentId={segment.id}
+                                status={asLineStatus(segment.reviewStatus)}
+                                hasText={!!segment.description?.trim()}
+                              />
                               <CommentsButton count={segment.openComments ?? 0} onClick={() => setCommentsFor(segment)} />
                               {segment.reviewStatus !== 'locked' && <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openAISuggestions(segment)}
-                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
+                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
                               >
                                 <Wand2 className="h-3 w-3 mr-1" />
                                 {tx("AI")}
@@ -1232,7 +1268,7 @@ export default function EnhancedScriptEditorV2() {
                                 onClick={() => listenToSegment(segment)}
                                 disabled={listeningId === segment.id || !((segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '').trim()}
                                 title={((segmentTexts as Record<string, string | undefined>)[String(segment.id)] ?? segment.description ?? segment.text ?? '').trim() ? tx("Hear this line in its voice, and check it fits the gap") : tx("Write a description first, then listen to it")}
-                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
+                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity text-xs px-2 py-1 h-7"
                               >
                                 <Volume2 className="h-3 w-3 mr-1" />
                                 {listeningId === segment.id ? tx("Rendering…") : tx("Listen")}
@@ -1277,7 +1313,7 @@ export default function EnhancedScriptEditorV2() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openNetflixCompliance(segment)}
-                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-2 py-1 h-7 text-red-600"
+                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity text-xs px-2 py-1 h-7 text-red-600"
                               >
                                 {tx("Netflix")}
                               </Button>
@@ -1427,7 +1463,7 @@ export default function EnhancedScriptEditorV2() {
 
         <ResizableHandle
           withHandle
-          className="w-1.5 bg-gray-200 hover:bg-blue-300 focus-visible:bg-blue-400 dark:bg-gray-700 transition-colors"
+          className={`${narrow ? "h-2" : "w-1.5"} bg-gray-200 hover:bg-blue-300 focus-visible:bg-blue-400 dark:bg-gray-700 transition-colors`}
           aria-label={tx("Resize the video panel. Use the arrow keys, or double-click to reset.")}
           title={tx("Drag to resize the video. Double-click to reset.")}
           onDoubleClick={() => videoPanelRef.current?.resize(100 - EDITOR_LAYOUT.scriptPct)}

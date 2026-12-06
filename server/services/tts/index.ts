@@ -42,14 +42,40 @@ function cacheDir(): string {
   return dir;
 }
 
-async function renderCached(engine: VoiceEngine, text: string, voice: string, speed: number): Promise<RenderedAudio & { cached: boolean }> {
+/**
+ * One render at a time. The live server has one processor and 2 GB; the voice
+ * model rendering several lines at once (Auto voicing while someone presses
+ * Play) slowed every request past the web server's time limit. A person
+ * waiting on Play goes ahead of background work (urgent).
+ */
+const waiting: Array<{ urgent: boolean; go: () => void }> = [];
+let rendering = false;
+async function oneAtATime<T>(urgent: boolean, run: () => Promise<T>): Promise<T> {
+  if (rendering) {
+    await new Promise<void>((go) => {
+      const at = urgent ? waiting.findIndex((w) => !w.urgent) : -1;
+      if (at >= 0) waiting.splice(at, 0, { urgent, go });
+      else waiting.push({ urgent, go });
+    });
+  }
+  rendering = true;
+  try {
+    return await run();
+  } finally {
+    const next = waiting.shift();
+    if (next) next.go();
+    else rendering = false;
+  }
+}
+
+async function renderCached(engine: VoiceEngine, text: string, voice: string, speed: number, urgent = false): Promise<RenderedAudio & { cached: boolean }> {
   const key = createHash("sha256").update(JSON.stringify([engine.id, voice, speed.toFixed(2), text, VOICE.TRIM])).digest("hex");
   const path = join(cacheDir(), `${key}.wav`);
   if (existsSync(path)) {
     const wav = readFileSync(path);
     return { wav, durationMs: wavDurationMs(wav), cached: true };
   }
-  const raw = await engine.render(text, { voice, speed });
+  const raw = await oneAtATime(urgent, () => engine.render(text, { voice, speed }));
   const { wav } = trimSilence(raw.wav, VOICE.TRIM);
   writeFileSync(path, wav);
   return { wav, durationMs: wavDurationMs(wav), cached: false };
@@ -74,7 +100,7 @@ export interface LineAudio extends RenderedAudio {
 
 export async function renderLine(
   text: string,
-  opts: { gapMs?: number; voice?: string | null; engine?: VoiceEngine; baseSpeed?: number } = {},
+  opts: { gapMs?: number; voice?: string | null; engine?: VoiceEngine; baseSpeed?: number; urgent?: boolean } = {},
 ): Promise<LineAudio> {
   const engine = opts.engine ?? getEngine();
   const voice = opts.voice && engine.voices().some((v) => v.id === opts.voice) ? opts.voice : engine.defaultVoice;
@@ -83,10 +109,10 @@ export async function renderLine(
   // The writer may ask a take to start slower or faster (a "new take").
   const base = Math.min(VOICE.MAX_SPEEDUP, Math.max(VOICE.MIN_SPEED, Math.round((opts.baseSpeed ?? 1) * 100) / 100));
   let speed = base;
-  let out = await renderCached(engine, text, voice, speed);
+  let out = await renderCached(engine, text, voice, speed, opts.urgent);
   if (availableMs !== null && out.durationMs > availableMs && availableMs > 0 && speed < VOICE.MAX_SPEEDUP) {
     speed = Math.min(VOICE.MAX_SPEEDUP, Math.ceil(((speed * out.durationMs) / availableMs) * 100) / 100);
-    out = await renderCached(engine, text, voice, speed);
+    out = await renderCached(engine, text, voice, speed, opts.urgent);
   }
 
   let stretch = 1;

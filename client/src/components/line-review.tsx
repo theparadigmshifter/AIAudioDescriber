@@ -92,6 +92,26 @@ export function LineStatusMenu({ fileId, segmentId, status, lockedTakeNumber, ha
   );
 }
 
+/** One click from Draft or Needs review to Approved (owner, Dec 6, 2026). Hidden once approved or locked. */
+export function ApproveButton({ fileId, segmentId, status, hasText }: {
+  fileId: number; segmentId: number | string; status: LineStatus; hasText: boolean;
+}) {
+  const act = useLineReview(fileId);
+  const [busy, setBusy] = useState(false);
+  if (!hasText || status === "approved" || status === "locked") return null;
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={async (e) => { e.stopPropagation(); setBusy(true); await act(segmentId, "status", { status: "approved" }); setBusy(false); }}
+      className="inline-flex h-7 items-center gap-1 rounded-full border border-green-300 bg-white px-2.5 text-xs font-medium text-green-800 hover:bg-green-50 disabled:opacity-60 focus-visible:outline focus-visible:outline-2"
+      title={tx("Approve this line")}
+    >
+      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> {tx("Approve")}
+    </button>
+  );
+}
+
 interface Comment { id: number; body: string; author: string; resolved: boolean; createdAt: string }
 
 export function CommentsButton({ count, onClick }: { count: number; onClick: () => void }) {
