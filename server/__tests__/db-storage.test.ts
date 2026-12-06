@@ -20,7 +20,7 @@ maybe("DbStorage (Postgres)", () => {
     await migrateDatabase(url);
   });
   beforeEach(async () => {
-    await getDb(url).execute(sql`TRUNCATE files, script_segments, users, processing_configs, user_sessions, pronunciations, voice_takes, segment_comments RESTART IDENTITY CASCADE`);
+    await getDb(url).execute(sql`TRUNCATE files, script_segments, users, processing_configs, user_sessions, pronunciations, voice_takes, segment_comments, jobs, locks RESTART IDENTITY CASCADE`);
   });
   afterAll(async () => {
     await closeDatabase();
@@ -200,5 +200,53 @@ maybe("DbStorage (Postgres)", () => {
     const rows = (await storage.listAiUsageSince(before)).filter((r) => r.id === row.id);
     expect(rows).toEqual([expect.objectContaining({ fileId: null, costMicroUsd: 140, model: "claude-haiku-5-5" })]);
     expect(await storage.listAiUsageSince(new Date(Date.now() + 60_000))).toEqual([]);
+  });
+
+  it("jobs: one active per kind and project; two servers never take the same job", async () => {
+    const f = await storage.createFile(file());
+    const g = await storage.createFile(file());
+    const a = await storage.createJob({ fileId: f.id, kind: "draft_all" });
+    const again = await storage.createJob({ fileId: f.id, kind: "draft_all" });
+    expect(a.created).toBe(true);
+    expect(again).toMatchObject({ created: false, job: { id: a.job.id } });
+    await storage.createJob({ fileId: g.id, kind: "draft_all" });
+    await storage.createJob({ fileId: f.id, kind: "transcribe" });
+
+    // Three servers at the same moment: each takes a different job.
+    const taken = await Promise.all(["s1", "s2", "s3"].map((w) => storage.claimJob(w, 60_000, ["draft_all", "transcribe"])));
+    const ids = taken.map((j) => j?.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(await storage.claimJob("s4", 60_000, ["draft_all", "transcribe"])).toBeUndefined();
+
+    // Only the holder can change it; progress and outcome stick.
+    const mine = taken[0]!;
+    expect(await storage.updateHeldJob(mine.id, "someone-else", { progressDone: 9 })).toBeUndefined();
+    expect(await storage.updateHeldJob(mine.id, mine.lockedBy!, { progressDone: 3, progressTotal: 5 })).toMatchObject({ progressDone: 3, progressTotal: 5 });
+
+    // A running job asked to stop keeps running until its next step; a waiting one stops now.
+    expect(await storage.requestJobCancel(mine.id)).toMatchObject({ status: "running", cancelRequested: true });
+    const h = await storage.createFile(file());
+    const w = await storage.createJob({ fileId: h.id, kind: "ad_track" });
+    expect(await storage.requestJobCancel(w.job.id)).toMatchObject({ status: "cancelled" });
+    expect((await storage.listJobs(f.id)).map((j) => j.kind)).toEqual(["transcribe", "draft_all"]);
+  });
+
+  it("jobs: a job whose lease ran out is taken again, counting an attempt", async () => {
+    const f = await storage.createFile(file());
+    const { job } = await storage.createJob({ fileId: f.id, kind: "ad_track" });
+    await storage.claimJob("crashed", -1000, ["ad_track"]);
+    const next = await storage.claimJob("new", 60_000, ["ad_track"]);
+    expect(next).toMatchObject({ id: job.id, attempts: 2, lockedBy: "new" });
+  });
+
+  it("locks: held by one at a time, free again when released or expired", async () => {
+    expect(await storage.takeLock("ai:draft:1:2", "a", 60_000)).toBe(true);
+    expect(await storage.takeLock("ai:draft:1:2", "b", 60_000)).toBe(false);
+    await storage.releaseLock("ai:draft:1:2", "b"); // not b's: nothing happens
+    expect(await storage.takeLock("ai:draft:1:2", "b", 60_000)).toBe(false);
+    await storage.releaseLock("ai:draft:1:2", "a");
+    expect(await storage.takeLock("ai:draft:1:2", "b", 60_000)).toBe(true);
+    expect(await storage.takeLock("ai:x", "a", -1)).toBe(true); // already expired
+    expect(await storage.takeLock("ai:x", "b", 60_000)).toBe(true);
   });
 });

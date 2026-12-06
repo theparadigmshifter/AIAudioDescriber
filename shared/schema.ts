@@ -1,4 +1,5 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb, json, varchar, index, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, json, varchar, index, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { Character } from "./characters";
@@ -213,3 +214,53 @@ export const aiUsage = pgTable("ai_usage", {
 
 export type AiUsage = typeof aiUsage.$inferSelect;
 export type InsertAiUsage = Omit<AiUsage, "id" | "createdAt">;
+
+/**
+ * Background jobs (transcription, Draft all, the AD track): one row per job,
+ * so work survives a restart and is never run twice at once. A worker holds
+ * a job with a lease (lockedUntil) it renews while working; a job whose lease
+ * ran out (the server stopped mid-job) is picked up again, up to maxAttempts.
+ * At most one job of a kind is waiting or running per project.
+ */
+export const jobs = pgTable("jobs", {
+  id: serial("id").primaryKey(),
+  fileId: integer("file_id").references(() => files.id, { onDelete: "cascade" }).notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+  /** Started by the app's owner (the owner's AI limits apply). */
+  byOwner: boolean("by_owner").notNull().default(false),
+  kind: text("kind").notNull(), // "transcribe" | "draft_all" | "ad_track"
+  status: text("status").notNull().default("queued"), // queued | running | done | failed | cancelled
+  input: jsonb("input"),
+  result: jsonb("result"),
+  /** Plain-language reason when failed. */
+  error: text("error"),
+  progressDone: integer("progress_done").notNull().default(0),
+  progressTotal: integer("progress_total").notNull().default(0),
+  attempts: integer("attempts").notNull().default(0),
+  maxAttempts: integer("max_attempts").notNull().default(3),
+  cancelRequested: boolean("cancel_requested").notNull().default(false),
+  lockedBy: text("locked_by"),
+  lockedUntil: timestamp("locked_until"),
+  runAfter: timestamp("run_after").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  startedAt: timestamp("started_at"),
+  finishedAt: timestamp("finished_at"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  index("jobs_file_idx").on(t.fileId),
+  index("jobs_status_idx").on(t.status, t.runAfter),
+  uniqueIndex("jobs_one_active_idx").on(t.fileId, t.kind).where(sql`status in ('queued', 'running')`),
+]);
+
+export type Job = typeof jobs.$inferSelect;
+export type NewJob = Pick<Job, "fileId" | "kind"> & Partial<Pick<Job, "userId" | "byOwner" | "input" | "maxAttempts">>;
+
+/**
+ * Short locks shared by every copy of the server (during a release two run at
+ * once): a double click on "Draft" must not pay twice. A lock past expiresAt is free.
+ */
+export const locks = pgTable("locks", {
+  key: text("key").primaryKey(),
+  holder: text("holder").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+});

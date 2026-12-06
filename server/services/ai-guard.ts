@@ -9,6 +9,7 @@
  *
  * Nothing here changes what a model wrote: the guard only counts.
  */
+import { withLock } from "./jobs";
 import type { IStorage } from "../storage";
 import type { AiUsage, InsertAiUsage } from "@shared/schema";
 import { estimateCostUsd, estimateTranscriptionUsd } from "../config/ai-models";
@@ -119,20 +120,14 @@ export class AiBusyError extends Error {
   status = 409;
 }
 
-const running = new Set<string>();
-
 /**
  * Runs `fn` unless a job with the same key is already running (a double
- * click, two tabs): then throws AiBusyError, so one line is never paid for twice at once.
+ * click, two tabs, or another server copy during a release): then throws
+ * AiBusyError, so one line is never paid for twice at once. The lock lives
+ * in storage (the database in production) and frees itself after 10 minutes.
  */
-export async function onceAtATime<T>(key: string, message: string, fn: () => Promise<T>): Promise<T> {
-  if (running.has(key)) throw new AiBusyError(message);
-  running.add(key);
-  try {
-    return await fn();
-  } finally {
-    running.delete(key);
-  }
+export async function onceAtATime<T>(storage: IStorage, key: string, message: string, fn: () => Promise<T>): Promise<T> {
+  return withLock(storage, `ai:${key}`, () => new AiBusyError(message), fn);
 }
 
 /** Today's and the last 30 days' spending, for the owner. */

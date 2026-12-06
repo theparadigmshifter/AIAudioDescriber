@@ -4,6 +4,9 @@ import express from "express";
 import request from "supertest";
 import { voiceRouter } from "../routes/voice";
 import { storage } from "../storage";
+import { jobRunner } from "../services/job-runner";
+import { registerJobHandlers } from "../services/job-handlers";
+registerJobHandlers(jobRunner);
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 import { peaksOf, forgetStems } from "../services/ad-track";
 import { readPcm16Mono } from "../services/tts/trim";
@@ -52,8 +55,15 @@ describe("stem player", () => {
     const slot = rows.find((r) => r.type === "ad" && r.startMs === 1000)!;
     await saveSegmentEdit(f.id, slot.id, { description: "Maya pockets the map." });
 
-    const built = await app().post(`/api/script/${f.id}/ad-track`);
-    expect(built.status).toBe(200);
+    // Refresh starts a background job; the screen follows it, then reads the info.
+    const started = await app().post(`/api/script/${f.id}/ad-track`);
+    expect(started.status).toBe(202);
+    expect(started.body.job).toMatchObject({ kind: "ad_track", status: "queued" });
+    await jobRunner.tick();
+    await jobRunner.idle();
+    const job = (await storage.getJob(started.body.job.id))!;
+    expect(job).toMatchObject({ status: "done", progressDone: 2, progressTotal: 2 });
+    const built = { body: job.result as any };
     expect(built.body.built).toBe(true);
     expect(built.body.durationMs).toBeGreaterThanOrEqual(8000); // the whole program
     expect(built.body.cues[0].startMs).toBe(1000);

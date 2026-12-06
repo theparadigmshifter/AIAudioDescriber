@@ -1,4 +1,6 @@
 import express from "express";
+import { jobRunner } from "./services/job-runner";
+import { registerJobHandlers } from "./services/job-handlers";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { ensureOwner, setupAuth } from "./auth";
@@ -78,4 +80,12 @@ app.use((req, res, next) => {
   }, () => {
     log(`serving on port ${port}`);
   });
+
+  // Background jobs (transcription, Draft all, the AD track). At startup the
+  // worker also picks up jobs a release or crash interrupted.
+  registerJobHandlers(jobRunner);
+  jobRunner.start();
+  // A release stops this copy: take no new jobs. A job cut off here is picked
+  // up by the new copy once its lease runs out (at most 2 minutes).
+  process.once("SIGTERM", () => { jobRunner.stop().catch(() => {}); });
 })();

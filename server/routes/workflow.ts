@@ -117,7 +117,7 @@ export function createWorkflowRoutes(storage: IStorage) {
       const charsToCut = Number(req.body?.charsToCut);
       const fileId = parseInt(req.params.fileId), segmentId = parseInt(req.params.segmentId);
       const describer = await aiFor(req, fileId, 'shorten');
-      const result = await onceAtATime(`shorten:${fileId}:${segmentId}`, 'A shorter version of this line is already on its way.', () =>
+      const result = await onceAtATime(storage, `shorten:${fileId}:${segmentId}`, 'A shorter version of this line is already on its way.', () =>
         suggestShorter(fileId, segmentId, {
           text: typeof req.body?.text === 'string' ? req.body.text : undefined,
           charsToCut: Number.isFinite(charsToCut) && charsToCut > 0 ? charsToCut : undefined,
@@ -144,7 +144,7 @@ export function createWorkflowRoutes(storage: IStorage) {
         return res.status(400).json({ error: `Send at most ${MAX_DRAFT_BATCH} segment numbers per request (segmentIds).` });
       }
       const describer = await aiFor(req, fileId, 'draft');
-      const result = await onceAtATime(`draft-batch:${fileId}`, 'Drafting is already running for this project.', () =>
+      const result = await onceAtATime(storage, `draft-batch:${fileId}`, 'Drafting is already running for this project.', () =>
         draftEmptySlots(fileId, { describer }, ids));
       res.json({
         success: true,
@@ -166,7 +166,7 @@ export function createWorkflowRoutes(storage: IStorage) {
     try {
       const fileId = parseInt(req.params.fileId), segmentId = parseInt(req.params.segmentId);
       const describer = await aiFor(req, fileId, 'draft');
-      const draft = await onceAtATime(`draft:${fileId}:${segmentId}`, 'A draft for this line is already on its way.', () =>
+      const draft = await onceAtATime(storage, `draft:${fileId}:${segmentId}`, 'A draft for this line is already on its way.', () =>
         draftForSlot(fileId, segmentId, { describer }));
       res.json({ success: true, draft });
     } catch (error) {
