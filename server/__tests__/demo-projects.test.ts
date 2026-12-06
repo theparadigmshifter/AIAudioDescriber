@@ -23,7 +23,7 @@ test("adds the three films with their dialogue, speakers, clock and credit", asy
   expect(added.map((a) => a.title)).toEqual(["Tears of Steel (demo)", "Sintel (demo)", "Night of the Living Dead (demo)"]);
   for (const a of added) {
     const file = (await storage.getFile(a.id))!;
-    expect(file).toMatchObject({ ownerId: user.id, status: "transcribed", hasCustomTranscript: true, startTimecode: "00:00:00:00" });
+    expect(file).toMatchObject({ ownerId: user.id, status: "transcribed", hasCustomTranscript: true, startTimecode: "00:00:00:00", aiTier: "best" });
     expect(file.s3Key).toMatch(/^local\//);
     const rows = (await getOrCreateScript(a.id))!;
     expect(rows.filter((r) => r.type === "dialog").length).toBeGreaterThan(10);

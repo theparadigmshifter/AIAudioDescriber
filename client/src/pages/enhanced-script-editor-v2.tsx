@@ -1,5 +1,6 @@
 import { StemPlayer } from "@/components/stem-player";
 import { AutoDialog, AutoProgress, useAutoRun } from "@/components/auto-run";
+import { QualitySwitch } from "@/components/quality-switch";
 import { useState, useRef, useEffect } from "react";
 import { friendlyError } from "@shared/friendly-error";
 import { useParams, Link } from "wouter";
@@ -872,6 +873,7 @@ export default function EnhancedScriptEditorV2() {
                 <Sparkles className="h-4 w-4 mr-1.5" aria-hidden="true" />
                 {tx("Auto")}
               </Button>
+              <QualitySwitch fileId={Number(fileId)} disabled={auto.running || drafting} />
 
               <Button
                 variant="outline"

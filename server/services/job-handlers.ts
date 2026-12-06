@@ -12,6 +12,7 @@ import { JobError, type JobHandler, type JobRunner } from "./jobs";
 import { runTranscription } from "../routes/library";
 import { transcribeMedia } from "./transcription";
 import type { AutoResult } from "@shared/jobs";
+import { isAutoDraftable } from "@shared/timing";
 
 /** What Draft all reports when it ends (also when stopped part way). */
 export interface DraftAllResult {
@@ -59,7 +60,7 @@ export function draftAllHandler(base?: Describer, deps: Omit<DraftDeps, "describ
       const wanted = (job.input as { segmentIds?: number[] } | null)?.segmentIds;
       const rows = await getOrCreateScript(job.fileId);
       if (rows === null) throw new JobError("File not found");
-      const todo = rows.filter((r) => r.type === "ad" && !r.description.trim() && (!wanted || wanted.includes(r.id))).map((r) => r.id);
+      const todo = rows.filter((r) => (wanted ? r.type === "ad" && !r.description.trim() && wanted.includes(r.id) : isAutoDraftable(r))).map((r) => r.id);
       const describer = guardDescriber({ storage, userId: job.userId, owner: job.byOwner, fileId: job.fileId, kind: "draft" }, base);
       const out: DraftAllResult = { drafted: 0, total: todo.length, failed: [], overLength: [], estimatedCostUsd: 0 };
       await progress(0, todo.length);
@@ -131,7 +132,7 @@ export function autoHandler(base?: Describer, deps: Omit<DraftDeps, "describer">
     async run({ job, storage, progress, shouldStop }) {
       const rows = await getOrCreateScript(job.fileId);
       if (rows === null) throw new JobError("File not found");
-      const todo = rows.filter((r) => r.type === "ad" && !r.description.trim()).map((r) => r.id);
+      const todo = rows.filter(isAutoDraftable).map((r) => r.id);
       const startedWith = rows.filter((r) => r.type === "ad" && r.description.trim()).length;
       const out: AutoResult = { drafted: 0, toDraft: todo.length, failed: [], overLength: [], estimatedCostUsd: 0, voiced: 0, trackBuilt: false };
       // A first guess at the total (each gap may become a line); corrected when voicing starts.

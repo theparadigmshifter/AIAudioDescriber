@@ -68,3 +68,22 @@ describe("routes", () => {
     expect((await request(app).get(`/api/files/999999/auto/estimate`)).status).toBe(404);
   });
 });
+
+test("leaves gaps too short to describe (under 1.5 s) empty", async () => {
+  // Dialogue 0-2 s and 2.7-4 s leaves a 0.7 s gap; 4-12 s is a real gap.
+  const f = await storage.createFile({
+    filename: "short.mp4", originalName: "short.mp4", fileName: "short.mp4", size: 1, mimeType: "video/mp4", s3Key: "uploads/short.mp4",
+    status: "transcribed", transcript: [{ start: 0, end: 2, text: "Hi.", speaker: "A" }, { start: 2.7, end: 4, text: "Bye.", speaker: "B" }], metadata: { duration: 12 },
+  } as any);
+  await approve(f.id, "cast");
+  const slots = (await getOrCreateScript(f.id))!.filter((r) => r.type === "ad");
+  const short = slots.filter((r) => r.endMs - r.startMs < 1500);
+  expect(short.length).toBeGreaterThan(0);
+  const runner = new JobRunner(storage, { auto: autoHandler(describer, { resolveSource: async () => "x.mp4", grabFrames: frames }) });
+  const { job } = await runner.enqueue({ fileId: f.id, kind: "auto", input: { toDraft: slots.length - short.length } });
+  await runner.tick(); await runner.idle();
+  const r = (await storage.getJob(job.id))!.result as AutoResult;
+  expect(r.toDraft).toBe(slots.length - short.length);
+  const after = (await getOrCreateScript(f.id))!.filter((x) => x.type === "ad");
+  for (const s of after) expect(s.description).toBe(s.endMs - s.startMs < 1500 ? "" : "She waits.");
+}, 30_000);

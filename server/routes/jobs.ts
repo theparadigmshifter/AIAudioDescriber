@@ -12,6 +12,7 @@ import { getOrCreateScript } from "../services/script-store";
 import { getReadiness } from "../services/readiness";
 import { estimateDraftsUsd } from "../config/ai-models";
 import type { AutoInput } from "@shared/jobs";
+import { isAutoDraftable } from "@shared/timing";
 
 export function registerJobRoutes(app: express.Application, storage: IStorage, runner: Pick<JobRunner, "enqueue">) {
   const jobOf = async (req: Request) => {
@@ -69,7 +70,7 @@ export function registerJobRoutes(app: express.Application, storage: IStorage, r
     const rows = file ? await getOrCreateScript(fileId) : null;
     const readiness = await getReadiness(fileId);
     if (!file || rows === null || !readiness) return res.status(404).json({ error: "File not found" });
-    const toDraft = rows.filter((r) => r.type === "ad" && !r.description.trim()).length;
+    const toDraft = rows.filter(isAutoDraftable).length;
     const withWords = rows.filter((r) => r.type === "ad" && r.description.trim()).length;
     res.json({
       toDraft, withWords, estimatedUsd: estimateDraftsUsd(toDraft, file.aiTier),
@@ -82,7 +83,7 @@ export function registerJobRoutes(app: express.Application, storage: IStorage, r
     const fileId = parseInt(req.params.id);
     const rows = await getOrCreateScript(fileId);
     if (rows === null) return res.status(404).json({ error: "File not found" });
-    const toDraft = rows.filter((r) => r.type === "ad" && !r.description.trim()).length;
+    const toDraft = rows.filter(isAutoDraftable).length;
     const viewer = viewerOf(req);
     try {
       await assertReady(fileId);

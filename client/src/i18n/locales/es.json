@@ -1020,5 +1020,11 @@
  "Transcribe instead": "Transcribir en su lugar",
  "Waiting for the start timecode (Finish script import on the video's card).": "Esperando el timecode de inicio (Terminar de importar el guion, en la tarjeta del video).",
  "WebVTT captions, {{n}}+ timed lines": "Subtítulos WebVTT, {{n}}+ líneas con tiempo",
- "{{n}} video(s) uploaded. Each one says what happens next.": "{{n}} video(s) subido(s). Cada uno dice qué sigue."
+ "{{n}} video(s) uploaded. Each one says what happens next.": "{{n}} video(s) subido(s). Cada uno dice qué sigue.",
+ "AI quality for drafts": "Calidad de la IA para los borradores",
+ "AI quality:": "Calidad de la IA:",
+ "Best": "Mejor",
+ "Best: richer drafts that read the picture better (about $3 per programme hour).": "Mejor: borradores más completos que leen mejor la imagen (unos $3 por hora de programa).",
+ "Fast": "Rápida",
+ "Fast: quick, low-cost drafts (about 10 cents per programme hour).": "Rápida: borradores rápidos y de bajo costo (unos 10 centavos por hora de programa)."
 }
