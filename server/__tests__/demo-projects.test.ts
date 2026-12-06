@@ -41,6 +41,17 @@ test("adds the three films with their dialogue, speakers, clock and credit", asy
   expect((await addDemoProjects({ userId: other.id, owner: false })).length).toBe(3);
 });
 
+test("adds only the film the person picked, and never the same one twice", async () => {
+  const user = await storage.createUser({ username: `demo4-${Date.now()}` } as any);
+  const added = await addDemoProjects({ userId: user.id, owner: false }, ["sintel"]);
+  expect(added.map((a) => a.title)).toEqual(["Sintel (demo)"]);
+  expect(await addDemoProjects({ userId: user.id, owner: false }, ["sintel"])).toEqual([]);
+  const next = await addDemoProjects({ userId: user.id, owner: false }, ["night-of-the-living-dead"]);
+  expect(next.map((a) => a.title)).toEqual(["Night of the Living Dead (demo)"]);
+  const mine = (await storage.getFiles()).filter((f) => f.ownerId === user.id).map((f) => demoOf(f)?.demo).sort();
+  expect(mine).toEqual(["night-of-the-living-dead", "sintel"]);
+});
+
 test("says plainly when the clips aren't there", async () => {
   process.env.DEMO_CLIPS_DIR = path.join(dir, "missing");
   const user = await storage.createUser({ username: `demo3-${Date.now()}` } as any);

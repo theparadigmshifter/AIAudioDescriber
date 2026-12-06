@@ -17,6 +17,7 @@ import type { MediaStatus } from "@shared/media-retention";
 
 import { t as tx } from "@/i18n";
 import { elapsedClock } from "@shared/timecode";
+import { DemoPicker } from "@/components/demo-picker";
 import { ProjectClockDialog } from "@/components/project-clock-dialog";
 import { ProjectAttachments, type AttachmentInfo } from "@/components/project-attachments";
 interface LibraryFile {
@@ -55,27 +56,13 @@ export function LibraryView() {
   const [askTimecode, setAskTimecode] = useState<{ fileId: number; scriptFile?: File; message: string } | null>(null);
   const [timecode, setTimecode] = useState("");
 
-  // Demo projects: three short films with dialogue and cast, for trying the app (no upload, no cost).
-  const addDemos = useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/library/demo-projects', { method: 'POST', credentials: 'include' });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ?? `The server answered ${res.status}`);
-      return body as { added: Array<{ id: number; title: string }> };
-    },
-    onSuccess: ({ added }) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/files'] });
-      toast(added.length
-        ? { title: added.length === 1 ? tx("1 demo project added") : tx("{{n}} demo projects added", { n: added.length }), description: tx("Each opens with its dialogue and cast. Approve the cast, then start describing.") }
-        : { title: tx("You already have the demo projects") });
-    },
-    onError: (e) => toast({ title: tx("Could not add the demo projects"), description: friendlyError(e), variant: 'destructive' }),
-  });
+  // Demo projects: pick one of three short films with dialogue and cast (no upload, no cost).
+  const [demoPickerOpen, setDemoPickerOpen] = useState(false);
   const demoButton = (variant: "default" | "outline") => (
-    <Button size="sm" variant={variant} onClick={() => addDemos.mutate()} disabled={addDemos.isPending}
-      title={tx("Add three short films (Tears of Steel, Sintel, Night of the Living Dead) to try the app")}>
-      {addDemos.isPending ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" aria-hidden="true" /> : <Clapperboard className="w-4 h-4 mr-1.5" aria-hidden="true" />}
-      {addDemos.isPending ? tx("Adding demo projects…") : tx("Add demo projects")}
+    <Button size="sm" variant={variant} onClick={() => setDemoPickerOpen(true)}
+      title={tx("Pick a short film (Tears of Steel, Sintel or Night of the Living Dead) to try the app")}>
+      <Clapperboard className="w-4 h-4 mr-1.5" aria-hidden="true" />
+      {tx("Add a demo project")}
     </Button>
   );
 
@@ -424,10 +411,13 @@ export function LibraryView() {
           <p className="text-gray-600">{tx("Add your first video to start an audio description.")}</p>
           <div className="mt-5 flex flex-col items-center gap-2">
             {demoButton("default")}
-            <p className="text-xs text-gray-500">{tx("Or try three short films first: dialogue and cast are ready, nothing to upload.")}</p>
+            <p className="text-xs text-gray-500">{tx("Or try a short film first: dialogue and cast are ready, nothing to upload.")}</p>
           </div>
         </div>
       )}
+
+      <DemoPicker open={demoPickerOpen} onOpenChange={setDemoPickerOpen}
+        have={files.map((f) => f.metadata?.demo?.demo).filter((d): d is string => !!d)} />
 
       {/* The script's timecodes need the video's start timecode */}
       {clockFor && (

@@ -112,9 +112,19 @@ async function run() {
     await page.getByText("1 attachment").first().waitFor({ timeout: 30_000 });
     await feature(page.locator("div.rounded-lg, [class*=card]").filter({ hasText: "1 attachment" }).filter({ hasText: "drop-test" }).last(), "attachment-on-card.png");
 
-    log("adding demo projects");
-    await page.getByRole("button", { name: /demo projects/i }).first().click();
+    log("picking a demo project");
+    await page.getByRole("button", { name: "Add a demo project" }).first().click();
+    await page.getByRole("radio", { name: "Tears of Steel" }).waitFor({ timeout: 30_000 });
+    await feature(page.getByRole("dialog"), "demo-picker.png");
+    await page.getByRole("radio", { name: "Tears of Steel" }).click();
+    await page.getByRole("button", { name: "Add this demo" }).click();
     await page.getByRole("button", { name: "Auto for Tears of Steel (demo)" }).waitFor({ timeout: 60_000 });
+    if (await page.getByRole("button", { name: "Auto for Sintel (demo)" }).count()) throw new Error("Picking one demo added the others too");
+    // Picked once: it shows as already in the library, and the next free film is chosen.
+    await page.getByRole("button", { name: "Add a demo project" }).first().click();
+    await page.getByRole("dialog").getByText("In your library").waitFor({ timeout: 30_000 });
+    if ((await page.getByRole("radio", { name: "Sintel" }).getAttribute("aria-checked")) !== "true") throw new Error("The picker didn't move on to the next free demo");
+    await page.keyboard.press("Escape");
     await shot(page, "1-library.png");
 
     log("Auto -> cast");

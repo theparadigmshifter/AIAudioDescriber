@@ -10,7 +10,7 @@ import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
 import { addAttachment, attachmentSource, attachmentsOf, AttachmentError, MAX_ATTACHMENT_BYTES, removeAttachment } from "../services/attachments";
 import { MAX_MEDIA_SECONDS, STORAGE_ALLOWANCE_BYTES, storageUsedBy } from "@shared/limits";
-import { addDemoProjects, DemoError } from "../services/demo-projects";
+import { addDemoProjects, DemoError, isDemoId } from "../services/demo-projects";
 import { probeDurationSec } from "../services/duration";
 import { viewerOf } from "../auth/project-access";
 import { transcribeMedia } from "../services/transcription";
@@ -267,10 +267,13 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
   });
 
   // Demo projects: three short films with their dialogue and cast, for anyone to try the app.
+  // Body { demo: "sintel" } adds that one film; no body adds every film the person doesn't have.
   app.post("/api/library/demo-projects", async (req: Request, res: Response) => {
     try {
+      const demo = req.body?.demo;
+      if (demo !== undefined && !isDemoId(demo)) return res.status(400).json({ error: "Unknown demo" });
       const viewer = viewerOf(req) ?? { userId: req.session?.userId ?? null, owner: false };
-      const added = await addDemoProjects(viewer);
+      const added = await addDemoProjects(viewer, demo ? [demo] : undefined);
       res.json({ added });
     } catch (error) {
       if (error instanceof DemoError) return res.status(error.status).json({ error: error.message });
