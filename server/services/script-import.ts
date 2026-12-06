@@ -148,9 +148,15 @@ export async function importTimedScript(fileId: number, content: string, opts: I
     placed = inside;
   }
   if (!placed.every(fits)) {
+    const seconds = Math.round((durationMs ?? 0) / 1000);
+    // The start fits but most of the script runs on past the end (e.g. a whole
+    // film's subtitles for a short clip cut from its start): say that, not "past the end".
+    const runsOn = offsetFrom !== "typed" && placed.length > 0 && fits(placed[0]);
     return {
       ok: false, status: 422, needsStartTimecode: true, suggestedStartTimecode: suggestion,
-      error: offsetFrom === "typed"
+      error: runsOn
+        ? `Only ${inside.length} of the script's ${placed.length} lines fall inside this ${seconds}-second video; the rest run on past its end (the script ends at ${formatTimecode(cues[cues.length - 1].end)}). Use a script for just this clip, or type the timecode of the video's first frame if the video starts later in the script.`
+        : offsetFrom === "typed"
         ? `With the video starting at ${opts.startTimecode}, some lines fall outside the video.` +
           (suggestion ? ` The script's words match the video if it starts at ${suggestion}.` : " Check the start timecode (the timecode of the video's first frame).")
         : `The script's times start at ${firstAt}, past the end of this ${Math.round((durationMs ?? 0) / 1000)}-second video, the video file doesn't record its own start timecode, and its words couldn't be matched to the video's transcript. Type the timecode of the video's first frame (often burned into the picture, e.g. 00;28;09;00).`,

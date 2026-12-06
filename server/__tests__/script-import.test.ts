@@ -125,6 +125,22 @@ describe("importing a script into a project", () => {
     expect(out).toMatchObject({ ok: false, status: 422, needsStartTimecode: true });
   });
 
+  it("says the script runs on past the end when it starts inside the video but mostly falls after it", async () => {
+    // A whole film's subtitles for a short clip cut from its start.
+    const SRT = [
+      "1", "00:00:00,500 --> 00:00:01,500", "Line one", "",
+      "2", "00:00:04,000 --> 00:00:05,000", "Line two", "",
+      "3", "00:00:30,000 --> 00:00:31,000", "Line three", "",
+      "4", "00:00:50,000 --> 00:00:51,000", "Line four", "",
+      "5", "00:01:10,000 --> 00:01:10,900", "Line five", "",
+    ].join("\n");
+    const id = await project(10);
+    const out = await importTimedScript(id, SRT, { clock: clock({ durationMs: 10000 }) });
+    expect(out).toMatchObject({ ok: false, status: 422 });
+    expect((out as { error: string }).error).toMatch(/^Only 2 of the script's 5 lines fall inside this 10-second video/);
+    expect((out as { error: string }).error).toMatch(/00:01:10,900/);
+  });
+
   it("at 23.976, reads a typed timecode the way the script's words agree with", async () => {
     // SRT times 37 s and 60 s after the typed start when read at a flat 24 fps;
     // counted in real 23.976 frames the start lands ~38 s later, before the first line.
