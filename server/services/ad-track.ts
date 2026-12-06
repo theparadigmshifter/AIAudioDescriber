@@ -81,4 +81,6 @@ export async function programPeaks(fileId: number, mediaPath: string): Promise<{
 /** Forget a project's cached stems (e.g. when the project is deleted). */
 export function forgetStems(fileId: number): void {
   for (const p of [wavPath(fileId), infoPath(fileId), programPeaksPath(fileId)]) fs.rmSync(p, { force: true });
+  // The described audio for YouTube (server/services/described-audio.ts) holds the programme's sound too.
+  fs.rmSync(path.join(os.tmpdir(), "narratecue-described", String(fileId)), { recursive: true, force: true });
 }

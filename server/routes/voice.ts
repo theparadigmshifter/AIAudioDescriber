@@ -8,6 +8,7 @@ import { asLineStatus, reviewAgain, takeDiffers } from "@shared/line-review";
 import type { Request } from "express";
 import { buildVoPackage } from "../services/vo-package";
 import { adTrackInfo, adTrackFile, programPeaks } from "../services/ad-track";
+import { describedAudioInfo, describedFile, downloadName } from "../services/described-audio";
 import { collectVoLines, programEnd } from "../services/vo-lines";
 import { jobRunner } from "../services/job-runner";
 import { jobView } from "../services/jobs";
@@ -142,11 +143,45 @@ voiceRouter.post("/script/:fileId/ad-track", async (req, res) => {
   }
 });
 
-voiceRouter.get("/script/:fileId/ad-track.wav", (req, res) => {
-  const p = adTrackFile(parseInt(req.params.fileId));
+voiceRouter.get("/script/:fileId/ad-track.wav", async (req, res) => {
+  const fileId = parseInt(req.params.fileId);
+  const p = adTrackFile(fileId);
   if (!p) return res.status(404).json({ error: "Click Refresh to build the voice-over track" });
   res.set("Cache-Control", "no-store");
+  // ?download=1 saves it as a file (the voice-over alone, full length, for an editing tool).
+  if (req.query.download) {
+    const file = await storage.getFile(fileId);
+    return res.download(p, downloadName(file ?? {}, "AD voice-over only", "wav"));
+  }
   res.sendFile(p); // supports byte ranges, so the player can seek
+});
+
+// Described audio for YouTube: the programme with the descriptions mixed in,
+// built as a background job (follow it at /api/files/:id/jobs/:jobId).
+voiceRouter.post("/script/:fileId/described-audio", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    if (!(await storage.getFile(fileId))) return res.status(404).json({ error: "File not found" });
+    const { job, created } = await jobRunner.enqueue({ fileId, kind: "ad_mix", userId: userOf(req) });
+    res.status(created ? 202 : 200).json({ job: jobView(job), alreadyRunning: !created });
+  } catch (error) {
+    console.error("[voice] described audio failed:", error);
+    res.status(500).json({ error: "Could not start the described audio" });
+  }
+});
+
+voiceRouter.get("/script/:fileId/described-audio/info", (req, res) => {
+  res.json(describedAudioInfo(parseInt(req.params.fileId)) ?? { built: false });
+});
+
+voiceRouter.get("/script/:fileId/described-audio.:format(wav|mp3)", async (req, res) => {
+  const fileId = parseInt(req.params.fileId);
+  const format = req.params.format as "wav" | "mp3";
+  const p = describedFile(fileId, format);
+  if (!p) return res.status(404).json({ error: "Make the described audio first." });
+  const file = await storage.getFile(fileId);
+  res.set("Cache-Control", "no-store");
+  res.download(p, downloadName(file ?? {}, "described audio", format));
 });
 
 // Stem player: waveform of the programme's own audio (worked out once per video).

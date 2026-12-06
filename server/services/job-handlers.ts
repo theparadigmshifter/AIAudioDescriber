@@ -7,6 +7,7 @@ import { AiLimitError, guardDescriber } from "./ai-guard";
 import { draftEmptySlots, type DraftDeps } from "./gap-describer";
 import type { Describer } from "./describers";
 import { buildAdTrack, StoppedError, TrackError } from "./vo-lines";
+import { buildDescribedAudio } from "./described-audio";
 import { JobError, type JobHandler, type JobRunner } from "./jobs";
 import { runTranscription } from "../routes/library";
 import { transcribeMedia } from "./transcription";
@@ -96,8 +97,26 @@ export function adTrackHandler(): JobHandler {
   };
 }
 
+/** Described audio for YouTube: the programme with the descriptions mixed in. */
+export function adMixHandler(): JobHandler {
+  return {
+    timeoutMs: 40 * 60_000,
+    maxAttempts: 2,
+    async run({ job, progress, shouldStop }) {
+      try {
+        return await buildDescribedAudio(job.fileId, job.userId, { onLine: progress, shouldStop });
+      } catch (e) {
+        if (e instanceof StoppedError) return null;
+        if (e instanceof TrackError) throw new JobError(e.message);
+        throw e;
+      }
+    },
+  };
+}
+
 export function registerJobHandlers(runner: JobRunner, _storage?: IStorage): void {
   runner.register("transcribe", transcribeHandler());
   runner.register("draft_all", draftAllHandler());
   runner.register("ad_track", adTrackHandler());
+  runner.register("ad_mix", adMixHandler());
 }
