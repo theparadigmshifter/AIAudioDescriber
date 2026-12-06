@@ -1,6 +1,6 @@
 import { StemPlayer } from "@/components/stem-player";
 import { useAutoGate } from "@/components/auto-run";
-import { ApproveAll, linesToReview, ReviewNavigator, ScoreChip, shows, stepToReview, useApproveLevel, useViewFilter, ViewFilterSwitch } from "@/components/review-tools";
+import { AiReview, AiScoreChip, ApproveAll, linesToReview, ReviewNavigator, ScoreChip, shows, stepToReview, useApproveLevel, useViewFilter, ViewFilterSwitch } from "@/components/review-tools";
 import { QualitySwitch } from "@/components/quality-switch";
 import { useState, useRef, useEffect } from "react";
 import { friendlyError } from "@shared/friendly-error";
@@ -98,6 +98,9 @@ interface ScriptSegment {
   /** Description lines with words: rule score 0–100, and why it lost points. */
   score?: number | null;
   scoreReasons?: string[];
+  /** The optional AI review (current words only). */
+  aiScore?: number | null;
+  aiReasons?: string[];
 }
 
 interface ScriptData {
@@ -934,6 +937,7 @@ function EditorScreen() {
               </Button>
               <QualitySwitch fileId={Number(fileId)} disabled={drafting} />
               <ApproveAll fileId={Number(fileId)} segments={scriptData.segments} level={approveLevel} setLevel={setApproveLevel} />
+              <AiReview fileId={Number(fileId)} />
               <ReviewNavigator pending={linesToReview(scriptData.segments)} cursorId={reviewCursor} onStep={(d) => stepReview(d)} />
               <ViewFilterSwitch value={viewFilter} onChange={setViewFilter} />
 
@@ -1294,6 +1298,8 @@ function EditorScreen() {
                                 onApproved={() => goToNextToReview(segment.id)}
                               />
                               <ScoreChip score={segment.score} reasons={segment.scoreReasons} level={approveLevel}
+                                toReview={['draft', 'needs_review'].includes(asLineStatus(segment.reviewStatus))} />
+                              <AiScoreChip score={segment.aiScore} reasons={segment.aiReasons} level={approveLevel}
                                 toReview={['draft', 'needs_review'].includes(asLineStatus(segment.reviewStatus))} />
                               <TakeBadge
                                 current={segment.currentTake ?? null}

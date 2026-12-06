@@ -35,16 +35,19 @@ function makeClips(dir) {
   for (const c of CLIPS.slice(1)) fs.copyFileSync(first, path.join(dir, c));
 }
 
-/** A stand-in for the AI: answers every draft request with a short description. */
+/** A stand-in for the AI: answers every draft request with a short description, and every review with a score. */
 function fakeAi() {
   const lines = ["She glances over her shoulder.", "Rain streaks the window.", "He grips the railing.", "Sparks rain down."];
-  let n = 0;
+  const reviews = ['{"score": 96, "reasons": []}', '{"score": 72, "reasons": ["The frames don\'t show the railing."]}'];
+  let n = 0, r = 0;
   return http.createServer((req, res) => {
-    req.resume();
+    let body = "";
+    req.on("data", (d) => { body += d; });
     req.on("end", () => {
+      const content = body.includes("JSON only") ? reviews[r++ % reviews.length] : lines[n++ % lines.length];
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify({ id: "e2e", object: "chat.completion", created: 0, model: "gpt-4o",
-        choices: [{ index: 0, message: { role: "assistant", content: lines[n++ % lines.length] }, finish_reason: "stop" }],
+        choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
         usage: { prompt_tokens: 6000, completion_tokens: 12, total_tokens: 6012 } }));
     });
   }).listen(AI_PORT, "127.0.0.1");
@@ -230,7 +233,18 @@ async function run() {
       // Each AD line shows its rule score.
       await page.locator("[data-segment-id]").getByText(/^\d+%/).first().waitFor({ timeout: 10_000 });
       await feature(page.locator("[data-segment-id]").filter({ has: page.getByRole("button", { name: "Approve", exact: true }) }).first(), "score-on-line.png");
-      // Approve all at or above the level: lines below it stay to review.
+      // Optional AI review: the cost is shown first; each line then gets an AI score.
+      await page.getByRole("button", { name: "AI review", exact: true }).click();
+      await page.getByRole("alertdialog").waitFor({ timeout: 10_000 });
+      const costText = await page.getByRole("alertdialog").innerText();
+      if (!/paid AI: about \d+ cents for \d+ lines/.test(costText)) throw new Error("The AI review doesn't show its cost first: " + costText);
+      await feature(page.getByRole("alertdialog"), "ai-review-cost.png");
+      await page.getByRole("alertdialog").getByRole("button", { name: "Run the AI review" }).click();
+      await page.getByText(/^AI review done: \d+ lines scored$/).first().waitFor({ timeout: 60_000 });
+      await page.getByTestId("ai-score").first().waitFor({ timeout: 10_000 });
+      log("AI scores:", await page.getByTestId("ai-score").count());
+      await feature(page.locator("[data-segment-id]").filter({ has: page.getByTestId("ai-score") }).first(), "ai-score-on-line.png");
+      // Approve all at or above the level (the stricter of rule and AI score): lines below it stay to review.
       const before = await page.getByRole("button", { name: "Approve", exact: true }).count();
       await page.getByRole("button", { name: "Approve all ≥" }).click();
       await page.getByRole("alertdialog").waitFor({ timeout: 10_000 });
@@ -239,7 +253,7 @@ async function run() {
       await page.getByText(/^\d+ lines approved$/).first().waitFor({ timeout: 15_000 });
       await page.waitForTimeout(1500);
       const after = await page.getByRole("button", { name: "Approve", exact: true }).count();
-      const below = await page.locator("[data-segment-id]").getByText(/below your level/).count();
+      const below = await page.locator("[data-segment-id]").filter({ hasText: /below your level/ }).count();
       log("approve all:", before, "->", after, "left; below level:", below);
       if (after >= before) throw new Error("Approve all approved nothing");
       if (after !== below) throw new Error(`Lines left to review (${after}) should be exactly those below the level (${below})`);

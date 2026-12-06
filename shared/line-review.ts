@@ -90,3 +90,12 @@ export function takeToLock(description: string, takes: TakeLike[], wanted?: numb
       : "That take reads older words. Make a new take of the line as it is now, then lock it.",
   };
 }
+
+/**
+ * The score Approve all compares with the person's level: the rule score, or
+ * the AI review's score when that is lower (the stricter of the two counts).
+ */
+export function effectiveScore(rule: number | null | undefined, ai: number | null | undefined): number {
+  const r = rule ?? 0;
+  return ai === null || ai === undefined ? r : Math.min(r, ai);
+}

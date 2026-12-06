@@ -1,8 +1,8 @@
 /** Background jobs: what the screens and the server both need to know. */
-export type JobKind = "transcribe" | "draft_all" | "ad_track" | "ad_mix" | "auto";
+export type JobKind = "transcribe" | "draft_all" | "ad_track" | "ad_mix" | "auto" | "ai_review";
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 
-export const JOB_KINDS: JobKind[] = ["transcribe", "draft_all", "ad_track", "ad_mix", "auto"];
+export const JOB_KINDS: JobKind[] = ["transcribe", "draft_all", "ad_track", "ad_mix", "auto", "ai_review"];
 
 export const isActiveJob = (status: string) => status === "queued" || status === "running";
 
@@ -48,3 +48,13 @@ export interface AutoResult {
 
 /** Auto's input: how many gaps it drafts first (its progress counts those, then the lines it voices). */
 export interface AutoInput { toDraft: number }
+
+/** The optional AI review of description lines (server/services/ai-review.ts). */
+export interface AiReviewResult {
+  reviewed: number;
+  total: number;
+  failed: number[];
+  estimatedCostUsd: number | null;
+  limit?: string;
+  stopped?: boolean;
+}

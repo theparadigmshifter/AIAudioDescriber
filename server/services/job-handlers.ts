@@ -12,7 +12,9 @@ import { buildDescribedAudio } from "./described-audio";
 import { JobError, type JobHandler, type JobRunner } from "./jobs";
 import { runTranscription } from "../routes/library";
 import { transcribeMedia } from "./transcription";
-import type { AutoResult } from "@shared/jobs";
+import type { AiReviewResult, AutoResult } from "@shared/jobs";
+import { needsAiReview, reviewLine, type ReviewDeps } from "./ai-review";
+import { estimateCostUsd } from "../config/ai-models";
 import { isAutoDraftable } from "@shared/timing";
 
 /** What Draft all reports when it ends (also when stopped part way). */
@@ -176,10 +178,54 @@ export function autoHandler(base?: Describer, deps: Omit<DraftDeps, "describer">
   };
 }
 
+/**
+ * The optional, paid AI review: scores each description line whose current
+ * words have no score yet. Stop keeps the scores done so far; running it
+ * again only reviews what is left. It never changes a line's words.
+ */
+export function aiReviewHandler(base?: Describer, deps: ReviewDeps = {}): JobHandler {
+  return {
+    timeoutMs: 60 * 60_000,
+    maxAttempts: 2,
+    async run({ job, storage, progress, shouldStop }) {
+      const rows = await getOrCreateScript(job.fileId);
+      if (rows === null) throw new JobError("File not found");
+      const todo = rows.filter(needsAiReview);
+      const out: AiReviewResult = { reviewed: 0, total: todo.length, failed: [], estimatedCostUsd: 0 };
+      await progress(0, todo.length);
+      let spent = 0;
+      let priced = true;
+      const describer = guardDescriber({ storage, userId: job.userId, owner: job.byOwner, fileId: job.fileId, kind: "review" }, base);
+      const counting: Describer = {
+        async describe(req) {
+          const r = await describer.describe(req);
+          const c = estimateCostUsd(r.model, r.inputTokens, r.outputTokens);
+          if (c === null) priced = false; else spent += c;
+          return r;
+        },
+      };
+      for (let i = 0; i < todo.length; i++) {
+        if (shouldStop()) { out.stopped = true; break; }
+        try {
+          if (await reviewLine(job.fileId, rows, todo[i], counting, deps)) out.reviewed++;
+          else out.failed.push(todo[i].id);
+        } catch (e) {
+          if (e instanceof AiLimitError) { out.limit = e.message; break; }
+          out.failed.push(todo[i].id);
+        }
+        await progress(i + 1, todo.length);
+      }
+      out.estimatedCostUsd = priced ? spent : null;
+      return out;
+    },
+  };
+}
+
 export function registerJobHandlers(runner: JobRunner, _storage?: IStorage): void {
   runner.register("auto", autoHandler());
   runner.register("transcribe", transcribeHandler());
   runner.register("draft_all", draftAllHandler());
   runner.register("ad_track", adTrackHandler());
   runner.register("ad_mix", adMixHandler());
+  runner.register("ai_review", aiReviewHandler());
 }

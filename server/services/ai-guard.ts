@@ -32,7 +32,7 @@ export function aiLimits() {
 /** Most description slots one "draft" request may ask for (the editor sends one at a time). */
 export const MAX_DRAFT_BATCH = 50;
 
-export type AiKind = "draft" | "shorten" | "transcribe";
+export type AiKind = "draft" | "shorten" | "transcribe" | "review";
 
 export interface AiContext {
   storage: IStorage;

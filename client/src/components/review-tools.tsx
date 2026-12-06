@@ -8,12 +8,14 @@
  */
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCheck, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { BrainCircuit, CheckCheck, ChevronLeft, ChevronRight, Loader2, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { friendlyError } from "@shared/friendly-error";
-import { asLineStatus } from "@shared/line-review";
+import { asLineStatus, effectiveScore } from "@shared/line-review";
+import type { AiReviewResult, JobView } from "@shared/jobs";
+import { activeJob, cancelJob, followJob, JobStartError, startJob, useAlive } from "@/lib/jobs";
 import { t as tx } from "@/i18n";
 
 export interface ReviewLine {
@@ -24,6 +26,9 @@ export interface ReviewLine {
   reviewStatus?: string;
   score?: number | null;
   scoreReasons?: string[];
+  /** The optional AI review's score, only while it is about the current words. */
+  aiScore?: number | null;
+  aiReasons?: string[];
   openComments?: number;
 }
 
@@ -137,8 +142,9 @@ export function ApproveAll({ fileId, segments, level, setLevel }: {
   const [levelText, setLevelText] = useState(String(level));
   useEffect(() => setLevelText(String(level)), [level]);
   const pending = linesToReview(segments);
-  const eligible = pending.filter((p) => (p.score ?? 0) >= level && !(p.openComments ?? 0));
-  const below = pending.filter((p) => (p.score ?? 0) < level).length;
+  const scoreOf = (p: ReviewLine) => effectiveScore(p.score, p.aiScore);
+  const eligible = pending.filter((p) => scoreOf(p) >= level && !(p.openComments ?? 0));
+  const below = pending.filter((p) => scoreOf(p) < level).length;
   const commented = pending.length - eligible.length - below;
 
   const commitLevel = () => {
@@ -175,7 +181,7 @@ export function ApproveAll({ fileId, segments, level, setLevel }: {
   return (
     <div className="inline-flex shrink-0 items-center gap-1 rounded-md border border-green-300 bg-white pl-1">
       <Button size="sm" variant="ghost" className="h-8 px-2 text-green-800" onClick={() => setConfirm(true)} disabled={busy || eligible.length === 0}
-        title={tx("Approve every line to review whose rule score is at or above your level. Lines below it stay for you to review.")}>
+        title={tx("Approve every line to review whose score is at or above your level (with an AI review, the lower of the two scores counts). Lines below it stay for you to review.")}>
         {busy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" aria-hidden="true" /> : <CheckCheck className="h-4 w-4 mr-1" aria-hidden="true" />}
         {tx("Approve all ≥")}
       </Button>
@@ -191,7 +197,7 @@ export function ApproveAll({ fileId, segments, level, setLevel }: {
           <AlertDialogHeader>
             <AlertDialogTitle>{tx("Approve {{n}} lines?", { n: eligible.length })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {tx("These lines score {{level}}% or more on the rule checks (fit, Netflix style, professional rules). Their words stay exactly as they are.", { level })}
+              {tx("These lines score {{level}}% or more on the rule checks (fit, Netflix style, professional rules), and on the AI review where there is one. Their words stay exactly as they are.", { level })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">
@@ -208,5 +214,147 @@ export function ApproveAll({ fileId, segments, level, setLevel }: {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** The AI review's score for a line; amber when a line still to review is below the person's level. */
+export function AiScoreChip({ score, reasons, level, toReview }: { score: number | null | undefined; reasons?: string[]; level: number; toReview: boolean }) {
+  if (score === null || score === undefined) return null;
+  const below = toReview && score < level;
+  const why = reasons?.length ? reasons.join("\n") : tx("The AI review found nothing to fix.");
+  return (
+    <span
+      className={`inline-flex h-7 items-center gap-1 rounded-full border px-2 text-xs font-medium tabular-nums ${below ? "border-amber-300 bg-amber-50 text-amber-900" : "border-indigo-200 bg-indigo-50 text-indigo-900"}`}
+      title={`${tx("AI review: {{n}}%", { n: score })}\n${why}`}
+      aria-label={below ? tx("AI review {{n}}%, below your level of {{level}}%", { n: score, level }) : tx("AI review {{n}}%", { n: score })}
+      data-testid="ai-score"
+    >
+      <BrainCircuit className="h-3.5 w-3.5" aria-hidden="true" />
+      {tx("AI {{n}}%", { n: score })}{below && <span className="ml-1">· {tx("below your level")}</span>}
+    </span>
+  );
+}
+
+const usd = (n: number | null) => (n === null ? null : n < 0.995 ? tx("about {{n}} cents", { n: Math.max(1, Math.round(n * 100)) }) : tx("about US${{n}}", { n: n.toFixed(2) }));
+
+/**
+ * Optional, paid AI review (owner, Dec 6, 2026): a second model scores each
+ * line against the picture. The cost is shown, and confirmed, before it runs.
+ */
+export function AiReview({ fileId }: { fileId: number }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const alive = useAlive();
+  const [estimate, setEstimate] = useState<{ lines: number; estimatedUsd: number | null } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [job, setJob] = useState<JobView | null>(null);
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+
+  const follow = async (j: JobView) => {
+    try {
+      const end = await followJob(fileId, j, (now) => { setJob(now); if (now.progressDone) refresh(); }, alive);
+      if (!end || !alive()) return;
+      refresh();
+      const r = end.result as AiReviewResult | null;
+      if (end.status === "failed") throw new Error(end.error ?? tx("The AI review stopped with an error."));
+      toast({
+        title: r?.stopped ? tx("AI review stopped: {{n}} lines scored", { n: r.reviewed }) : tx("AI review done: {{n}} lines scored", { n: r?.reviewed ?? 0 }),
+        description: [
+          r?.limit ?? "",
+          r?.failed.length ? tx("{{n}} could not be scored; you can run it again.", { n: r.failed.length }) : "",
+          r?.estimatedCostUsd !== null && r?.estimatedCostUsd !== undefined ? tx("Cost: {{cost}}.", { cost: usd(r.estimatedCostUsd) }) : "",
+        ].filter(Boolean).join(" "),
+      });
+    } catch (e) {
+      toast({ title: tx("The AI review stopped"), description: friendlyError(e), variant: "destructive" });
+    } finally {
+      if (alive()) setJob(null);
+    }
+  };
+
+  // Pick up a review that is already running (another tab, a reload).
+  useEffect(() => {
+    activeJob(fileId, "ai_review").then((j) => { if (j && alive()) follow(j); }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileId]);
+
+  const ask = async () => {
+    setAsking(true);
+    try {
+      const res = await fetch(`/api/files/${fileId}/ai-review/estimate`, { credentials: "include" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `The server answered ${res.status}`);
+      if (!body.lines) {
+        toast({ title: tx("Nothing to review"), description: tx("Every line with words already has an AI review of its current words.") });
+        return;
+      }
+      setEstimate(body);
+    } catch (e) {
+      toast({ title: tx("Could not prepare the AI review"), description: friendlyError(e), variant: "destructive" });
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  const start = async () => {
+    setEstimate(null);
+    try {
+      const { job: j } = await startJob(`/api/files/${fileId}/jobs/ai-review`);
+      follow(j);
+    } catch (e) {
+      const limit = e instanceof JobStartError && e.body.limit;
+      toast({ title: limit ? tx("AI limit reached") : tx("Could not start the AI review"), description: friendlyError(e), variant: "destructive" });
+    }
+  };
+
+  const stop = async () => {
+    if (!job) return;
+    try { setJob(await cancelJob(fileId, job.id)); } catch { /* it ends on its own */ }
+  };
+
+  if (job) {
+    return (
+      <div className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-300 bg-white pl-2" role="status" aria-live="polite" data-testid="ai-review-progress">
+        <Loader2 className="h-4 w-4 animate-spin text-indigo-700" aria-hidden="true" />
+        <span className="text-xs font-medium tabular-nums text-indigo-900 whitespace-nowrap">
+          {job.cancelRequested ? tx("Stopping…") : tx("AI review {{done}} of {{total}}", { done: job.progressDone, total: job.progressTotal })}
+        </span>
+        <Button size="sm" variant="ghost" className="h-8 px-2" onClick={stop} disabled={job.cancelRequested} aria-label={tx("Stop the AI review")} title={tx("Stop the AI review")}>
+          <Square className="h-3.5 w-3.5" aria-hidden="true" />
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="outline" className="h-8 shrink-0 border-indigo-300 text-indigo-900" onClick={ask} disabled={asking}
+        title={tx("Optional, paid: a second AI looks at the picture and scores each line. You see the cost first.")}>
+        {asking ? <Loader2 className="h-4 w-4 mr-1 animate-spin" aria-hidden="true" /> : <BrainCircuit className="h-4 w-4 mr-1" aria-hidden="true" />}
+        {tx("AI review")}
+      </Button>
+      <AlertDialog open={!!estimate} onOpenChange={(o) => !o && setEstimate(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tx("Run the AI review on {{n}} lines?", { n: estimate?.lines ?? 0 })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {estimate?.estimatedUsd !== null && estimate?.estimatedUsd !== undefined
+                ? tx("This uses paid AI: {{cost}} for {{n}} lines, counted in today's AI allowance.", { cost: usd(estimate.estimatedUsd), n: estimate.lines })
+                : tx("This uses paid AI, counted in today's AI allowance. The cost of this model isn't on file, so no estimate can be shown.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">
+            <li>{tx("A second AI looks at the picture of each gap and scores the line from 0 to 100, with short reasons.")}</li>
+            <li>{tx("It never changes the words. Approve all then uses the lower of the rule score and the AI score.")}</li>
+            <li>{tx("Lines already reviewed in their current words are skipped. You can stop it at any time.")}</li>
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={start}>{tx("Run the AI review")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

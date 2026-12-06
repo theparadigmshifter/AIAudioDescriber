@@ -11,7 +11,8 @@ import { jobView, type JobRunner } from "../services/jobs";
 import { getOrCreateScript } from "../services/script-store";
 import { getReadiness } from "../services/readiness";
 import { editorReadiness } from "../services/take-audio";
-import { estimateDraftsUsd } from "../config/ai-models";
+import { estimateDraftsUsd, estimateReviewsUsd } from "../config/ai-models";
+import { needsAiReview } from "../services/ai-review";
 import type { AutoInput } from "@shared/jobs";
 import { isAutoDraftable } from "@shared/timing";
 
@@ -104,6 +105,31 @@ export function registerJobRoutes(app: express.Application, storage: IStorage, r
     }
     const input: AutoInput = { toDraft };
     const { job, created } = await runner.enqueue({ fileId, kind: "auto", userId: viewer?.userId ?? null, byOwner: !!viewer?.owner, input });
+    res.status(created ? 202 : 200).json({ job: jobView(job), alreadyRunning: !created });
+  });
+
+  // AI review, before it starts: how many lines it would score and the estimated cost (shown first).
+  app.get("/api/files/:id/ai-review/estimate", async (req: Request, res: Response) => {
+    const rows = await getOrCreateScript(parseInt(req.params.id));
+    if (rows === null) return res.status(404).json({ error: "File not found" });
+    const lines = rows.filter(needsAiReview).length;
+    res.json({ lines, estimatedUsd: estimateReviewsUsd(lines) });
+  });
+
+  // AI review: scores each line not yet reviewed in its current words (paid; can be stopped).
+  app.post("/api/files/:id/jobs/ai-review", async (req: Request, res: Response) => {
+    const fileId = parseInt(req.params.id);
+    const rows = await getOrCreateScript(fileId);
+    if (rows === null) return res.status(404).json({ error: "File not found" });
+    if (!rows.some(needsAiReview)) return res.status(400).json({ error: "Every line with words already has an AI review." });
+    const viewer = viewerOf(req);
+    try {
+      await checkAiAllowance({ storage, userId: viewer?.userId ?? null, owner: !!viewer?.owner, fileId, kind: "review" });
+    } catch (e) {
+      if (e instanceof AiLimitError) return res.status(e.status).json({ error: e.message, limit: true });
+      throw e;
+    }
+    const { job, created } = await runner.enqueue({ fileId, kind: "ai_review", userId: viewer?.userId ?? null, byOwner: !!viewer?.owner, input: null });
     res.status(created ? 202 : 200).json({ job: jobView(job), alreadyRunning: !created });
   });
 }

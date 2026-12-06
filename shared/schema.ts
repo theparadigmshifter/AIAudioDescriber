@@ -114,6 +114,13 @@ export const scriptSegments = pgTable("script_segments", {
   lockedTakeId: integer("locked_take_id").references((): AnyPgColumn => voiceTakes.id, { onDelete: "set null" }),
   statusBy: integer("status_by").references(() => users.id, { onDelete: "set null" }),
   statusAt: timestamp("status_at"),
+  // Optional paid AI review (owner, Dec 6, 2026): a second model scores the
+  // line 0–100 against its frames; kept with the words it scored, so a change
+  // of words makes it out of date.
+  aiScore: integer("ai_score"),
+  aiReasons: jsonb("ai_reasons").$type<string[]>(),
+  aiReviewedText: text("ai_reviewed_text"),
+  aiReviewedAt: timestamp("ai_reviewed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (t) => [
@@ -201,7 +208,7 @@ export const aiUsage = pgTable("ai_usage", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
   fileId: integer("file_id").references(() => files.id, { onDelete: "set null" }),
-  kind: text("kind").notNull(), // "draft" | "shorten" | "transcribe"
+  kind: text("kind").notNull(), // "draft" | "shorten" | "transcribe" | "review"
   provider: text("provider").notNull(),
   model: text("model").notNull(),
   inputTokens: integer("input_tokens").notNull().default(0),
