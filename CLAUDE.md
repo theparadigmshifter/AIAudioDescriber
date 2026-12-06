@@ -41,8 +41,9 @@ AI audio description platform. See docs/migration-brief.md for full context.
   first. (GitHub's own auto-merge needs branch protection, which a private
   repository on the free plan doesn't have.)
 - After a merge, merge `origin/main` into the branch: no rebase, no force-push.
-- What's new deck (owner, Dec 6, 2026): every PR with something visible adds a
-  section, newest first, to the deck "NarrateCue: what's new, update by
+- What's new deck (owner, Dec 6, 2026): PRs with something visible add a
+  section (batched, owner Dec 6, 2026: one combined section every 2-3 small
+  PRs; a big PR still gets its own), newest first, to the deck "NarrateCue: what's new, update by
   update" (artifact 78a53884-6575-4877-8ff1-98720fbdfc6f): a divider (date,
   PR, what changed) and close-ups of the new features with "To check" notes.
   Screenshots come from the browser check (`node e2e/auto-flow.cjs` writes
@@ -64,6 +65,17 @@ AI audio description platform. See docs/migration-brief.md for full context.
   do (crowding, wording, accessibility, Spanish length, mobile), plan how to
   soften any downside, and note what to adjust next, so quality builds from
   PR to PR.
+
+## Budget mode (owner, Dec 6, 2026)
+- After each merged PR, give a 3-line handoff (what shipped, what's next,
+  open questions) so the owner can start a fresh session.
+- Deep reading (long docs, SDK comparisons, research) goes to the OpenAI
+  agent via a ready-to-paste prompt; Claude reviews the result. The
+  "Working style" brief web search stays: one short search for new tools.
+- Read only what's needed: search first, then read the relevant lines,
+  not whole files.
+- While building, run the related tests; run the full suite once before
+  the PR (CI runs it again).
 
 ## Balancing credits: hand off what you can
 - Anything that can be handed to an agent to balance Claude usage is welcome:
