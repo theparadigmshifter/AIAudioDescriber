@@ -19,6 +19,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The same base image as the Dockerfile, so tests run on the ffmpeg version the live app uses
+    # (the runner's own ffmpeg is a newer major version that mixes differently).
+    container: public.ecr.aws/docker/library/node:22-bookworm-slim
     services:
       postgres:
         image: postgres:16
@@ -26,22 +29,17 @@ jobs:
           POSTGRES_USER: aiad
           POSTGRES_DB: aiad_test
           POSTGRES_HOST_AUTH_METHOD: trust
-        ports: ["55432:5432"]
         options: >-
           --health-cmd "pg_isready -U aiad"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgres://aiad@localhost:55432/aiad_test
+      TEST_DATABASE_URL: postgres://aiad@postgres:5432/aiad_test
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - name: Install ffmpeg (video tests)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install ffmpeg (video tests), as the Dockerfile does
+        run: apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates
       - name: Install packages
         run: npm ci
       - name: Type check (must stay at zero errors)

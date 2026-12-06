@@ -83,6 +83,8 @@ An outside read-only audit of `main` (revision 745e10d, Dec 6) rated the app a s
 5. **AI spending guard:** one place every paid AI call goes through, with per-user and per-project daily limits, a batch-size cap, duplicate-request protection, and a usage ledger (user, project, model, tokens, estimated cost). The owner sees the ledger.
 6. **CI on every PR** (GitHub Actions, free tier): type check, tests with a real Postgres service, client build. The `db-storage` tests then run instead of being skipped locally.
 
+- **Follow-up from H1 CI (Dec 6):** on ffmpeg 8.0 (Ubuntu 26.04) the mix comes out 0.15 s short of the programme and the ducking-depth test reads no level. The live app uses Debian's ffmpeg 5.1, so CI now tests in that same image. Before the Dockerfile moves to a newer ffmpeg, fix the mix for 8.x.
+
 **H2: Reliable (second)**
 1. **Durable jobs.** A job table in Postgres (pg-boss, open source, no new AWS service) for transcription, drafting, voicing and AD track renders: retries, timeouts, no duplicates, progress, and a sweep at startup that picks up jobs a deploy interrupted. SQS + a separate worker only when volume needs it.
 2. **Final export gate** (was "QA gate before export"; now a release requirement): **Working exports** stay free and are marked DRAFT in the file; **Final export** requires every description approved or locked, takes locked, every line fits, no missing audio, no open comments. A checklist shows what's left, with jump-to-line. Joins the Localization suite's check report.
