@@ -1062,6 +1062,18 @@ Once a project is in the Library, its cast is approved and the transcript's conf
 - **Rules:** nothing is approved automatically (every drafted line lands in Needs review); Auto can be stopped, and stopping keeps what was done; lines a person already wrote or locked are never touched.
 - **Accessibility of the animation itself:** the braille animation is decoration for sighted people, so it is hidden from screen readers, which hear plain progress instead ("Drafting 12 of 40"); it respects "reduce motion" (a simple progress bar then).
 
+### Accessible editor for blind and low-vision users (research 022; planned Dec 6, 2026, owner's request)
+Research: docs/marketing/2026-12-06-022-accessibility-and-creators-research.md. Goal: a blind or low-vision writer, reviewer or creator can do the whole job alone (upload → cast → draft → fix timing → hear it → approve → export) with a keyboard, a screen reader (NVDA, JAWS, VoiceOver), a braille display or screen magnification. Baseline WCAG 2.2 AA plus the authoring-tool guidelines (ATAG 2.0).
+- **A1. Script view for screen readers:** one time-ordered list (time, speaker, dialogue, gap, description, review state) with next/previous gap, jump to time and search; it stays in step with the visual timeline.
+- **A2. Keyboard and screen reader end to end:** labelled controls, focus that stays put when a draft lands or a comment arrives, progress and errors announced (the new job progress bars already use live regions).
+- **A3. Timing in words and numbers:** In/Out/Duration fields with step buttons (PR 3), messages such as "0.4 seconds over the gap", undo.
+- **A4. Hear line / Hear in context / Original only:** partly built (line preview with pre/post-roll, Original / With AD); add speed and say clearly that the voice is synthetic.
+- **A5. Cast without pictures:** typed names and aliases; "needs a visual check" flag on a line that asks an invited sighted reviewer about one timestamp.
+- **A6. High zoom and braille:** a one-column view that works at 400% zoom; system contrast; every warning as text.
+- **A7. Command list and remappable shortcuts**, a short practice project.
+- **Paid test first:** six people (two AD writers/reviewers, two creators, two people checking their own videos), about US$100 each for an hour (~US$600), their own equipment, consent separate from payment, no client footage. **Owner decides** budget and timing.
+- **Creator market (later):** start with blind and low-vision creators of short videos (video podcasts, trailers, demos), paid as advisers before any "built with" claim; a free starter allowance on every plan, no proof of disability asked. The full-length audio download for YouTube is the gate before promising a "publish it yourself" workflow. Never overclaim compliance; disclose synthetic voices.
+
 ### AI listener check: a simulated blind-viewer pass (planned Dec 5, 2026, owner's request; build only if it can be arranged)
 - **What:** after a script is approved, a second AI listens to the program *without the picture*: only the dialogue track plus the description lines, in timing order. It writes what it thinks happened, then a separate step compares that account with what the frames show and gives a rating.
 - **Rating (draft):** a 1–5 "could you follow it?" score per scene, plus a short list of gaps ("who entered the room?", "what does the sign say?") and lines that over-describe or interpret (Netflix guide v2.5: describe, don't interpret). Each gap links to its moment in the editor.
