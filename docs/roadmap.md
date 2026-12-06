@@ -1244,7 +1244,7 @@ In this order (the first two block real review work on a phone):
    - **Lock all approved** in the Final export window: locks each approved line with the take of its words; lines without one stay approved and are counted.
    - **Finalize** in the editor's top bar: once the final check passes for audio, marks the project done and builds the AD track from the locked takes. Not ready: opens Final export with what's left. Any later change to a line undoes it by itself (stored as the script's audio fingerprint).
    - **Library:** Original / +AD / AD only show under every video; +AD and AD only are greyed with a note and three steps to make it ready until the project is finalized and its track built. Then **Mixer** opens the editor's stem player (mute, solo, volume per lane) under the card.
-   - **Decision (Claude's call, owner may change):** Fix keeps an approved or locked line's status because only its start moves by under 0.5 s and the take is the same; a normal move still sends it back to review. The lead-in is 0.5 s; tune it in `shared/constants.ts`.
+   - **Decision (owner confirmed Dec 6, 2026; may revisit after beta feedback):** Fix keeps an approved or locked line's status because only its start moves by under 0.5 s and the take is the same; a normal move still sends it back to review. The lead-in is 0.5 s; tune it in `shared/constants.ts`.
    - **Next:** iPhone audio unlock for the mixer (iOS needs a tap before the voice-over can play), and keep AD tracks in S3 so a restart doesn't rebuild them.
 
 ### Screen sizes and mobile (planned Dec 5, 2026)
