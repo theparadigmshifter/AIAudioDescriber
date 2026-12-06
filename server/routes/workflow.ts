@@ -1,4 +1,5 @@
 import { speakerFrames } from '../services/speaker-frames';
+import { asTimeBasis, exportClock } from "@shared/timecode";
 import { Router } from "express";
 import { IStorage } from "../storage";
 import { buildSrt, buildWebVttDescriptions, toEditorSegment } from "@shared/script";
@@ -212,6 +213,8 @@ export function createWorkflowRoutes(storage: IStorage) {
   //   format=srt-full  dialogue and descriptions together
   //   format=vtt       descriptions as a WebVTT "descriptions" track
   //   format=json      the full script
+  // basis=project writes SRT times at the project's timecode; otherwise (and
+  // always for WebVTT and JSON) times count from the video's first frame.
   // Files are generated on request and downloaded; nothing is stored.
   router.get('/script/:fileId/export', async (req, res) => {
     try {
@@ -227,7 +230,7 @@ export function createWorkflowRoutes(storage: IStorage) {
       if (format === 'vtt') {
         res.json({ content: buildWebVttDescriptions(rows) });
       } else if (format === 'srt' || format === 'srt-full') {
-        res.json({ content: buildSrt(rows, format === 'srt' ? 'ad' : 'full') });
+        res.json({ content: buildSrt(rows, format === 'srt' ? 'ad' : 'full', exportClock(file, asTimeBasis(req.query.basis))) });
       } else if (format === 'json') {
         res.json(buildScriptJson(file, rows));
       } else {
@@ -249,7 +252,7 @@ export function createWorkflowRoutes(storage: IStorage) {
       if (!file || rows === null) {
         return res.status(404).json({ error: 'File not found' });
       }
-      const { name, zip } = buildProjectZip(file, rows);
+      const { name, zip } = buildProjectZip(file, rows, new Date(), asTimeBasis(req.query.basis));
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
       res.send(zip);

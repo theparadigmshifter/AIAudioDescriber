@@ -7,6 +7,8 @@ import { spawn } from "child_process";
 import type { File } from "@shared/schema";
 import type { IStorage } from "../storage";
 import { getFileUrl } from "./s3";
+import { probeMediaClock } from "./script-import";
+import { clockFromMedia } from "./project-clock";
 
 const FFPROBE = process.env.FFPROBE_PATH || "ffprobe";
 const tried = new Set<number>();
@@ -27,16 +29,32 @@ export function probeDurationSec(source: string, timeoutMs = 30_000): Promise<nu
 }
 
 const hasDuration = (f: File) => typeof (f.metadata as { duration?: unknown } | null)?.duration === "number";
+/** No frame rate yet, and never read (projects from before project timecode). */
+const needsClock = (f: File) => !f.frameRate && !f.timecodeSource;
 
-/** Measures, in the background and one at a time, the files that have no length yet. Tries each file once per server run. */
+/**
+ * Measures, in the background and one at a time, the files that have no
+ * length yet, and reads the frame rate and start timecode of those that have
+ * none (projects from before project timecode). Tries each file once per server run.
+ */
 export function fillMissingDurations(storage: IStorage, files: File[], resolve: (key: string) => Promise<string> = getFileUrl): void {
-  const todo = files.filter((f) => !hasDuration(f) && f.s3Key && !tried.has(f.id));
+  const todo = files.filter((f) => (!hasDuration(f) || needsClock(f)) && f.s3Key && !tried.has(f.id));
   if (!todo.length) return;
   todo.forEach((f) => tried.add(f.id));
   (async () => {
     for (const f of todo) {
       try {
-        const sec = await probeDurationSec(await resolve(f.s3Key!));
+        const source = await resolve(f.s3Key!);
+        if (needsClock(f)) {
+          const clock = clockFromMedia(await probeMediaClock(source));
+          const fresh = await storage.getFile(f.id);
+          if (clock && fresh && needsClock(fresh)) {
+            await storage.updateFile(f.id, clock);
+            console.log(`[timecode] project ${f.id}: ${clock.frameRate ?? "no video rate"}${clock.startTimecode ? ` from ${clock.startTimecode}` : ""}`);
+          }
+        }
+        if (hasDuration(f)) continue;
+        const sec = await probeDurationSec(source);
         if (sec === null) continue;
         const fresh = await storage.getFile(f.id);
         if (!fresh || hasDuration(fresh)) continue;

@@ -14,6 +14,7 @@ import { seedCharacters, type Character } from "@shared/characters";
 import type { InsertScriptSegment, ScriptSegment } from "@shared/schema";
 import { storage } from "../storage";
 import { localMediaPath } from "./media-store";
+import { frameRateInfo, parseTimecodeEntry } from "@shared/timecode";
 
 /** What the video itself says: frame rate, start timecode (if recorded), length. */
 export interface MediaClock {
@@ -22,15 +23,17 @@ export interface MediaClock {
   durationMs: number | null;
 }
 
-export function probeMediaClock(mediaPath: string): Promise<MediaClock> {
+export function probeMediaClock(mediaPath: string, timeoutMs = 30_000): Promise<MediaClock> {
   return new Promise((resolve) => {
     const p = spawn(process.env.FFPROBE_PATH || "ffprobe", [
       "-v", "error", "-show_entries", "format=duration:format_tags=timecode:stream=codec_type,r_frame_rate:stream_tags=timecode", "-of", "json", mediaPath,
     ]);
     let out = "";
+    const timer = setTimeout(() => p.kill("SIGKILL"), timeoutMs);
     p.stdout.on("data", (d) => (out += d));
-    p.on("error", () => resolve({ fps: null, startTimecode: null, durationMs: null }));
+    p.on("error", () => { clearTimeout(timer); resolve({ fps: null, startTimecode: null, durationMs: null }); });
     p.on("close", () => {
+      clearTimeout(timer);
       try {
         const j = JSON.parse(out) as { format?: { duration?: string; tags?: { timecode?: string } }; streams?: Array<{ codec_type?: string; r_frame_rate?: string; tags?: { timecode?: string } }> };
         const video = j.streams?.find((s) => s.codec_type === "video");
@@ -50,7 +53,7 @@ export type ImportResult =
   | { ok: false; status: number; error: string; needsStartTimecode?: boolean; suggestedStartTimecode?: string };
 
 /** Where the video's start came from: its own timecode, typed by the writer, matched by words, or none needed. */
-type OffsetFrom = "video" | "typed" | "matched" | "none";
+type OffsetFrom = "video" | "project" | "typed" | "matched" | "none";
 
 export interface ImportOptions {
   /** Typed by the writer when the video has no start timecode, e.g. "00;28;09;00". */
@@ -83,7 +86,9 @@ export async function importTimedScript(fileId: number, content: string, opts: I
   const clock = await (opts.clock ?? defaultClock)(fileId);
   const meta = (file.metadata && typeof file.metadata === "object" ? file.metadata : {}) as Record<string, unknown>;
   const durationMs = clock.durationMs ?? (typeof meta.duration === "number" ? Math.round(meta.duration * 1000) : null);
-  const rate: FrameRate = { fps: clock.fps ?? (cues[0].start.dropFrame ? 30000 / 1001 : 30) };
+  // The project's saved clock (set by a person, or read from the video on upload) comes first.
+  const projectRate = frameRateInfo(file.frameRate);
+  const rate: FrameRate = { fps: projectRate?.fps ?? clock.fps ?? (cues[0].start.dropFrame ? 30000 / 1001 : 30) };
 
   // Where the video's first frame sits on the script's clock.
   let startTc: Timecode | null = null;
@@ -92,6 +97,10 @@ export async function importTimedScript(fileId: number, content: string, opts: I
     startTc = parseTimecode(opts.startTimecode.trim());
     if (!startTc) return { ok: false, status: 400, error: `"${opts.startTimecode}" isn't a timecode. Use hh:mm:ss:ff, e.g. 00:28:09:00.` };
     offsetFrom = "typed";
+  } else if (projectRate && file.startTimecode && parseTimecodeEntry(file.startTimecode, projectRate.id).ok) {
+    const entry = parseTimecodeEntry(file.startTimecode, projectRate.id);
+    if (entry.ok) startTc = entry.tc;
+    offsetFrom = "project";
   } else if (clock.startTimecode && parseTimecode(clock.startTimecode)) {
     startTc = parseTimecode(clock.startTimecode);
     offsetFrom = "video";
@@ -161,8 +170,8 @@ export async function importTimedScript(fileId: number, content: string, opts: I
       ok: false, status: 422, needsStartTimecode: true, suggestedStartTimecode: suggestion,
       error: runsOn
         ? `Only ${inside.length} of the script's ${placed.length} lines fall inside this ${seconds}-second video; the rest run on past its end (the script ends at ${formatTimecode(cues[cues.length - 1].end)}). Use a script for just this clip, or type the timecode of the video's first frame if the video starts later in the script.`
-        : offsetFrom === "typed"
-        ? `With the video starting at ${opts.startTimecode}, some lines fall outside the video.` +
+        : offsetFrom === "typed" || offsetFrom === "project"
+        ? `With the video starting at ${offsetFrom === "typed" ? opts.startTimecode : file.startTimecode}${offsetFrom === "project" ? " (the project's start timecode)" : ""}, some lines fall outside the video.` +
           (suggestion ? ` The script's words match the video if it starts at ${suggestion}.` : " Check the start timecode (the timecode of the video's first frame).")
         : `The script's times start at ${firstAt}, past the end of this ${Math.round((durationMs ?? 0) / 1000)}-second video, the video file doesn't record its own start timecode, and its words couldn't be matched to the video's transcript. Type the timecode of the video's first frame (often burned into the picture, e.g. 00;28;09;00).`,
     };

@@ -41,6 +41,9 @@ description (AD) technology turned up, and slots it into that order.
 | Approved line that changes | **Back to Needs review** when its words, voice, emotion, a different-sounding take, or (once editable) its timing changes; replaying the same take is not a change (built Dec 6 for words/voice/emotion/take) | Dec 6, 2026 |
 | Two start timecodes disagree | When the file's embedded timecode and the burned-in one differ, **default to the embedded one** and show both (applies with burned-in reading, P2) | Dec 6, 2026 |
 | The Gambit clip | Cleared for **internal testing only** (a clip from a recent subtitle project); never in public demos or sent to outside agents | Dec 6, 2026 |
+| Background jobs | **Our own job table** in Postgres, not pg-boss | Dec 6, 2026 |
+| Retimed approved line | Moving an approved line's In or Out sends it **back to Needs review**; locked lines can't move | Dec 6, 2026 |
+| Export time basis | SRT, transcript and voice-over package: **at project timecode or from zero**, the person chooses (default: project timecode when one is set). **WebVTT always from zero**; script JSON keeps times from the first frame | Dec 6, 2026 |
 
 15 cps is a starting value. Phase 3 measures real spoken length from the voice
 step; that measurement, not this constant, becomes the final word on fit.
@@ -86,7 +89,7 @@ An outside read-only audit of `main` (revision 745e10d, Dec 6) rated the app a s
 - **Follow-up from H1 CI (Dec 6):** on ffmpeg 8.0 (Ubuntu 26.04) the mix comes out 0.15 s short of the programme and the ducking-depth test reads no level. The live app uses Debian's ffmpeg 5.1, so CI now tests in that same image. Before the Dockerfile moves to a newer ffmpeg, fix the mix for 8.x.
 
 **H2: Reliable (second)**
-1. **Durable jobs.** A job table in Postgres (pg-boss, open source, no new AWS service) for transcription, drafting, voicing and AD track renders: retries, timeouts, no duplicates, progress, and a sweep at startup that picks up jobs a deploy interrupted. SQS + a separate worker only when volume needs it.
+1. **Durable jobs.** A job table of our own in Postgres (owner's decision Dec 6: not pg-boss, which changes its own tables at startup and can't run on the in-memory dev storage; no new AWS service) for transcription, drafting, voicing and AD track renders: retries, timeouts, no duplicates, progress, and a sweep at startup that picks up jobs a deploy interrupted. SQS + a separate worker only when volume needs it.
 2. **Final export gate** (was "QA gate before export"; now a release requirement): **Working exports** stay free and are marked DRAFT in the file; **Final export** requires every description approved or locked, takes locked, every line fits, no missing audio, no open comments. A checklist shows what's left, with jump-to-line. Joins the Localization suite's check report.
 3. **Generated files to private S3** (presigned links only), not local disk; waveform peaks computed as a stream.
 4. **Login throttle in Postgres** (shared, survives restarts).
@@ -101,11 +104,11 @@ An outside read-only audit of `main` (revision 745e10d, Dec 6) rated the app a s
 **Order with feature work (Claude's recommendation; owner decides):** H1 now, before project timecode. Then alternate: H2 items 1–2 next to project timecode, the rest of H2 next to Cast C2 and one-drop P1b. No public launch or paid pilot before H1 and H2 are done.
 
 **Next up (Dec 6, owner's priority):**
-- **Project timecode and frame rate.** Set on upload or from the Library card (filled in from the file when it records them): start timecode (e.g. 10:35:53:04) and frame rate (23.976, 24, 25, 29.97 DF/NDF, 30, 50, 59.94, 60). Times stay stored in ms from the first frame; timecode is only display and export, so changing it never moves a line.
+- **Project timecode and frame rate (built Dec 6: read from the file on upload and for older projects, set from the Library card, the editor's Settings or the upload form; timecode counter with Copy, Go to and frame steps; exports at project timecode or from zero).** Set on upload or from the Library card (filled in from the file when it records them): start timecode (e.g. 10:35:53:04) and frame rate (23.976, 24, 25, 29.97 DF/NDF, 30, 50, 59.94, 60). Times stay stored in ms from the first frame; timecode is only display and export, so changing it never moves a line.
   - **Editor shows timecode by default** (owner decided), with a switch back to minutes:seconds. Its look and shortcuts come from the DAW/NLE/caption-tool research (agent task 019, reviewed by Claude).
   - **From the research (docs/marketing/2026-12-06-019-editor-timecode-ui.md), built with it (A):** large editable counter under the video (rate and DF/NDF shown, Go to time, Copy, elapsed switch); previous/next frame buttons; In/Out/Duration on AD rows with set-at-playhead and ±1 frame nudges; fit text with numbers ("Fits · 0.4 s spare"); export preview (basis, rate, first cue); timecode entry rules (DF semicolons and skipped labels, "23.976 (also called 23.98)", `1000` = 00:00:10:00).
   - **Then (B):** keyboard and screen-reader pass ("Read current position", Next timing issue); Play in context with loop; Standard and Picture Editing shortcut presets (J/K/L, I/O; single-letter keys off by default, WCAG 2.1.4); named markers. **Later (C):** linked waveform timeline, snapping, Stamp and Advance for captioners, optional WPM, sub-frame audio view.
-  - **Exports: the user chooses** "at project timecode" or "starting at zero" (owner decided) for SRT, WebVTT, script and VO package.
+  - **Exports: the user chooses** "at project timecode" or "starting at zero" (owner decided) for SRT, the transcript and the VO package; WebVTT always from zero (owner decided Dec 6).
   - Script/SRT import uses the saved start timecode instead of asking each time.
 - **Script import fix S0 (built Dec 6):** a script that runs past the clip's end is placed, with the extra lines left out and counted; at 23.976/29.97 non-drop, a typed start timecode is read the way the transcript's words agree with.
 - **One-drop upload (owner's request, Dec 6; research: docs/marketing/2026-12-06-020-media-ingest.md):** drop the video and its supporting files together; the app sorts out each file's role, matches it to the video, lines it up and opens a ready editor. The user only fixes what the app wasn't sure about.
@@ -1051,6 +1054,12 @@ The user connects their cloud storage; NarrateCue takes the files from there and
 - **K3, watch a folder (later):** new files in a watched folder start a project by themselves and notify the owner.
 - **Rules:** connection tokens stored encrypted (Secrets Manager or the database, never in logs); disconnecting removes them; the app never deletes or overwrites a client's original files; every copy in and out is recorded in the project history.
 - **Things to check first:** Google's review for apps that read Drive files (restricted scopes need a security assessment; the `drive.file` scope with Google's file picker avoids it, but covers only the files the user picks, not the contents of a picked folder: so K1 starts with picking files, and "pick a folder" / K3 need the restricted scope and its assessment); Dropbox and Box app review; whether a ready-made connector service (several have free tiers) is cheaper than building each one.
+
+### Auto: one button from approved cast to a finished AD version (planned Dec 6, 2026, owner's idea)
+Once a project is in the Library, its cast is approved and the transcript's confidence is above the level the person accepts, an **Auto** button runs the rest by itself: draft every description, fit each one to its gap, voice it, build the AD track. While it runs, an animation beside the video shows the work as **braille cells filling in**, line by line; when it finishes, a check mark appears and the person can **play the AD version in the player** (the description track switched on) and review from there.
+- **Needs first:** durable jobs (H2, step 2 of the current plan) so a long run survives a deploy and shows real progress; the "confidence I accept" setting per person or project; the AI spending guard (each run checks the $3 daily project limit before it starts and says the estimated cost).
+- **Rules:** nothing is approved automatically (every drafted line lands in Needs review); Auto can be stopped, and stopping keeps what was done; lines a person already wrote or locked are never touched.
+- **Accessibility of the animation itself:** the braille animation is decoration for sighted people, so it is hidden from screen readers, which hear plain progress instead ("Drafting 12 of 40"); it respects "reduce motion" (a simple progress bar then).
 
 ### AI listener check: a simulated blind-viewer pass (planned Dec 5, 2026, owner's request; build only if it can be arranged)
 - **What:** after a script is approved, a second AI listens to the program *without the picture*: only the dialogue track plus the description lines, in timing order. It writes what it thinks happened, then a separate step compares that account with what the frames show and gives a rating.

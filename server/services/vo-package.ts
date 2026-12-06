@@ -3,7 +3,7 @@
  * mix by hand (Premiere, Pro Tools, Audition…). Built on request; nothing is stored.
  *
  *   <name>_AD_full-track.wav one track as long as the program: every line already
- *                           placed at its time. Drop it at 00:00:00:00 and mix.
+ *                           placed at its time. Drop it at the video's first frame and mix.
  *   lines/NNN_<start>.wav   each line on its own, named by its start time
  *   cue-sheet.csv           line, start, end, length, fits, status, take, voice, text
  *   README.txt              how to use it, and which lines need attention
@@ -17,6 +17,7 @@ import { LINE_STATUS_LABEL, asLineStatus } from "@shared/line-review";
 import { buildZip, type ZipEntry } from "./zip";
 import { packageBaseName } from "./project-package";
 import { readPcm16Mono } from "./tts/trim";
+import { basisNote, exportClock, frameRateInfo, projectTimecode, type TimeBasis } from "@shared/timecode";
 
 export type VoSource = "locked take" | "newest take" | "voiced for this download" | "no audio";
 
@@ -65,22 +66,26 @@ export function placeLines(lines: { startMs: number; wav: Buffer }[], minLengthM
   return { wav: Buffer.concat([header, data]), sampleRate };
 }
 
-export function buildVoPackage(file: File, lines: VoLine[], programEndMs: number, now = new Date()): { name: string; zip: Buffer } {
+export function buildVoPackage(file: File, lines: VoLine[], programEndMs: number, now = new Date(), basis: TimeBasis = "zero"): { name: string; zip: Buffer } {
   const base = packageBaseName(file.filename);
+  const at = exportClock(file, basis);
+  const atProject = basis === "project" && !!frameRateInfo(file.frameRate);
+  const when = (ms: number) => clockMs(at(ms));
+  const dropAt = atProject ? projectTimecode(0, file)! : "00:00:00:00";
   const voiced = lines.filter((l) => l.wav);
   const entries: ZipEntry[] = [];
   const names = new Map<VoLine, string>();
   voiced.forEach((l, i) => {
-    const name = `lines/${String(i + 1).padStart(3, "0")}_${clockMs(l.row.startMs).replace(/:/g, "-")}.wav`;
+    const name = `lines/${String(i + 1).padStart(3, "0")}_${when(l.row.startMs).replace(/:/g, "-")}.wav`;
     names.set(l, name);
     entries.push({ name, data: l.wav! });
   });
   const track = placeLines(voiced.map((l) => ({ startMs: l.row.startMs, wav: l.wav! })), programEndMs);
   if (track) entries.unshift({ name: `${base}_AD_full-track.wav`, data: track.wav });
 
-  const header = ["line", "file", "start", "end", "start_ms", "end_ms", "gap_ms", "voice_ms", "fits", "status", "audio", "voice", "text"];
+  const header = ["line", "file", "start", "end", ...(atProject ? ["start_timecode"] : []), "start_ms", "end_ms", "gap_ms", "voice_ms", "fits", "status", "audio", "voice", "text"];
   const rows = lines.map((l, i) => [
-    i + 1, names.get(l) ?? "", clockMs(l.row.startMs), clockMs(l.row.endMs), l.row.startMs, l.row.endMs, l.row.endMs - l.row.startMs,
+    i + 1, names.get(l) ?? "", when(l.row.startMs), when(l.row.endMs), ...(atProject ? [projectTimecode(l.row.startMs, file)] : []), l.row.startMs, l.row.endMs, l.row.endMs - l.row.startMs,
     l.durationMs ?? "", l.fits === null ? "" : l.fits ? "yes" : "NO", LINE_STATUS_LABEL[asLineStatus(l.row.reviewStatus)], l.source, l.voice ?? "", l.row.description,
   ].map(csvCell).join(","));
   entries.push({ name: "cue-sheet.csv", data: "﻿" + [header.join(","), ...rows].join("\r\n") + "\r\n" });
@@ -89,16 +94,17 @@ export function buildVoPackage(file: File, lines: VoLine[], programEndMs: number
   const attention = lines
     .map((l, i) => ({ l, n: i + 1 }))
     .filter(({ l }) => l.source !== "locked take" || l.fits === false)
-    .map(({ l, n }) => `  Line ${n} at ${clockMs(l.row.startMs)}: ${[
+    .map(({ l, n }) => `  Line ${n} at ${when(l.row.startMs)}: ${[
       l.source === "no audio" ? "no audio (empty line, or no take yet)" : l.source !== "locked take" ? `${l.source}, not locked` : "",
       l.fits === false ? "runs past its gap" : "",
     ].filter(Boolean).join("; ")}`);
   const readme = [
     `${file.filename}: description voice-over for mixing`,
-    `Made ${now.toISOString()} by NarrateCue. Times are from the start of the program.`,
+    `Made ${now.toISOString()} by NarrateCue. Times count from ${basisNote(file, basis)}.`,
+    "start_ms and end_ms in the cue sheet are always from the video's first frame.",
     "",
     "HOW TO USE IT",
-    `  Easiest: put ${base}_AD_full-track.wav on its own track at 00:00:00:00. Every line is already in place.`,
+    `  Easiest: put ${base}_AD_full-track.wav on its own track at ${dropAt}, where the video starts. Every line is already in place.`,
     "  Or place the files in lines/ yourself: each name starts with its start time (hours-minutes-seconds.milliseconds).",
     "  cue-sheet.csv lists every line with its times, status and text (opens in Excel or Google Sheets).",
     track ? `  Audio: WAV, 16-bit, mono, ${track.sampleRate} Hz. The voice is not yet mixed or ducked under the program sound.` : "  No line has audio yet.",

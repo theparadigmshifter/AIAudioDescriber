@@ -43,6 +43,13 @@
       "when": 1796545960307,
       "tag": "0005_ai_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796566200000,
+      "tag": "0006_project_timecode",
+      "breakpoints": true
     }
   ]
 }

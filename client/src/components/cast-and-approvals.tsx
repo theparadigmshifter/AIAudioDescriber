@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
 import { t as tx } from "@/i18n";
+import { elapsedClock } from "@shared/timecode";
 interface Character {
   id: string;
   name: string;
@@ -61,9 +62,7 @@ function parseClock(v: string): number | null | undefined {
   return Math.round(secs * 1000);
 }
 function formatClock(ms: number | null): string {
-  if (ms === null) return "";
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return ms === null ? "" : elapsedClock(ms);
 }
 
 export function ApprovalsBar({ fileId, videoSrc, castOpen: castOpenProp, onCastOpenChange }: {

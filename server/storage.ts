@@ -130,6 +130,9 @@ export class MemStorage implements IStorage {
       characters: null,
       castApprovedAt: null,
       scriptApprovedAt: null,
+      startTimecode: null,
+      frameRate: "25",
+      timecodeSource: "set",
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -221,6 +224,9 @@ export class MemStorage implements IStorage {
       characters: (insertFile.characters as Character[] | null | undefined) ?? null,
       castApprovedAt: insertFile.castApprovedAt ?? null,
       scriptApprovedAt: insertFile.scriptApprovedAt ?? null,
+      startTimecode: insertFile.startTimecode ?? null,
+      frameRate: insertFile.frameRate ?? null,
+      timecodeSource: insertFile.timecodeSource ?? null,
     };
     this.files.set(id, file);
     return file;

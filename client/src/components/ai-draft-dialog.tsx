@@ -9,6 +9,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 import { t as tx } from "@/i18n";
+import { elapsedClock } from "@shared/timecode";
 interface Draft {
   text: string;
   fit: { fits: boolean; overBy: number; charCount: number; maxChars: number; estimatedSeconds: number; availableSeconds: number };
@@ -16,7 +17,7 @@ interface Draft {
   usage: { costUsd: number | null };
 }
 
-const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
+const clock = (ms: number) => elapsedClock(ms);
 
 /**
  * "AI" on one description: a fresh draft from the frames around the gap, the
