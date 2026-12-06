@@ -13,18 +13,26 @@ import { localMediaPath } from "./media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { getOrCreateScript } from "./script-store";
 
-export const MOMENTS_VERSION = 1;
+/** 2: sounds under dialogue kept too (owner, Dec 6, 2026: shown only with a toggle). */
+export const MOMENTS_VERSION = 2;
 /** How different two frames must be (0–1) to count as a cut. */
 export const CUT_SCENE_SCORE = 0.3;
 /** A sound hit: this much louder (dB) than the second before it… */
 export const HIT_JUMP_DB = 9;
 /** …and no quieter than this far below the film's loud moments (its 95th percentile). */
 export const HIT_BELOW_LOUD_DB = 15;
+/**
+ * Under dialogue a sound must jump this much (dB) to count: tuned on three
+ * narrated public-domain films (Dec 6, 2026), where most smaller jumps were the
+ * narrator starting a sentence.
+ */
+export const SPEECH_HIT_JUMP_DB = 15;
 /** At most one hit in this long. */
 export const HIT_GAP_MS = 1000;
 const STEP_MS = 50;
 
-export interface Moments { v: number; at: string; cutsMs: number[]; hitsMs: number[] }
+/** hitsMs: sounds in the gaps between dialogue; speechHitsMs: sounds under dialogue (hidden unless asked for). */
+export interface Moments { v: number; at: string; cutsMs: number[]; hitsMs: number[]; speechHitsMs: number[] }
 
 /** Cut times (ms) from ffmpeg's showinfo lines. */
 export function parseCuts(stderr: string): number[] {
@@ -36,25 +44,32 @@ export function parseLevels(stderr: string): number[] {
   return Array.from(stderr.matchAll(/RMS_level=(-?[0-9.]+|-inf)/g), (m) => (m[1] === "-inf" ? -120 : parseFloat(m[1])));
 }
 
-/** Sudden loud moments outside dialogue: a jump over the second before, near the film's loud level. */
-export function findHits(levels: number[], speech: [number, number][], stepMs = STEP_MS): number[] {
-  if (levels.length < 4) return [];
+/**
+ * Sudden loud moments: a jump over the second before, near the film's loud
+ * level, at most one per HIT_GAP_MS. Split into hits in the gaps and hits under
+ * dialogue (within 200 ms of a dialogue line).
+ */
+export function findHits(levels: number[], speech: [number, number][], stepMs = STEP_MS): { gaps: number[]; underSpeech: number[] } {
+  const gaps: number[] = [], underSpeech: number[] = [];
+  if (levels.length < 4) return { gaps, underSpeech };
   const sorted = [...levels].sort((a, b) => a - b);
   const loud = sorted[Math.floor(sorted.length * 0.95)];
   const floor = loud - HIT_BELOW_LOUD_DB;
   const win = Math.max(2, Math.round(1000 / stepMs));
-  const hits: number[] = [];
+  let last = -Infinity;
   for (let i = 1; i < levels.length; i++) {
     if (levels[i] < floor) continue;
     const before = levels.slice(Math.max(0, i - win), i).sort((a, b) => a - b);
     const median = before[Math.floor(before.length / 2)];
     if (levels[i] - median < HIT_JUMP_DB) continue;
     const ms = i * stepMs;
-    if (speech.some(([s, e]) => ms >= s - 200 && ms <= e + 200)) continue;
-    if (hits.length && ms - hits[hits.length - 1] < HIT_GAP_MS) continue;
-    hits.push(ms);
+    if (ms - last < HIT_GAP_MS) continue;
+    const talking = speech.some(([s, e]) => ms >= s - 200 && ms <= e + 200);
+    if (talking && levels[i] - median < SPEECH_HIT_JUMP_DB) continue;
+    last = ms;
+    (talking ? underSpeech : gaps).push(ms);
   }
-  return hits;
+  return { gaps, underSpeech };
 }
 
 function ffmpeg(args: string[]): Promise<string> {
@@ -74,7 +89,8 @@ export async function detectMoments(mediaPath: string, speech: [number, number][
       `aresample=8000,asetnsamples=n=${8 * STEP_MS}:p=0,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level`,
       "-f", "null", "-"]),
   ]);
-  return { cutsMs: parseCuts(cutsOut), hitsMs: findHits(parseLevels(levelsOut), speech) };
+  const hits = findHits(parseLevels(levelsOut), speech);
+  return { cutsMs: parseCuts(cutsOut), hitsMs: hits.gaps, speechHitsMs: hits.underSpeech };
 }
 
 export function storedMoments(metadata: unknown): Moments | null {

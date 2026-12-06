@@ -299,6 +299,18 @@ async function run() {
       const chips = adCard.getByTestId("line-moments");
       await chips.locator("[data-testid^=moment-]").first().waitFor({ timeout: 20_000 });
       await feature(chips.locator("xpath=.."), "timing-moments.png");
+      // Sounds under dialogue (PR 70): hidden until the writer ticks the switch; remembered in the browser.
+      {
+        const all = chips.getByTestId("moments-under-dialogue");
+        if (await all.isChecked()) throw new Error("Sounds under dialogue should be hidden by default");
+        const shown = await chips.locator("[data-testid^=moment-]").count();
+        await all.check();
+        const withAll = await chips.locator("[data-testid^=moment-]").count();
+        log("moments near the line:", shown, "-> with sounds under dialogue:", withAll);
+        if (withAll < shown) throw new Error("Ticking sounds under dialogue hid moments");
+        await feature(chips, "moments-under-dialogue.png");
+        await all.uncheck();
+      }
       const before = await adCard.getByTitle("Change the timing of this line").innerText();
       const chip = chips.locator("[data-testid^=moment-]:not([disabled])").first();
       const label = await chip.innerText();
