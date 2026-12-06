@@ -1,0 +1,103 @@
+/**
+ * The work each kind of background job does. Registered on the job runner at startup.
+ */
+import type { IStorage } from "../storage";
+import { getOrCreateScript } from "./script-store";
+import { AiLimitError, guardDescriber } from "./ai-guard";
+import { draftEmptySlots, type DraftDeps } from "./gap-describer";
+import type { Describer } from "./describers";
+import { buildAdTrack, StoppedError, TrackError } from "./vo-lines";
+import { JobError, type JobHandler, type JobRunner } from "./jobs";
+import { runTranscription } from "../routes/library";
+import { transcribeMedia } from "./transcription";
+
+/** What Draft all reports when it ends (also when stopped part way). */
+export interface DraftAllResult {
+  drafted: number;
+  total: number;
+  failed: Array<{ segmentId: number; error: string }>;
+  overLength: Array<{ segmentId: number; overBy: number }>;
+  estimatedCostUsd: number | null;
+  /** Set when a spending limit stopped it. */
+  limit?: string;
+}
+
+export function transcribeHandler(transcribe = transcribeMedia): JobHandler {
+  return {
+    timeoutMs: 50 * 60_000,
+    maxAttempts: 2,
+    async run({ job, storage }) {
+      await runTranscription(storage, job.fileId, transcribe);
+      const file = await storage.getFile(job.fileId);
+      if (file?.status === "failed") {
+        throw new JobError(String((file.metadata as { transcribeError?: unknown } | null)?.transcribeError ?? "Transcription failed."));
+      }
+      return { lines: Array.isArray(file?.transcript) ? file!.transcript.length : 0 };
+    },
+    // The Library shows the project's status: never leave it on "Transcribing".
+    async onGiveUp(job, storage, reason) {
+      const file = await storage.getFile(job.fileId);
+      if (!file || file.status !== "transcribing") return;
+      const metadata = (file.metadata && typeof file.metadata === "object" ? file.metadata : {}) as Record<string, unknown>;
+      await storage.updateFile(job.fileId, { status: "failed", processingProgress: 0, metadata: { ...metadata, transcribeError: reason } });
+    },
+  };
+}
+
+/**
+ * Drafts every empty description slot, one at a time, so it shows progress
+ * and can be stopped between lines. Slots that have text are never touched,
+ * so running it again (after a restart) only drafts what is still empty.
+ */
+export function draftAllHandler(base?: Describer, deps: Omit<DraftDeps, "describer"> = {}): JobHandler {
+  return {
+    timeoutMs: 60 * 60_000,
+    maxAttempts: 3,
+    async run({ job, storage, progress, shouldStop }) {
+      const wanted = (job.input as { segmentIds?: number[] } | null)?.segmentIds;
+      const rows = await getOrCreateScript(job.fileId);
+      if (rows === null) throw new JobError("File not found");
+      const todo = rows.filter((r) => r.type === "ad" && !r.description.trim() && (!wanted || wanted.includes(r.id))).map((r) => r.id);
+      const describer = guardDescriber({ storage, userId: job.userId, owner: job.byOwner, fileId: job.fileId, kind: "draft" }, base);
+      const out: DraftAllResult = { drafted: 0, total: todo.length, failed: [], overLength: [], estimatedCostUsd: 0 };
+      await progress(0, todo.length);
+      for (let i = 0; i < todo.length; i++) {
+        if (shouldStop()) break;
+        try {
+          const r = await draftEmptySlots(job.fileId, { ...deps, describer }, [todo[i]]);
+          out.drafted += r.drafted;
+          out.failed.push(...r.failed);
+          out.overLength.push(...r.overLength);
+          out.estimatedCostUsd = out.estimatedCostUsd === null || r.estimatedCostUsd === null ? null : out.estimatedCostUsd + r.estimatedCostUsd;
+        } catch (e) {
+          if (e instanceof AiLimitError) { out.limit = e.message; break; }
+          throw e; // e.g. the cast is no longer approved: the whole job stops, with the reason
+        }
+        await progress(i + 1, todo.length);
+      }
+      return out;
+    },
+  };
+}
+
+export function adTrackHandler(): JobHandler {
+  return {
+    timeoutMs: 20 * 60_000,
+    maxAttempts: 2,
+    async run({ job, progress, shouldStop }) {
+      try {
+        return await buildAdTrack(job.fileId, job.userId, { onLine: progress, shouldStop });
+      } catch (e) {
+        if (e instanceof StoppedError) return null;
+        if (e instanceof TrackError) throw new JobError(e.message);
+        throw e;
+      }
+    },
+  };
+}
+
+export function registerJobHandlers(runner: JobRunner, _storage?: IStorage): void {
+  runner.register("transcribe", transcribeHandler());
+  runner.register("draft_all", draftAllHandler());
+  runner.register("ad_track", adTrackHandler());
+}

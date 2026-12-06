@@ -148,7 +148,7 @@ async function step<T>(stage: DraftStage, run: () => Promise<T>): Promise<T> {
 }
 
 /** Refuses (409) until the cast, and a low-confidence script, are approved. */
-async function assertReady(fileId: number): Promise<void> {
+export async function assertReady(fileId: number): Promise<void> {
   const r = await getReadiness(fileId);
   if (!r) throw new DraftError("File not found", 404);
   if (!r.ready) throw new DraftError(`Not ready for AI drafting: ${r.blockers.join(" ")}`, 409, r.blockers);

@@ -1,4 +1,7 @@
 import express, { type Request, Response } from "express";
+import { jobRunner } from "../services/job-runner";
+import type { JobRunner } from "../services/jobs";
+import { isActiveJob } from "@shared/jobs";
 import { localMediaPath, removeMedia, storeUpload, removeThumbnails } from "../services/media-store";
 import { uploader, checkMediaFile, checkScriptFile, safeFileName, discardUpload } from "../security/uploads";
 import path from "path";
@@ -102,11 +105,14 @@ export interface LibraryOptions {
   measure?: (filePath: string) => Promise<number | null>;
   /** Reads a media file's frame rate and start timecode. Tests pass their own. */
   readClock?: (filePath: string) => Promise<MediaClock>;
+  /** Where background jobs go. Tests pass their own. */
+  jobs?: Pick<JobRunner, "enqueue">;
 }
 
 export function registerLibraryRoutes(app: express.Application, storage: IStorage, opts: LibraryOptions = {}) {
   const measure = opts.measure ?? ((p: string) => probeDurationSec(p));
   const readClock = opts.readClock ?? ((p: string) => probeMediaClock(p));
+  const jobs = opts.jobs ?? jobRunner;
 
   
   // Upload file to library (Step 1: Upload and transcribe only)
@@ -232,9 +238,9 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         return res.json({ message: "File already has custom transcript" });
       }
 
-      // A job older than this was cut off (e.g. by a release restarting the server): allow a retry.
-      const stale = Date.now() - new Date(file.updatedAt).getTime() > 50 * 60 * 1000;
-      if (file.status === "transcribing" && !stale) {
+      // One transcription job at a time per project (a job cut off by a restart is picked up again by itself).
+      const active = (await storage.listJobs(id, 5)).find((j) => j.kind === "transcribe" && isActiveJob(j.status));
+      if (active) {
         return res.status(409).json({ error: "Transcription is already running for this project." });
       }
 
@@ -247,7 +253,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       }
 
       await storage.updateFile(id, { status: "transcribing", processingProgress: 5 });
-      runTranscription(storage, id).catch((e) => console.error("[transcribe] unexpected:", e));
+      await jobs.enqueue({ fileId: id, kind: "transcribe", userId: viewer?.userId ?? null, byOwner: !!viewer?.owner });
 
       res.json({ message: "Transcription started" });
     } catch (error) {

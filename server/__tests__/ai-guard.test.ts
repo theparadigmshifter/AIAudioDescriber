@@ -93,19 +93,20 @@ describe("daily limits", () => {
 });
 
 describe("one job per line at a time", () => {
+  const locks = new MemStorage();
   test("a second request while the first runs is refused; after it ends, allowed", async () => {
     let release!: () => void;
-    const first = onceAtATime("draft:1:2", "busy", () => new Promise<string>((r) => { release = () => r("done"); }));
-    await expect(onceAtATime("draft:1:2", "busy", async () => "again")).rejects.toBeInstanceOf(AiBusyError);
-    await expect(onceAtATime("draft:1:3", "busy", async () => "other line")).resolves.toBe("other line");
+    const first = onceAtATime(locks, "draft:1:2", "busy", () => new Promise<string>((r) => { release = () => r("done"); }));
+    await expect(onceAtATime(locks, "draft:1:2", "busy", async () => "again")).rejects.toBeInstanceOf(AiBusyError);
+    await expect(onceAtATime(locks, "draft:1:3", "busy", async () => "other line")).resolves.toBe("other line");
     release();
     await expect(first).resolves.toBe("done");
-    await expect(onceAtATime("draft:1:2", "busy", async () => "again")).resolves.toBe("again");
+    await expect(onceAtATime(locks, "draft:1:2", "busy", async () => "again")).resolves.toBe("again");
   });
 
   test("a failed job frees the line", async () => {
-    await expect(onceAtATime("k", "busy", async () => { throw new Error("boom"); })).rejects.toThrow("boom");
-    await expect(onceAtATime("k", "busy", async () => 1)).resolves.toBe(1);
+    await expect(onceAtATime(locks, "k", "busy", async () => { throw new Error("boom"); })).rejects.toThrow("boom");
+    await expect(onceAtATime(locks, "k", "busy", async () => 1)).resolves.toBe(1);
   });
 });
 

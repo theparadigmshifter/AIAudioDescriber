@@ -3,9 +3,9 @@
  * but kept across restarts. Times stay in integer milliseconds; description
  * text is stored exactly as written.
  */
-import { and, asc, count, desc, eq, getTableColumns, gte, isNull, type Table } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, gte, isNull, sql, type Table } from "drizzle-orm";
 import {
-  aiUsage, type AiUsage, type InsertAiUsage,
+  aiUsage, type AiUsage, type InsertAiUsage, jobs, locks, type Job, type NewJob,
   files, processingConfigs, pronunciations, scriptSegments, segmentComments, users, voiceTakes,
   type InsertVoiceTake, type SegmentComment, type PronunciationRow, type VoiceTake,
   type File, type InsertFile, type InsertProcessingConfig, type InsertScriptSegment, type InsertUser,
@@ -190,5 +190,77 @@ export class DbStorage implements IStorage {
   }
   async listAiUsageSince(since: Date): Promise<AiUsage[]> {
     return this.db().select().from(aiUsage).where(gte(aiUsage.createdAt, since)).orderBy(asc(aiUsage.id));
+  }
+
+  // Background jobs
+  async createJob(job: NewJob): Promise<{ job: Job; created: boolean }> {
+    const [row] = await this.db().insert(jobs).values({
+      fileId: job.fileId, kind: job.kind, userId: job.userId ?? null, byOwner: job.byOwner ?? false,
+      input: job.input ?? null, maxAttempts: job.maxAttempts ?? 3,
+    }).onConflictDoNothing().returning();
+    if (row) return { job: row, created: true };
+    const [active] = await this.db().select().from(jobs)
+      .where(and(eq(jobs.fileId, job.fileId), eq(jobs.kind, job.kind), sql`${jobs.status} in ('queued', 'running')`));
+    if (active) return { job: active, created: false };
+    return this.createJob(job); // it finished in between: try once more
+  }
+  async getJob(id: number): Promise<Job | undefined> {
+    const [j] = await this.db().select().from(jobs).where(eq(jobs.id, id));
+    return j;
+  }
+  async listJobs(fileId: number, limit = 20): Promise<Job[]> {
+    return this.db().select().from(jobs).where(eq(jobs.fileId, fileId)).orderBy(desc(jobs.id)).limit(limit);
+  }
+  async claimJob(worker: string, leaseMs: number, kinds: string[]): Promise<Job | undefined> {
+    if (!kinds.length) return undefined;
+    const kindList = sql.join(kinds.map((k) => sql`${k}`), sql`, `);
+    return this.db().transaction(async (tx) => {
+      // SKIP LOCKED: two servers never take the same job.
+      const r = await tx.execute(sql`
+        update ${jobs} set status = 'running', locked_by = ${worker},
+          locked_until = now() + (${leaseMs} * interval '1 millisecond'),
+          attempts = attempts + 1, started_at = coalesce(started_at, now()), updated_at = now()
+        where id = (
+          select id from ${jobs}
+          where kind in (${kindList})
+            and ((status = 'queued' and run_after <= now()) or (status = 'running' and (locked_until is null or locked_until < now())))
+          order by created_at, id
+          for update skip locked
+          limit 1
+        )
+        returning id`);
+      const id = (r.rows[0] as { id?: number } | undefined)?.id;
+      if (!id) return undefined;
+      const [j] = await tx.select().from(jobs).where(eq(jobs.id, id));
+      return j;
+    });
+  }
+  async updateHeldJob(id: number, worker: string, patch: Partial<Job>): Promise<Job | undefined> {
+    const { id: _id, ...rest } = patch;
+    const [j] = await this.db().update(jobs).set({ ...columnsOf(jobs, rest), updatedAt: sql`now()` })
+      .where(and(eq(jobs.id, id), eq(jobs.lockedBy, worker), eq(jobs.status, "running"))).returning();
+    return j;
+  }
+  async requestJobCancel(id: number): Promise<Job | undefined> {
+    const [j] = await this.db().update(jobs).set({
+      cancelRequested: true,
+      status: sql`case when ${jobs.status} = 'queued' then 'cancelled' else ${jobs.status} end`,
+      finishedAt: sql`case when ${jobs.status} = 'queued' then now() else ${jobs.finishedAt} end`,
+      updatedAt: sql`now()`,
+    }).where(eq(jobs.id, id)).returning();
+    return j;
+  }
+
+  // Short locks
+  async takeLock(key: string, holder: string, ttlMs: number): Promise<boolean> {
+    const r = await this.db().execute(sql`
+      insert into ${locks} (key, holder, expires_at) values (${key}, ${holder}, now() + (${ttlMs} * interval '1 millisecond'))
+      on conflict (key) do update set holder = excluded.holder, expires_at = excluded.expires_at
+        where ${locks.expiresAt} < now() or ${locks.holder} = excluded.holder
+      returning key`);
+    return r.rows.length > 0;
+  }
+  async releaseLock(key: string, holder: string): Promise<void> {
+    await this.db().delete(locks).where(and(eq(locks.key, key), eq(locks.holder, holder)));
   }
 }

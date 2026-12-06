@@ -856,5 +856,18 @@
  "WebVTT descriptions (for web players, always from zero)": "Descripciones WebVTT (para reproductores web, siempre desde cero)",
  "Zero (00:00:00:00)": "Cero (00:00:00:00)",
  "from the project's timecode": "según el timecode del proyecto",
- "{{rate}} fps · starts at {{tc}}": "{{rate}} fps · empieza en {{tc}}"
+ "{{rate}} fps · starts at {{tc}}": "{{rate}} fps · empieza en {{tc}}",
+ "AD track progress": "Progreso de la pista AD",
+ "Could not stop Draft all": "No se pudo detener la redacción de todas las descripciones",
+ "Drafted {{drafted}} of {{total}}.": "Se redactaron {{drafted}} de {{total}}.",
+ "Estimated AI cost: ${{cost}}.": "Costo estimado de IA: ${{cost}}.",
+ "It may still be running on the server. Reopen the project to see it.": "Puede que siga en curso en el servidor. Vuelve a abrir el proyecto para verlo.",
+ "Lost track of Draft all": "Se perdió el seguimiento de la redacción",
+ "Stopped; {{left}} left empty.": "Detenida; {{left}} quedaron vacías.",
+ "Stopping…": "Deteniendo…",
+ "The voice-over track could not be built.": "No se pudo crear la pista de locución.",
+ "This runs on the server: you can close this page and come back.": "Esto se hace en el servidor: puedes cerrar esta página y volver.",
+ "Voicing line {{done}} of {{total}}…": "Locutando la línea {{done}} de {{total}}…",
+ "{{n}} are too long for their gap and are flagged.": "{{n}} son demasiado largas para su pausa y quedan marcadas.",
+ "{{n}} failed. First problem: {{problem}}": "{{n}} fallaron. Primer problema: {{problem}}"
 }

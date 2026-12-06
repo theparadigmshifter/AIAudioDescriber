@@ -6,8 +6,11 @@ import { storage } from "../storage";
 import { applyPronunciations } from "@shared/pronunciation";
 import { asLineStatus, reviewAgain, takeDiffers } from "@shared/line-review";
 import type { Request } from "express";
-import { buildVoPackage, placeLines, type VoLine } from "../services/vo-package";
-import { saveAdTrack, adTrackInfo, adTrackFile, programPeaks } from "../services/ad-track";
+import { buildVoPackage } from "../services/vo-package";
+import { adTrackInfo, adTrackFile, programPeaks } from "../services/ad-track";
+import { collectVoLines, programEnd } from "../services/vo-lines";
+import { jobRunner } from "../services/job-runner";
+import { jobView } from "../services/jobs";
 import { localMediaPath } from "../services/media-store";
 import type { ScriptSegment } from "@shared/schema";
 
@@ -97,31 +100,6 @@ voiceRouter.get("/script/:fileId/segments/:segmentId/takes", async (req, res) =>
 
 /** Each description line's audio for the voice-over: its locked take, else its
  *  newest take of the words as written now, else (if asked) voiced now. */
-async function collectVoLines(req: Request, rows: ScriptSegment[], voiceMissing: boolean): Promise<VoLine[]> {
-    const lines: VoLine[] = [];
-    for (const row of rows.filter((r) => r.type === "ad").sort((a, b) => a.startMs - b.startMs)) {
-      const gapMs = row.endMs - row.startMs;
-      const takes = await storage.listTakes(row.id); // newest first
-      const take = (row.reviewStatus === "locked" && takes.find((t) => t.id === row.lockedTakeId))
-        || takes.find((t) => t.text === row.description && row.description.trim());
-      if (take) {
-        const line = await renderLine(take.spokenText, { gapMs, voice: take.voice, baseSpeed: take.baseSpeedMilli / 1000 });
-        lines.push({ row, source: row.reviewStatus === "locked" && take.id === row.lockedTakeId ? "locked take" : "newest take", wav: line.wav, voice: line.voice, durationMs: line.durationMs, fits: line.fits });
-      } else if (voiceMissing && row.description.trim()) {
-        const line = await renderLine(await spokenFor(req, row.description), { gapMs, voice: row.voice });
-        lines.push({ row, source: "voiced for this download", wav: line.wav, voice: line.voice, durationMs: line.durationMs, fits: line.fits });
-      } else {
-        lines.push({ row, source: "no audio", wav: null, voice: null, durationMs: null, fits: null });
-      }
-    }
-  return lines;
-}
-
-const programEnd = (file: { metadata: unknown }, rows: ScriptSegment[]) => {
-  const videoMs = Math.round(Number((file.metadata as { duration?: unknown } | null)?.duration) * 1000);
-  return Math.max(Number.isFinite(videoMs) ? videoMs : 0, ...rows.map((r) => r.endMs));
-};
-
 // "Voice-over for mixing": a zip with the description voice-over placed on one
 // full-length track, each line as its own WAV, and a cue sheet. Each line uses
 // its locked take, else its newest take of the words as written now; a line with
@@ -133,7 +111,7 @@ voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
     const file = await storage.getFile(fileId);
     const rows = await getOrCreateScript(fileId);
     if (!file || rows === null) return res.status(404).json({ error: "File not found" });
-    const lines = await collectVoLines(req, rows, req.query.missing !== "skip");
+    const lines = await collectVoLines(userOf(req), rows, req.query.missing !== "skip");
     const { name, zip } = buildVoPackage(file, lines, programEnd(file, rows), new Date(), asTimeBasis(req.query.basis));
     res.set({ "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
     res.send(zip);
@@ -149,21 +127,18 @@ voiceRouter.get("/script/:fileId/ad-track/info", async (req, res) => {
   res.json(adTrackInfo(parseInt(req.params.fileId)) ?? { built: false });
 });
 
+// Builds the AD track in the background (one line at a time, with progress).
+// The screen follows the job, then reads ad-track/info.
 voiceRouter.post("/script/:fileId/ad-track", async (req, res) => {
   try {
     const fileId = parseInt(req.params.fileId);
     const file = await storage.getFile(fileId);
-    const rows = await getOrCreateScript(fileId);
-    if (!file || rows === null) return res.status(404).json({ error: "File not found" });
-    const lines = (await collectVoLines(req, rows, true)).filter((l) => l.wav);
-    const end = programEnd(file, rows);
-    const track = placeLines(lines.map((l) => ({ startMs: l.row.startMs, wav: l.wav! })), end);
-    if (!track) return res.status(400).json({ error: "No description line has words yet." });
-    const cues = lines.map((l) => ({ startMs: l.row.startMs, endMs: l.row.startMs + (l.durationMs ?? 0) }));
-    res.json(saveAdTrack(fileId, track.wav, cues));
+    if (!file) return res.status(404).json({ error: "File not found" });
+    const { job, created } = await jobRunner.enqueue({ fileId, kind: "ad_track", userId: userOf(req) });
+    res.status(created ? 202 : 200).json({ job: jobView(job), alreadyRunning: !created });
   } catch (error) {
     console.error("[voice] AD track failed:", error);
-    res.status(500).json({ error: "Could not build the voice-over track" });
+    res.status(500).json({ error: "Could not start the voice-over track" });
   }
 });
 

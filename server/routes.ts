@@ -10,6 +10,8 @@ import { appVersion } from "./services/app-version";
 // Route modules
 import { scriptRouter } from "./routes/script";
 import { registerLibraryRoutes } from "./routes/library";
+import { registerJobRoutes } from "./routes/jobs";
+import { jobRunner } from "./services/job-runner";
 import { netflixADRouter } from "./routes/netflix-ad";
 
 import { mediaStatus } from "@shared/media-retention";
@@ -146,6 +148,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register library routes
   registerLibraryRoutes(app, storage);
+  registerJobRoutes(app, storage, jobRunner);
 
   // Add error handling middleware (must be last)
   app.use(errorHandler);

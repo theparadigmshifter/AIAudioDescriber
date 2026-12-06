@@ -4,14 +4,17 @@
  *
  * The original sound is the video's own (its volume is set on the element: the
  * video comes from another site, so it cannot be routed through Web Audio).
- * The voice-over is one track the server builds when Refresh is clicked; it
+ * The voice-over is one track the server builds (a background job) when Refresh is clicked; it
  * plays in an <audio> element kept in step with the video.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { apiRequest } from "@/lib/queryClient";
+import { Progress } from "@/components/ui/progress";
+import { activeJob, followJob, startJob, useAlive } from "@/lib/jobs";
+import { friendlyError } from "@shared/friendly-error";
+import type { JobView } from "@shared/jobs";
 import { t as tx, formatLocale } from "@/i18n";
 import { laneGains, duckAt, type Lane, type LaneId } from "./stem-player-math";
 
@@ -107,10 +110,35 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
 
   const program = useQuery<Peaks>({ queryKey: [`/api/files/${fileId}/program-peaks`], staleTime: Infinity, retry: false });
   const ad = useQuery<AdInfo>({ queryKey: [`/api/script/${fileId}/ad-track/info`], staleTime: Infinity });
-  const refresh = useMutation({
-    mutationFn: async () => (await apiRequest("POST", `/api/script/${fileId}/ad-track`)).json(),
-    onSuccess: (info: AdInfo) => queryClient.setQueryData([`/api/script/${fileId}/ad-track/info`], info),
-  });
+  // Building runs as a job on the server (it carries on if the page closes); this follows it.
+  const alive = useAlive();
+  const [building, setBuilding] = useState<{ done: number; total: number } | null>(null);
+  const [buildError, setBuildError] = useState<string | null>(null);
+  const follow = useCallback(async (job: JobView) => {
+    setBuildError(null);
+    setBuilding({ done: job.progressDone, total: job.progressTotal });
+    try {
+      const end = await followJob(fileId, job, (j) => setBuilding({ done: j.progressDone, total: j.progressTotal }), alive);
+      if (!end) return;
+      if (end.status === "done") await queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}/ad-track/info`] });
+      else if (end.status === "failed") setBuildError(end.error ?? "");
+    } catch (e) {
+      setBuildError(e instanceof Error ? e.message : "");
+    } finally {
+      if (alive()) setBuilding(null);
+    }
+  }, [fileId, alive, queryClient]);
+  const refresh = {
+    isPending: building !== null,
+    mutate: () => {
+      setBuilding({ done: 0, total: 0 });
+      startJob(`/api/script/${fileId}/ad-track`).then(({ job }) => follow(job)).catch((e) => { setBuilding(null); setBuildError(e instanceof Error ? e.message : ""); });
+    },
+  };
+  useEffect(() => {
+    activeJob(fileId, "ad_track").then((j) => { if (j && alive()) follow(j); }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileId]);
   const adInfo = ad.data?.built ? ad.data : null;
 
   useEffect(() => {
@@ -238,14 +266,22 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
           ? <Waveform peaks={adInfo.peaks} perSecond={adInfo.peaksPerSecond ?? 20} durationS={durationS} timeS={timeS} color="#f59e0b" onSeek={seek} label={tx("AD voice-over waveform")} />
           : <Placeholder text={refresh.isPending ? tx("Building the voice-over track…") : tx("Not built yet")} />)}
 
-      {refresh.isError && (
-        <p className="text-xs text-red-600">
-          {String(refresh.error?.message ?? "").startsWith("400")
+      {building && building.total > 0 && (
+        <div role="status" aria-live="polite" className="text-[11px] text-gray-600 dark:text-gray-400">
+          {tx("Voicing line {{done}} of {{total}}…", { done: building.done, total: building.total })}
+          <Progress value={(building.done / building.total) * 100} className="mt-1 h-1.5" aria-label={tx("AD track progress")} />
+        </div>
+      )}
+      {buildError !== null && (
+        <p className="text-xs text-red-600" role="alert">
+          {buildError.startsWith("No description line has words")
             ? tx("No description line has words yet. Write one, then click Build AD track.")
-            : tx("The voice-over track could not be built. Try again.")}
+            : buildError && !buildError.startsWith("Something went wrong")
+              ? `${tx("The voice-over track could not be built.")} ${friendlyError(buildError)}`
+              : tx("The voice-over track could not be built. Try again.")}
         </p>
       )}
-      {!adInfo && !refresh.isPending && !refresh.isError && (
+      {!adInfo && !refresh.isPending && buildError === null && (
         <p className="text-[11px] text-gray-500">{tx("Click Build AD track to hear the descriptions with the video.")}</p>
       )}
       {adInfo?.builtAt && (

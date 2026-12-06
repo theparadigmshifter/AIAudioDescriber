@@ -2,7 +2,7 @@ import type { Character } from "@shared/characters";
 import { databaseUrl, getDb } from "./db";
 import { DbStorage } from "./db-storage";
 import { afterTranscriptChange } from "./storage-rules";
-import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment, type PronunciationRow, type VoiceTake, type InsertVoiceTake, type SegmentComment, type AiUsage, type InsertAiUsage } from "@shared/schema";
+import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment, type PronunciationRow, type VoiceTake, type InsertVoiceTake, type SegmentComment, type AiUsage, type InsertAiUsage, type Job, type NewJob } from "@shared/schema";
 
 export interface IStorage {
   // User methods
@@ -65,6 +65,27 @@ export interface IStorage {
   recordAiUsage(row: InsertAiUsage): Promise<AiUsage>;
   /** Every paid call since `since`, oldest first. */
   listAiUsageSince(since: Date): Promise<AiUsage[]>;
+
+  // Background jobs (see shared/schema.ts, jobs)
+  /** Adds a job, unless one of the same kind is already waiting or running for the project: then that one comes back. */
+  createJob(job: NewJob): Promise<{ job: Job; created: boolean }>;
+  getJob(id: number): Promise<Job | undefined>;
+  /** A project's jobs, newest first. */
+  listJobs(fileId: number, limit?: number): Promise<Job[]>;
+  /**
+   * Takes the oldest job that is waiting (and due), or running with a lease
+   * that ran out (its server stopped). Each take counts an attempt; the
+   * worker gives up on a job taken more than maxAttempts times.
+   */
+  claimJob(worker: string, leaseMs: number, kinds: string[]): Promise<Job | undefined>;
+  /** Changes a job this worker holds (progress, lease, outcome); undefined if it no longer holds it. */
+  updateHeldJob(id: number, worker: string, patch: Partial<Job>): Promise<Job | undefined>;
+  /** Asks a job to stop: a waiting one is cancelled now, a running one at its next step. */
+  requestJobCancel(id: number): Promise<Job | undefined>;
+
+  // Short locks shared by every server copy
+  takeLock(key: string, holder: string, ttlMs: number): Promise<boolean>;
+  releaseLock(key: string, holder: string): Promise<void>;
 }
 
 /** Data kept in memory: development and tests only (lost on restart). */
@@ -399,6 +420,67 @@ export class MemStorage implements IStorage {
     const out: Record<number, number> = {};
     for (const c of Array.from(this.comments.values())) if (c.fileId === fileId && !c.resolvedAt) out[c.segmentId] = (out[c.segmentId] ?? 0) + 1;
     return out;
+  }
+
+  private jobRows: Job[] = [];
+  private lockRows = new Map<string, { holder: string; expiresAt: number }>();
+  async createJob(job: NewJob): Promise<{ job: Job; created: boolean }> {
+    const active = this.jobRows.find((j) => j.fileId === job.fileId && j.kind === job.kind && (j.status === "queued" || j.status === "running"));
+    if (active) return { job: { ...active }, created: false };
+    const now = new Date();
+    const row: Job = {
+      id: this.jobRows.length + 1, fileId: job.fileId, userId: job.userId ?? null, byOwner: job.byOwner ?? false, kind: job.kind,
+      status: "queued", input: job.input ?? null, result: null, error: null, progressDone: 0, progressTotal: 0, attempts: 0,
+      maxAttempts: job.maxAttempts ?? 3, cancelRequested: false, lockedBy: null, lockedUntil: null, runAfter: now,
+      createdAt: now, startedAt: null, finishedAt: null, updatedAt: now,
+    };
+    this.jobRows.push(row);
+    return { job: { ...row }, created: true };
+  }
+  async getJob(id: number): Promise<Job | undefined> {
+    const j = this.jobRows.find((r) => r.id === id);
+    return j && { ...j };
+  }
+  async listJobs(fileId: number, limit = 20): Promise<Job[]> {
+    return this.jobRows.filter((j) => j.fileId === fileId).sort((a, b) => b.id - a.id).slice(0, limit).map((j) => ({ ...j }));
+  }
+  async claimJob(worker: string, leaseMs: number, kinds: string[]): Promise<Job | undefined> {
+    const now = new Date();
+    const expired = (j: Job) => j.status === "running" && (!j.lockedUntil || j.lockedUntil < now);
+    const next = this.jobRows
+      .filter((j) => kinds.includes(j.kind) && ((j.status === "queued" && j.runAfter <= now) || expired(j)))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id)[0];
+    if (!next) return undefined;
+    Object.assign(next, {
+      status: "running", lockedBy: worker, lockedUntil: new Date(now.getTime() + leaseMs),
+      attempts: next.attempts + 1, startedAt: next.startedAt ?? now, updatedAt: now,
+    });
+    return { ...next };
+  }
+  async updateHeldJob(id: number, worker: string, patch: Partial<Job>): Promise<Job | undefined> {
+    const j = this.jobRows.find((r) => r.id === id);
+    if (!j || j.lockedBy !== worker || j.status !== "running") return undefined;
+    const { id: _id, ...rest } = patch;
+    Object.assign(j, rest, { updatedAt: new Date() });
+    return { ...j };
+  }
+  async requestJobCancel(id: number): Promise<Job | undefined> {
+    const j = this.jobRows.find((r) => r.id === id);
+    if (!j) return undefined;
+    const now = new Date();
+    if (j.status === "queued") Object.assign(j, { status: "cancelled", cancelRequested: true, finishedAt: now, updatedAt: now });
+    else if (j.status === "running") Object.assign(j, { cancelRequested: true, updatedAt: now });
+    return { ...j };
+  }
+  async takeLock(key: string, holder: string, ttlMs: number): Promise<boolean> {
+    const now = Date.now();
+    const l = this.lockRows.get(key);
+    if (l && l.expiresAt > now && l.holder !== holder) return false;
+    this.lockRows.set(key, { holder, expiresAt: now + ttlMs });
+    return true;
+  }
+  async releaseLock(key: string, holder: string): Promise<void> {
+    if (this.lockRows.get(key)?.holder === holder) this.lockRows.delete(key);
   }
 
   private aiUsageRows: AiUsage[] = [];
