@@ -3,6 +3,7 @@
  * Pronunciations change only what the voice reads; the written description
  * is never changed.
  */
+import { playVoice, unlockVoice } from "@/lib/voice-player";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,12 +25,10 @@ const pct = (x: number) => (Math.abs(x - 1) < 0.005 ? "normal speed" : `${Math.r
 
 /** Plays WAV bytes from a POST. */
 export async function playFrom(url: string, body?: unknown): Promise<void> {
+  unlockVoice(); // still inside the tap: iPhones allow the voice once it has loaded; stops any other voice
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `The server answered ${res.status}`);
-  const src = URL.createObjectURL(await res.blob());
-  const audio = new Audio(src);
-  audio.onended = () => URL.revokeObjectURL(src);
-  await audio.play();
+  await playVoice(await res.blob());
 }
 
 export function TakesDialog({ fileId, segmentId, voiceLabel, onClose, lockedTakeId = null, locked = false, onLock }: {

@@ -1182,5 +1182,9 @@
  "To make it ready, open the editor and:": "Para dejarla lista, abre el editor y:",
  "{{n}} lines have no take of their words yet: listen to them, then lock them.": "{{n}} líneas aún no tienen una toma de su texto: escúchalas y luego bloquéalas.",
  "{{n}} lines locked": "{{n}} líneas bloqueadas",
- "{{n}} things to fix first. The Final export window shows them.": "Primero hay {{n}} cosas por corregir. La ventana de Exportación final las muestra."
+ "{{n}} things to fix first. The Final export window shows them.": "Primero hay {{n}} cosas por corregir. La ventana de Exportación final las muestra.",
+ "Hide video": "Ocultar video",
+ "Show video": "Mostrar video",
+ "Show:": "Mostrar:",
+ "Which lines the list shows. It doesn't change what you hear.": "Qué líneas muestra la lista. No cambia lo que escuchas."
 }

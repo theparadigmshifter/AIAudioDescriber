@@ -11,6 +11,7 @@
  * finalized project's video: the same lanes, without Build or Refresh (Finalize
  * builds the track) and without its own Play choice (the card's sound buttons).
  */
+import { useUnlockOnTap } from "@/lib/voice-player";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Loader2 } from "lucide-react";
@@ -104,6 +105,8 @@ function Placeholder({ text }: { text: string }) {
 export function StemPlayer({ videoRef, fileId, library = false }: { videoRef: RefObject<HTMLVideoElement>; fileId: number; library?: boolean }) {
   const queryClient = useQueryClient();
   const audio = useRef<HTMLAudioElement>(null);
+  // iPhones: the voice-over may start later by itself only once a tap has unlocked it.
+  useUnlockOnTap(audio);
   const [lanes, setLanes] = useState(loadLanes);
   const [duck, setDuck] = useState(() => localStorage.getItem(`${STORE}-duck`) !== "off");
   // Master: play the original only, or the original with the AD stem (like the final mix).
@@ -233,8 +236,8 @@ export function StemPlayer({ videoRef, fileId, library = false }: { videoRef: Re
 
   return (
     <div className={`${library ? "mt-2" : "mt-3"} space-y-2 rounded-md border border-gray-200 p-2 dark:border-gray-700`} data-testid={library ? "library-mixer" : undefined}>
-      {!library && <div className="flex items-center gap-2" role="radiogroup" aria-label={tx("Play")}>
-        <span className="text-xs text-gray-700 dark:text-gray-300">{tx("Play")}</span>
+      {!library && <div className="flex items-center gap-2" role="radiogroup" aria-label={tx("Sound")}>
+        <span className="text-xs font-medium text-gray-700 dark:text-gray-300">{tx("Sound")}</span>
         <div className="inline-flex overflow-hidden rounded-md border border-gray-300 dark:border-gray-600">
           {([[false, tx("Original only")], [true, tx("With AD")]] as const).map(([value, label]) => (
             <button
