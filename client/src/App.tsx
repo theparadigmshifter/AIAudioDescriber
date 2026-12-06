@@ -4,8 +4,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
-// Removed test upload page - functionality consolidated
-import EnhancedScriptEditor from "@/pages/enhanced-script-editor";
 import EnhancedScriptEditorV2 from "@/pages/enhanced-script-editor-v2";
 import NotFound from "@/pages/not-found";
 import Testers from "@/pages/testers";

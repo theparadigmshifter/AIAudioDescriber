@@ -106,7 +106,7 @@ export default function EnhancedScriptEditorV2() {
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [currentSegmentIndex, setCurrentSegmentIndex] = useState(0);
-  const [segmentTexts, setSegmentTexts] = useState<Record<number, string>>({});
+  const [segmentTexts, setSegmentTexts] = useState<Record<string, string>>({});
   const [autoScroll, setAutoScroll] = useState(true);
   const videoPanelRef = useRef<ImperativePanelHandle>(null);
   const [showAISuggestions, setShowAISuggestions] = useState(false);
@@ -130,7 +130,7 @@ export default function EnhancedScriptEditorV2() {
   });
 
   const { data: readiness } = useReadiness(fileId);
-  const { data: fileData } = useQuery({
+  const { data: fileData } = useQuery<{ filename?: string }>({
     queryKey: [`/api/files/${fileId}`],
     enabled: fileId > 0,
   });
@@ -281,7 +281,7 @@ export default function EnhancedScriptEditorV2() {
       // Find current segment
       const currentSegment = scriptData?.segments.findIndex(segment => 
         currentTime >= segment.startTime && currentTime <= segment.endTime
-      );
+      ) ?? -1;
       
       if (currentSegment !== -1 && currentSegment !== currentSegmentIndex) {
         setCurrentSegmentIndex(currentSegment);
@@ -914,7 +914,6 @@ export default function EnhancedScriptEditorV2() {
               style={{ 
                 scrollbarWidth: 'none', 
                 msOverflowStyle: 'none',
-                WebkitScrollbar: { display: 'none' }
               }}
             >
               <ApprovalsBar fileId={fileId!} videoSrc={videoSrc} castOpen={castOpen} onCastOpenChange={setCastOpen} />

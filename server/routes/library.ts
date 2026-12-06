@@ -5,6 +5,9 @@ import path from "path";
 import fs from "fs";
 import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
+import { MAX_MEDIA_SECONDS, STORAGE_ALLOWANCE_BYTES, storageUsedBy } from "@shared/limits";
+import { probeDurationSec } from "../services/duration";
+import { viewerOf } from "../auth/project-access";
 import { transcribeMedia } from "../services/transcription";
 import { importTimedScript, type ImportOptions } from "../services/script-import";
 
@@ -89,7 +92,14 @@ interface MulterRequest extends Request {
 
 const upload = uploader();
 
-export function registerLibraryRoutes(app: express.Application, storage: IStorage) {
+export interface LibraryOptions {
+  /** Measures a media file's length in seconds (null when it can't be read). Tests pass their own. */
+  measure?: (filePath: string) => Promise<number | null>;
+}
+
+export function registerLibraryRoutes(app: express.Application, storage: IStorage, opts: LibraryOptions = {}) {
+  const measure = opts.measure ?? ((p: string) => probeDurationSec(p));
+
   
   // Upload file to library (Step 1: Upload and transcribe only)
   app.post("/api/library/upload", upload.fields([
@@ -115,6 +125,23 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         return res.status(400).json({ error });
       }
 
+      // Limits checked here, not only in the browser: a request sent straight to the API can't get round them.
+      const refuse = (status: number, error: string) => {
+        discardUpload(file);
+        discardUpload(scriptFile);
+        return res.status(status).json({ error });
+      };
+      const viewer = viewerOf(req);
+      if (viewer) {
+        const used = storageUsedBy(await storage.getFiles(), viewer);
+        if (used + file.size > STORAGE_ALLOWANCE_BYTES) {
+          return refuse(413, "This would go over your 5 GB of storage. Delete a project you no longer need, then try again.");
+        }
+      }
+      const seconds = await measure(file.path);
+      if (seconds === null) return refuse(400, "The app couldn't read this file's length. Export it again as MP4 or WAV and retry.");
+      if (seconds > MAX_MEDIA_SECONDS + 1) return refuse(400, "This video is longer than 15 minutes. Trim it or split it into parts.");
+
       // A name that is safe on disk (no folders, no odd characters)
       const cleanFilename = safeFileName(file.originalname);
       const originalName = cleanFilename;
@@ -139,6 +166,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         thumbnailMap: null,
         hasCustomTranscript: false, // set by the script import, if it succeeds
         metadata: { 
+          duration: Math.round(seconds * 1000) / 1000,
           hasScriptFile: !!scriptFile,
           scriptFileName: scriptFile ? safeFileName(scriptFile.originalname, "script") : undefined,
         },

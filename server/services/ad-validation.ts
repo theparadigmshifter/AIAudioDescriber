@@ -249,7 +249,7 @@ export class AudioDescriptionValidator {
       index: number;
       ad: AudioDescription;
       gap: DialogueGap;
-      validation: ReturnType<typeof this.validateSingle>;
+      validation: ReturnType<AudioDescriptionValidator["validateSingle"]>;
     }>;
     summary: {
       total: number;

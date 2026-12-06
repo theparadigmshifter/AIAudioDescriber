@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle, Edit, FileQuestion, FileText, FileVideo, FileAudio, Loader2, ScrollText, Upload, Users, X } from "lucide-react";
 import { friendlyError } from "@shared/friendly-error";
 import { validateFile, formatFileSize } from "@shared/utils";
+import { MAX_MEDIA_SECONDS } from "@shared/limits";
 import { classify, matchToVideo, needsHead, type Classified, type ClassifyReason, type MatchReason } from "@shared/ingest";
 import { Card, CardContent } from "@/components/ui/card";
 import { LibraryCast } from "@/components/cast-and-approvals";
@@ -48,7 +49,7 @@ interface Item {
 }
 
 const HEAD_BYTES = 64 * 1024;
-const MAX_MINUTES = 15;
+const MAX_MINUTES = MAX_MEDIA_SECONDS / 60;
 
 function reasonText(r: ClassifyReason, cues?: number): string {
   switch (r) {
