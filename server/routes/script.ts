@@ -6,6 +6,7 @@ import { getOrCreateScript, saveSegmentEdit, LockedLineError } from "../services
 import { inS3 } from "../services/media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
+import { currentTakeOf } from "../services/take-audio";
 
 const router = Router();
 
@@ -40,9 +41,7 @@ router.get("/script/:fileId", async (req, res) => {
     }
     const segments = rows.map((r) => {
       const takes = takesBySegment.get(r.id) ?? [];
-      const current = r.type === "ad" && r.description.trim()
-        ? (r.reviewStatus === "locked" && takes.find((t) => t.id === r.lockedTakeId)) || (takes[0]?.text === r.description ? takes[0] : undefined)
-        : undefined;
+      const current = currentTakeOf(r, takes);
       return {
         ...toEditorSegment(r), openComments: openComments[r.id] ?? 0,
         takeCount: takes.length, currentTake: current ? takes.length - takes.indexOf(current) : null,

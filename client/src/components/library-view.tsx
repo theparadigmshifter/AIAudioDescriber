@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { friendlyError } from "@shared/friendly-error";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText, Clapperboard, Sparkles } from "lucide-react";
+import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText, Clapperboard } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
 import { MediaExpiryNotice } from "@/components/media-expiry-notice";
 import { LibraryCast } from "@/components/cast-and-approvals";
+import { LibraryAuto } from "@/components/auto-run";
 import { LibraryPreview } from "@/components/library-preview";
 import type { MediaStatus } from "@shared/media-retention";
 
@@ -55,6 +56,19 @@ export function LibraryView() {
   const [clockFor, setClockFor] = useState<LibraryFile | null>(null);
   const [askTimecode, setAskTimecode] = useState<{ fileId: number; scriptFile?: File; message: string } | null>(null);
   const [timecode, setTimecode] = useState("");
+
+  // The editor's Auto button comes back here (/?auto=<project>): Auto runs on the
+  // project's card, and the editor opens once every line is voiced.
+  const [autoFor] = useState<number | null>(() => {
+    const n = Number(new URLSearchParams(window.location.search).get("auto"));
+    return Number.isInteger(n) && n > 0 ? n : null;
+  });
+  useEffect(() => {
+    if (autoFor === null) return;
+    window.history.replaceState(null, "", window.location.pathname); // a reload doesn't ask again
+    const t = setTimeout(() => document.getElementById(`project-${autoFor}`)?.scrollIntoView({ block: "center" }), 300);
+    return () => clearTimeout(t);
+  }, [autoFor]);
 
   // Demo projects: pick one of three short films with dialogue and cast (no upload, no cost).
   const [demoPickerOpen, setDemoPickerOpen] = useState(false);
@@ -231,7 +245,7 @@ export function LibraryView() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {files.map((file) => (
-          <Card key={file.id} className="group overflow-hidden rounded-2xl border-gray-200 shadow-sm transition-shadow hover:shadow-md">
+          <Card key={file.id} id={`project-${file.id}`} className="group overflow-hidden rounded-2xl border-gray-200 shadow-sm transition-shadow hover:shadow-md">
             <LibraryPreview fileId={file.id} title={file.filename} isAudio={!file.mimeType.startsWith('video')} />
 
             <CardHeader className="pb-2 pt-4">
@@ -344,12 +358,7 @@ export function LibraryView() {
                 </Button>
               </Link>
               {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
-                <Link href={`/enhanced-script-editor/${file.id}?auto=1`}>
-                  <Button size="sm" variant="outline" className="w-full border-purple-300 text-purple-800 hover:bg-purple-50" title={tx("Draft every empty gap, voice every line and build the AD track, in one go.")} aria-label={tx("Auto for {{filename}}", { filename: file.filename })}>
-                    <Sparkles className="w-4 h-4 mr-1" aria-hidden="true" />
-                    {tx("Auto")}
-                  </Button>
-                </Link>
+                <LibraryAuto fileId={file.id} filename={file.filename} openCast={() => setCastFor(file.id)} openDialog={autoFor === file.id} />
               )}
               <div className="flex gap-2">
                 {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (

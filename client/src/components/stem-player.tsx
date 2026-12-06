@@ -159,7 +159,11 @@ export function StemPlayer({ videoRef, fileId }: { videoRef: RefObject<HTMLVideo
       v.volume = Math.max(0, Math.min(1, programGain));
       lastSet.current = v.volume;
     }
-    if (a && adInfo) {
+    // A line preview plays its own take over the video: the AD track stays silent
+    // meanwhile, or the same line would be heard twice (owner, Dec 6, 2026).
+    if (a && v.dataset.preview === "1") {
+      if (!a.paused) a.pause();
+    } else if (a && adInfo) {
       a.volume = Math.max(0, Math.min(1, gains.ad));
       a.playbackRate = v.playbackRate;
       if (Math.abs(a.currentTime - v.currentTime) > MAX_DRIFT_S && v.currentTime < a.duration) a.currentTime = v.currentTime;

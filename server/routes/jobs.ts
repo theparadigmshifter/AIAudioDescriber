@@ -10,6 +10,7 @@ import { DraftError, assertReady } from "../services/gap-describer";
 import { jobView, type JobRunner } from "../services/jobs";
 import { getOrCreateScript } from "../services/script-store";
 import { getReadiness } from "../services/readiness";
+import { editorReadiness } from "../services/take-audio";
 import { estimateDraftsUsd } from "../config/ai-models";
 import type { AutoInput } from "@shared/jobs";
 import { isAutoDraftable } from "@shared/timing";
@@ -76,6 +77,14 @@ export function registerJobRoutes(app: express.Application, storage: IStorage, r
       toDraft, withWords, estimatedUsd: estimateDraftsUsd(toDraft, file.aiTier),
       ready: readiness.ready, castApproved: readiness.cast.approved, blockers: readiness.blockers,
     });
+  });
+
+  // After Auto: may the editor open? Every line with words voiced, the AD track up to date.
+  app.get("/api/files/:id/auto/ready", async (req: Request, res: Response) => {
+    const fileId = parseInt(req.params.id);
+    const rows = await getOrCreateScript(fileId);
+    if (rows === null) return res.status(404).json({ error: "File not found" });
+    res.json(await editorReadiness(fileId, rows));
   });
 
   // Auto: draft every empty gap, voice every line, build the AD track (one job; can be stopped).

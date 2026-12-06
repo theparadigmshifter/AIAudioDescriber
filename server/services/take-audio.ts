@@ -18,6 +18,8 @@ import { storage } from "../storage";
 import { deleteFile, downloadToFile, s3Configured, uploadFile } from "./s3";
 import { UPLOADS_DIR } from "./media-store";
 import { renderLine, type LineAudio } from "./tts";
+import { adTrackInfo } from "./ad-track";
+import { audioFingerprint } from "./final-check";
 
 export const takeAudioKey = (fileId: number, takeId: number) => `uploads/takes/${fileId}/${takeId}.wav`;
 const localPath = (fileId: number, takeId: number) => path.join(UPLOADS_DIR, "takes", String(fileId), `${takeId}.wav`);
@@ -77,6 +79,40 @@ export function reusableTake(row: Pick<ScriptSegment, "reviewStatus" | "lockedTa
   }
   const newest = takes[0];
   return newest && newest.text === text && newest.spokenText === spoken ? newest : null;
+}
+
+/**
+ * The take the editor shows as current for a line (the badge's "Take N"): the
+ * locked take of a locked line, else the newest take if it has the line's words.
+ */
+export function currentTakeOf(row: Pick<ScriptSegment, "type" | "description" | "reviewStatus" | "lockedTakeId">, takes: VoiceTake[]): VoiceTake | undefined {
+  if (row.type !== "ad" || !row.description.trim()) return undefined;
+  if (row.reviewStatus === "locked") {
+    const locked = takes.find((t) => t.id === row.lockedTakeId);
+    if (locked) return locked;
+  }
+  return takes[0]?.text === row.description ? takes[0] : undefined;
+}
+
+/**
+ * Is the editor ready to open after Auto (owner, Dec 6, 2026: "don't present
+ * until it's guaranteed that the editor will go into a session ready to work")?
+ * Every description line with words has a take to play, and the AD track was
+ * built from the script as it is now.
+ */
+export async function editorReadiness(fileId: number, rows: ScriptSegment[]): Promise<{ ready: boolean; lines: number; unvoiced: number; trackBuilt: boolean; trackCurrent: boolean }> {
+  const bySegment = new Map<number, VoiceTake[]>();
+  for (const t of await storage.listFileTakes(fileId)) {
+    const list = bySegment.get(t.segmentId) ?? [];
+    list.push(t); // newest first
+    bySegment.set(t.segmentId, list);
+  }
+  const ad = rows.filter((r) => r.type === "ad" && r.description.trim());
+  const unvoiced = ad.filter((r) => !currentTakeOf(r, bySegment.get(r.id) ?? [])).length;
+  const info = adTrackInfo(fileId);
+  const trackBuilt = info !== null;
+  const trackCurrent = trackBuilt && info.audioKey === audioFingerprint(rows);
+  return { ready: ad.length > 0 && unvoiced === 0 && trackCurrent, lines: ad.length, unvoiced, trackBuilt, trackCurrent };
 }
 
 /** Renders a line, records it as a new take and keeps its audio. */

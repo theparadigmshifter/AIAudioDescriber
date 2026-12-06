@@ -3,21 +3,22 @@
  * finished AD version. The server drafts every empty gap, voices every line
  * and builds the AD track as one background job; this file starts it, asks
  * for the cast first when needed, shows the work as braille cells filling in,
- * and switches the player to the AD version when it is done.
+ * and, since Dec 6, 2026, runs from the Library: the editor opens only once
+ * every line is voiced and the AD track is built (no half-filled editor).
  *
  * Rules shown to the person before it starts: nothing is approved for them,
  * lines they wrote or locked are never touched, too-long drafts are flagged
  * (never shortened by themselves).
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Play, Sparkles, Square, X } from "lucide-react";
+import { AlertTriangle, Check, Loader2, Play, Sparkles, Square, X } from "lucide-react";
+import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { t as tx } from "@/i18n";
 import { activeJob, cancelJob, followJob, JobStartError, startJob, useAlive } from "@/lib/jobs";
-import { useReadiness } from "@/components/cast-and-approvals";
 import { QualitySwitch } from "@/components/quality-switch";
 import type { AutoInput, AutoResult, JobView } from "@shared/jobs";
 
@@ -30,6 +31,15 @@ interface Estimate {
   blockers: string[];
 }
 
+/** After Auto: may the editor open? (GET /api/files/:id/auto/ready) */
+export interface EditorReady {
+  ready: boolean;
+  lines: number;
+  unvoiced: number;
+  trackBuilt: boolean;
+  trackCurrent: boolean;
+}
+
 export interface AutoRun {
   fileId: number;
   dialogOpen: boolean;
@@ -37,12 +47,15 @@ export interface AutoRun {
   waitingForCast: boolean;
   job: JobView | null;
   result: AutoResult | null;
+  /** The check after the job: every line voiced and the AD track up to date. */
+  ready: EditorReady | null;
   running: boolean;
+  /** False until the first look for an Auto already running has answered. */
+  checked: boolean;
   start: () => Promise<void>;
   stop: () => Promise<void>;
   dismiss: () => void;
   openCastFirst: () => void;
-  onPlay: () => void;
 }
 
 /** Plain words for a cost estimate. */
@@ -60,16 +73,30 @@ export function autoPhase(job: JobView): { phase: "drafting" | "voicing"; done: 
   return { phase: "voicing", done: job.progressDone - toDraft, total: Math.max(0, job.progressTotal - toDraft) };
 }
 
-export function useAutoRun(fileId: number, opts: { openCast: () => void; onFinished: () => void }): AutoRun {
+export async function fetchEditorReady(fileId: number): Promise<EditorReady> {
+  const res = await fetch(`/api/files/${fileId}/auto/ready`, { credentials: "include" });
+  if (!res.ok) throw new Error(`The server answered ${res.status}`);
+  return res.json();
+}
+
+/**
+ * Starts and follows Auto for one project. Since Dec 6, 2026 (owner) it runs
+ * from the Library: the editor opens only once the job is done and the check
+ * says every line is voiced and the AD track is built (`onReady`).
+ */
+export function useAutoRun(fileId: number, opts: { openCast: () => void; onReady?: (r: EditorReady, startedHere: boolean) => void; openDialog?: boolean }): AutoRun {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const alive = useAlive();
-  const { data: readiness } = useReadiness(fileId);
-  // The Library's Auto button opens the editor with ?auto=1.
-  const [dialogOpen, setDialogOpen] = useState(() => new URLSearchParams(window.location.search).get("auto") === "1");
+  const [dialogOpen, setDialogOpen] = useState(!!opts.openDialog);
   const [waitingForCast, setWaitingForCast] = useState(false);
+  const { data: readiness } = useQuery<{ ready: boolean }>({ queryKey: [`/api/files/${fileId}/readiness`], enabled: waitingForCast });
   const [job, setJob] = useState<JobView | null>(null);
   const [result, setResult] = useState<AutoResult | null>(null);
+  const [ready, setReady] = useState<EditorReady | null>(null);
+  const [checked, setChecked] = useState(false);
+  const onReady = useRef(opts.onReady);
+  onReady.current = opts.onReady;
 
   // Back from the Cast window with the cast approved: carry on where the person was.
   useEffect(() => {
@@ -77,37 +104,38 @@ export function useAutoRun(fileId: number, opts: { openCast: () => void; onFinis
   }, [waitingForCast, readiness?.ready]);
 
   const refreshAll = useCallback(() => {
-    for (const key of [`/api/script/${fileId}`, `/api/script/${fileId}/ad-track/info`, `/api/files/${fileId}/auto/estimate`]) {
+    for (const key of [`/api/script/${fileId}`, `/api/script/${fileId}/ad-track/info`, `/api/files/${fileId}/auto/estimate`, `/api/files/${fileId}/readiness`]) {
       queryClient.invalidateQueries({ queryKey: [key] });
     }
   }, [fileId, queryClient]);
 
-  const follow = useCallback(async (j: JobView) => {
+  const follow = useCallback(async (j: JobView, startedHere: boolean) => {
     setResult(null);
-    let lastDone = -1;
+    setReady(null);
     try {
-      const end = await followJob(fileId, j, (now) => {
-        setJob(now);
-        if (now.progressDone !== lastDone) {
-          lastDone = now.progressDone;
-          queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); // drafts appear as they arrive
-        }
-      }, alive);
+      const end = await followJob(fileId, j, setJob, alive);
       if (!end || !alive()) return;
       refreshAll();
       const r = (end.result as AutoResult | null) ?? null;
       if (end.status === "done" && r) {
+        // Check the editor will open ready to work: every line voiced, the AD track up to date.
+        const check = await fetchEditorReady(fileId).catch(() => null);
+        if (!alive()) return;
         setResult(r);
-        toast({
-          title: r.stopped ? tx("Auto stopped") : r.trackBuilt ? tx("Your AD version is ready") : tx("Auto finished"),
-          description: [
-            tx("{{n}} of {{total}} gaps drafted.", { n: r.drafted, total: r.toDraft }),
-            r.overLength.length ? tx("{{n}} too long for their gap: flagged for you.", { n: r.overLength.length }) : "",
-            r.failed.length ? tx("{{n}} couldn't be drafted.", { n: r.failed.length }) : "",
-            r.limit ? r.limit : "",
-          ].filter(Boolean).join(" "),
-        });
-        if (r.trackBuilt && !r.stopped) opts.onFinished();
+        setReady(check);
+        if (check?.ready && !r.stopped) {
+          toast({
+            title: tx("Your editor is ready"),
+            description: [
+              tx("{{n}} of {{total}} gaps drafted.", { n: r.drafted, total: r.toDraft }),
+              tx("Take 1 of every line is voiced."),
+              r.overLength.length ? tx("{{n}} too long for their gap: flagged for you.", { n: r.overLength.length }) : "",
+            ].filter(Boolean).join(" "),
+          });
+          onReady.current?.(check, startedHere);
+        } else {
+          toast({ title: r.stopped ? tx("Auto stopped") : tx("Auto finished"), description: r.limit ?? "" });
+        }
       } else if (end.status === "cancelled") {
         toast({ title: tx("Auto stopped"), description: tx("Everything done so far is kept.") });
       } else if (end.status === "failed") {
@@ -118,13 +146,15 @@ export function useAutoRun(fileId: number, opts: { openCast: () => void; onFinis
     } finally {
       if (alive()) setJob(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fileId, alive, queryClient, refreshAll, toast]);
+  }, [fileId, alive, refreshAll, toast]);
 
-  // Opening the project while Auto runs (another tab, or after a reload): show its progress.
+  // Auto already running (another tab, after a reload, or the person left and came back): follow it.
   useEffect(() => {
     if (!(fileId > 0)) return;
-    activeJob(fileId, "auto").then((j) => { if (j && alive()) { setDialogOpen(false); follow(j); } }).catch(() => {});
+    activeJob(fileId, "auto")
+      .then((j) => { if (j && alive()) { setDialogOpen(false); setJob(j); follow(j, false); } })
+      .catch(() => {})
+      .finally(() => { if (alive()) setChecked(true); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileId]);
 
@@ -132,7 +162,7 @@ export function useAutoRun(fileId: number, opts: { openCast: () => void; onFinis
     setDialogOpen(false);
     try {
       const { job: j } = await startJob(`/api/files/${fileId}/jobs/auto`);
-      await follow(j);
+      await follow(j, true);
     } catch (error) {
       const body = error instanceof JobStartError ? error.body : {};
       if (Array.isArray(body.blockers) && body.blockers.length) {
@@ -152,12 +182,11 @@ export function useAutoRun(fileId: number, opts: { openCast: () => void; onFinis
   };
 
   return {
-    fileId, dialogOpen, setDialogOpen, waitingForCast, job, result,
+    fileId, dialogOpen, setDialogOpen, waitingForCast, job, result, ready, checked,
     running: job !== null,
     start, stop,
-    dismiss: () => setResult(null),
+    dismiss: () => { setResult(null); setReady(null); },
     openCastFirst: () => { setDialogOpen(false); setWaitingForCast(true); opts.openCast(); },
-    onPlay: opts.onFinished,
   };
 }
 
@@ -236,8 +265,8 @@ function useReducedMotion(): boolean {
   return reduce;
 }
 
-/** The panel beside the video: braille cells filling in while Auto works, a check mark when done. */
-export function AutoProgress({ auto }: { auto: AutoRun }) {
+/** Auto at work: braille cells filling in, what it is doing now, and Stop. */
+export function AutoProgress({ auto, heading }: { auto: AutoRun; heading?: string }) {
   const reduce = useReducedMotion();
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -245,67 +274,133 @@ export function AutoProgress({ auto }: { auto: AutoRun }) {
     const t = setInterval(() => setTick((n) => n + 1), 120);
     return () => clearInterval(t);
   }, [auto.running, reduce]);
+  if (!auto.job) return null;
 
-  if (auto.job) {
-    const p = autoPhase(auto.job);
-    const overall = auto.job.progressTotal > 0 ? auto.job.progressDone / auto.job.progressTotal : 0;
-    const filled = overall * CELLS;
-    const status = auto.job.status === "queued" ? tx("Auto is starting…")
-      : auto.job.cancelRequested ? tx("Stopping after the line in progress…")
-      : p.phase === "drafting" ? tx("Drafting {{done}} of {{total}}", { done: Math.min(p.done + 1, p.total), total: p.total })
-      : p.total > 0 ? tx("Voicing line {{done}} of {{total}}", { done: Math.min(p.done + 1, p.total), total: p.total })
-      : tx("Building the AD track…");
-    return (
-      <div className="mt-3 rounded-md border border-purple-200 bg-purple-50 dark:bg-purple-950/30 dark:border-purple-800 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium text-purple-900 dark:text-purple-100" role="status" aria-live="polite">{status}</p>
-          <Button size="sm" variant="outline" onClick={auto.stop} disabled={auto.job.cancelRequested}>
-            <Square className="h-3.5 w-3.5 mr-1" aria-hidden="true" />{tx("Stop")}
-          </Button>
-        </div>
-        {reduce ? (
-          <div className="mt-2 h-2 rounded bg-purple-100 dark:bg-purple-900" aria-hidden="true">
-            <div className="h-2 rounded bg-purple-600" style={{ width: `${Math.round(overall * 100)}%` }} />
-          </div>
-        ) : (
-          <div className="mt-2 font-mono text-2xl leading-none tracking-wider text-purple-700 dark:text-purple-300 select-none overflow-hidden whitespace-nowrap" aria-hidden="true" data-testid="auto-braille">
-            {Array.from({ length: CELLS }, (_, i) => {
-              if (i < Math.floor(filled)) return <span key={i}>{DOTS[8]}</span>;
-              if (i === Math.floor(filled)) return <span key={i}>{DOTS[1 + (tick % 8)]}</span>; // the cell being written
-              return <span key={i} className="opacity-20">{DOTS[8]}</span>;
-            })}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  const r = auto.result;
-  if (!r) return null;
+  const p = autoPhase(auto.job);
+  const overall = auto.job.progressTotal > 0 ? auto.job.progressDone / auto.job.progressTotal : 0;
+  const filled = overall * CELLS;
+  const status = auto.job.status === "queued" ? tx("Auto is starting…")
+    : auto.job.cancelRequested ? tx("Stopping after the line in progress…")
+    : p.phase === "drafting" ? tx("Drafting {{done}} of {{total}}", { done: Math.min(p.done + 1, p.total), total: p.total })
+    : p.done < p.total ? tx("Voicing line {{done}} of {{total}}", { done: p.done + 1, total: p.total })
+    : tx("Building the AD track…");
   return (
-    <div className="mt-3 rounded-md border border-green-200 bg-green-50 dark:bg-green-950/30 dark:border-green-800 p-3" role="status">
-      <div className="flex items-start gap-2">
-        <Check className="h-6 w-6 text-green-700 shrink-0" aria-hidden="true" />
-        <div className="flex-1 text-sm">
-          <p className="font-medium text-green-900 dark:text-green-100">
-            {r.stopped ? tx("Auto stopped. What's done is kept.") : r.trackBuilt ? tx("Your AD version is ready.") : tx("Auto finished, but no line has words to voice.")}
-          </p>
-          <p className="text-green-800 dark:text-green-200">
-            {tx("{{n}} of {{total}} gaps drafted.", { n: r.drafted, total: r.toDraft })}{" "}
-            {r.overLength.length > 0 && tx("{{n}} too long for their gap: flagged for you.", { n: r.overLength.length })}{" "}
-            {r.failed.length > 0 && tx("{{n}} couldn't be drafted.", { n: r.failed.length })}
-          </p>
-          {r.limit && <p className="text-amber-700 dark:text-amber-400">{r.limit}</p>}
-          {r.trackBuilt && (
-            <Button size="sm" className="mt-2" onClick={auto.onPlay}>
-              <Play className="h-4 w-4 mr-1" aria-hidden="true" />{tx("Play with AD")}
-            </Button>
-          )}
-        </div>
-        <Button size="sm" variant="ghost" onClick={auto.dismiss} aria-label={tx("Close")}>
-          <X className="h-4 w-4" aria-hidden="true" />
+    <div className="rounded-md border border-purple-200 bg-purple-50 dark:bg-purple-950/30 dark:border-purple-800 p-3" data-testid="auto-progress">
+      {heading && <p className="text-sm font-semibold text-purple-950 dark:text-purple-50">{heading}</p>}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-purple-900 dark:text-purple-100" role="status" aria-live="polite">{status}</p>
+        <Button size="sm" variant="outline" onClick={auto.stop} disabled={auto.job.cancelRequested}>
+          <Square className="h-3.5 w-3.5 mr-1" aria-hidden="true" />{tx("Stop")}
         </Button>
       </div>
+      {reduce ? (
+        <div className="mt-2 h-2 rounded bg-purple-100 dark:bg-purple-900" aria-hidden="true">
+          <div className="h-2 rounded bg-purple-600" style={{ width: `${Math.round(overall * 100)}%` }} />
+        </div>
+      ) : (
+        <div className="mt-2 font-mono text-xl leading-none tracking-wider text-purple-700 dark:text-purple-300 select-none overflow-hidden whitespace-nowrap" aria-hidden="true" data-testid="auto-braille">
+          {Array.from({ length: CELLS }, (_, i) => {
+            if (i < Math.floor(filled)) return <span key={i}>{DOTS[8]}</span>;
+            if (i === Math.floor(filled)) return <span key={i}>{DOTS[1 + (tick % 8)]}</span>; // the cell being written
+            return <span key={i} className="opacity-20">{DOTS[8]}</span>;
+          })}
+        </div>
+      )}
     </div>
   );
+}
+
+/**
+ * Auto on a Library card (owner, Dec 6, 2026): the button, then "Preparing the
+ * editor…" while the job works, then the editor opens by itself once the check
+ * says it is ready (every line voiced, AD track built). If Auto stopped or a
+ * line couldn't be voiced, the card says so and the person chooses.
+ */
+export function LibraryAuto({ fileId, filename, openCast, openDialog }: { fileId: number; filename: string; openCast: () => void; openDialog?: boolean }) {
+  const [, navigate] = useLocation();
+  const editor = `/enhanced-script-editor/${fileId}`;
+  const auto = useAutoRun(fileId, {
+    openCast, openDialog,
+    onReady: (_r, startedHere) => { if (startedHere) navigate(editor); },
+  });
+  const r = auto.result, ready = auto.ready;
+
+  let body: React.ReactNode;
+  if (auto.job) {
+    body = <AutoProgress auto={auto} heading={tx("Preparing the editor…")} />;
+  } else if (r) {
+    const good = !!ready?.ready && !r.stopped;
+    body = (
+      <div className={`rounded-md border p-3 text-sm ${good ? "border-green-200 bg-green-50" : "border-amber-200 bg-amber-50"}`} role="status">
+        <div className="flex items-start gap-2">
+          {good ? <Check className="h-5 w-5 text-green-700 shrink-0" aria-hidden="true" /> : <AlertTriangle className="h-5 w-5 text-amber-700 shrink-0" aria-hidden="true" />}
+          <div className="flex-1">
+            <p className={`font-medium ${good ? "text-green-900" : "text-amber-900"}`}>
+              {good ? tx("Your editor is ready.")
+                : r.stopped ? tx("Auto stopped. What's done is kept.")
+                : !ready || ready.lines === 0 ? tx("Auto finished, but no line has words to voice.")
+                : ready.unvoiced > 0 ? tx("{{n}} lines couldn't be voiced. Play makes them in the editor.", { n: ready.unvoiced })
+                : tx("The AD track isn't up to date. Refresh it in the editor.")}
+            </p>
+            <p className="text-gray-700">
+              {tx("{{n}} of {{total}} gaps drafted.", { n: r.drafted, total: r.toDraft })}{" "}
+              {r.overLength.length > 0 && tx("{{n}} too long for their gap: flagged for you.", { n: r.overLength.length })}{" "}
+              {r.failed.length > 0 && tx("{{n}} couldn't be drafted.", { n: r.failed.length })}
+            </p>
+            {r.limit && <p className="text-amber-700">{r.limit}</p>}
+          </div>
+          <Button size="sm" variant="ghost" onClick={auto.dismiss} aria-label={tx("Close")}>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
+        <Button size="sm" className="mt-2 w-full" onClick={() => navigate(editor)}>
+          <Play className="h-4 w-4 mr-1" aria-hidden="true" />{tx("Open the editor")}
+        </Button>
+      </div>
+    );
+  } else {
+    body = (
+      <Button size="sm" variant="outline" className="w-full border-purple-300 text-purple-800 hover:bg-purple-50"
+        onClick={() => auto.setDialogOpen(true)} disabled={!auto.checked}
+        title={tx("Draft every empty gap, voice every line and build the AD track, in one go.")}
+        aria-label={tx("Auto for {{filename}}", { filename })}>
+        <Sparkles className="w-4 h-4 mr-1" aria-hidden="true" />
+        {tx("Auto")}
+      </Button>
+    );
+  }
+  return (
+    <>
+      {body}
+      <AutoDialog auto={auto} />
+    </>
+  );
+}
+
+/**
+ * The editor while Auto works on its project: not the editor (lines still
+ * filling in, no takes to play yet) but the progress, Stop and the way back to
+ * the Library. The editor appears once the job has ended.
+ */
+export function useAutoGate(fileId: number): { gated: boolean; screen: React.ReactNode } {
+  const auto = useAutoRun(fileId, { openCast: () => {} });
+  const gated = !auto.checked || auto.running;
+  const screen = !gated ? null : (
+    <div className="min-h-[100dvh] flex items-center justify-center bg-gray-50 p-4">
+      {!auto.checked ? (
+        <p className="flex items-center gap-2 text-sm text-gray-600" role="status">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{tx("Opening the editor…")}
+        </p>
+      ) : (
+        <div className="w-full max-w-md space-y-3">
+          <AutoProgress auto={auto} heading={tx("Preparing the editor…")} />
+          <p className="text-sm text-gray-600">{tx("Auto is drafting and voicing every line. The editor opens when take 1 of every line is ready to play.")}</p>
+          <Link href="/">
+            <Button variant="outline" size="sm">{tx("Back to the library")}</Button>
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+  return { gated, screen };
 }

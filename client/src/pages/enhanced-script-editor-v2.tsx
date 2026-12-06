@@ -1,9 +1,9 @@
 import { StemPlayer } from "@/components/stem-player";
-import { AutoDialog, AutoProgress, useAutoRun } from "@/components/auto-run";
+import { useAutoGate } from "@/components/auto-run";
 import { QualitySwitch } from "@/components/quality-switch";
 import { useState, useRef, useEffect } from "react";
 import { friendlyError } from "@shared/friendly-error";
-import { useParams, Link } from "wouter";
+import { useParams, Link, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -105,7 +105,17 @@ interface ScriptData {
   totalDuration: number;
 }
 
+/**
+ * While Auto works on the project, the editor isn't shown (owner, Dec 6, 2026):
+ * the person sees the progress and comes in once every line is voiced.
+ */
 export default function EnhancedScriptEditorV2() {
+  const params = useParams();
+  const gate = useAutoGate(parseInt(params.fileId || "0"));
+  return gate.gated ? <>{gate.screen}</> : <EditorScreen />;
+}
+
+function EditorScreen() {
   const params = useParams();
   const fileId = parseInt(params.fileId || "0");
   const { toast } = useToast();
@@ -133,17 +143,8 @@ export default function EnhancedScriptEditorV2() {
   const [selectedSegmentForAI, setSelectedSegmentForAI] = useState<ScriptSegment | null>(null);
   // The Cast window (names, pictures, merging). Opened from the toolbar, the approvals bar, or the Library (?cast=1).
   const [castOpen, setCastOpen] = useState(() => new URLSearchParams(window.location.search).get("cast") === "1");
-  // Auto: when it finishes, the player switches to the AD version and plays (remounted so it reads the new track).
-  const [stemKey, setStemKey] = useState(0);
-  const auto = useAutoRun(fileId, {
-    openCast: () => setCastOpen(true),
-    onFinished: () => {
-      localStorage.setItem("narratecue-stems-master", "ad");
-      setStemKey((k) => k + 1);
-      const v = videoRef.current;
-      if (v) { v.currentTime = 0; v.play().catch(() => {}); }
-    },
-  });
+  // Auto runs from the Library (owner, Dec 6, 2026): the editor opens once every line is voiced.
+  const [, navigate] = useLocation();
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
   /** Short gaps the writer chose to open (they are folded by default). */
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
@@ -259,9 +260,11 @@ export default function EnhancedScriptEditorV2() {
       if (voiceUrl) URL.revokeObjectURL(voiceUrl);
       video.volume = originalVolume;
       video.pause();
+      delete video.dataset.preview;
       setPreviewingId(null);
     };
     preview.current = { stop };
+    video.dataset.preview = "1"; // the stem player keeps the AD track quiet while a line previews
     setPreviewingId(segment.id);
 
     try {
@@ -905,15 +908,15 @@ export default function EnhancedScriptEditorV2() {
             <ToolbarScroller className="flex-1 ml-4">
               <Button
                 size="sm"
-                onClick={() => auto.setDialogOpen(true)}
-                disabled={auto.running || drafting}
+                onClick={() => navigate(`/?auto=${fileId}`)}
+                disabled={drafting}
                 title={tx("Draft every empty gap, voice every line and build the AD track, in one go.")}
                 className="text-sm bg-purple-600 hover:bg-purple-700 text-white"
               >
                 <Sparkles className="h-4 w-4 mr-1.5" aria-hidden="true" />
                 {tx("Auto")}
               </Button>
-              <QualitySwitch fileId={Number(fileId)} disabled={auto.running || drafting} />
+              <QualitySwitch fileId={Number(fileId)} disabled={drafting} />
 
               <Button
                 variant="outline"
@@ -1630,9 +1633,7 @@ export default function EnhancedScriptEditorV2() {
               onSetClock={() => setClockOpen(true)}
             />
             <ProjectClockDialog fileId={fileId} filename={fileData?.filename} clock={fileData ?? {}} open={clockOpen} onOpenChange={setClockOpen} />
-            <AutoProgress auto={auto} />
-            <AutoDialog auto={auto} />
-            <StemPlayer key={stemKey} videoRef={videoRef} fileId={fileId} />
+            <StemPlayer videoRef={videoRef} fileId={fileId} />
           </div>
           
           {/* Video Info Panel */}

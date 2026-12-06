@@ -4,9 +4,10 @@
  * AI answers the drafts, voices are silent, the demo clips are made here with
  * ffmpeg, and the app runs on its in-memory storage.
  *
- * Flow: sign in -> Library -> Add demo projects -> Auto on Tears of Steel ->
- * Open the cast -> Save and approve -> Start Auto -> AD version ready, player
- * on With AD. Screenshots go to e2e-output/ (CI keeps them for 14 days).
+ * Flow: sign in -> Library -> Add a demo project -> Auto on Tears of Steel ->
+ * Open the cast -> Save and approve -> Start Auto (progress on the Library
+ * card; the editor stays closed meanwhile) -> the editor opens with take 1 of
+ * every line ready -> Play uses it -> Approve moves on. Screenshots go to e2e-output/ (CI keeps them for 14 days).
  */
 const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
@@ -134,14 +135,30 @@ async function run() {
     await shot(page, "2-cast.png");
     await page.getByRole("button", { name: "Save and approve" }).click();
 
-    log("starting Auto");
+    log("starting Auto (in the Library)");
     await page.getByRole("button", { name: "Start Auto" }).waitFor({ timeout: 60_000 });
     await feature(page.getByRole("dialog"), "auto-quality-in-window.png");
+    const editorOpened = page.waitForURL(/\/enhanced-script-editor\/\d+/, { timeout: 300_000 });
     await page.getByRole("button", { name: "Start Auto" }).click({ timeout: 60_000 });
+    // Auto works on the Library card; the editor isn't shown half-filled.
+    await page.getByText("Preparing the editor…").first().waitFor({ timeout: 60_000 });
     await page.getByText(/^Drafting \d+ of \d+$/).waitFor({ timeout: 60_000 });
     await shot(page, "3-progress.png");
-    await page.getByText("Your AD version is ready.").waitFor({ timeout: 300_000 });
-    await page.waitForTimeout(2000);
+    await feature(page.getByTestId("auto-progress").first().locator("xpath=.."), "preparing-editor-card.png");
+    // Opening the editor meanwhile (a second tab) shows the progress, not the editor.
+    const projectId = await page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first().getAttribute("id");
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width: 1400, height: 950 });
+    await other.goto(`${BASE}/enhanced-script-editor/${projectId.replace("project-", "")}`);
+    await other.getByText("Preparing the editor…").waitFor({ timeout: 30_000 });
+    if (await other.getByRole("button", { name: "Approve", exact: true }).count()) throw new Error("The editor showed while Auto was still working");
+    await other.screenshot({ path: path.join(OUT, "feature-editor-gate.png") });
+    await other.close();
+    // Done and checked (every line voiced, AD track built): the editor opens by itself.
+    await editorOpened;
+    await page.getByRole("button", { name: "Take 1", exact: true }).first().waitFor({ timeout: 60_000 });
+    if (await page.getByText("Not voiced yet").count()) throw new Error("The editor opened with lines not voiced yet");
+    await page.waitForTimeout(1000);
     await shot(page, "4-done.png");
     // Close-up: the Fast / Best switch beside Auto in the toolbar.
     try {
@@ -153,6 +170,8 @@ async function run() {
           clip: { x, y, width: Math.max(a.x + a.width, q.x + q.width) - x + 12, height: Math.max(a.y + a.height, q.y + q.height) - y + 12 } });
       }
     } catch (e) { log("no close-up", "quality-beside-auto", e.message); }
+    // Nothing plays by itself when the editor opens.
+    if (!(await page.locator("video").first().evaluate((v) => v.paused))) throw new Error("The video started playing by itself");
 
     // Auto voiced take 1 of every line: the badge says so, and Play uses it without making a new take.
     await page.getByRole("button", { name: "Take 1", exact: true }).first().waitFor({ timeout: 30_000 });
@@ -164,6 +183,9 @@ async function run() {
     const listen = await heard;
     if (listen.headers()["x-take-new"] !== "false") throw new Error("Play made a new take instead of using Auto's take 1");
     await page.waitForTimeout(500);
+    // One voice at a time: while a line previews, the AD track under the video stays silent.
+    const adPlaying = await page.evaluate(() => [...document.querySelectorAll("audio")].some((a) => !a.paused));
+    if (adPlaying) throw new Error("The AD track played along with the line preview");
     // Approve moves on to the next line to review.
     await firstCard.getByRole("button", { name: "Approve", exact: true }).click();
     await page.waitForFunction((id) => {
@@ -181,10 +203,6 @@ async function run() {
       await page.waitForTimeout(500);
     } catch (e) { log("no close-up", "phone-editor", e.message); }
 
-    const master = await page.evaluate(() => localStorage.getItem("narratecue-stems-master"));
-    if (master !== "ad") throw new Error(`The player should be on With AD, but it is on "${master}"`);
-    const summary = await page.locator("[role=status]").filter({ hasText: "Your AD version is ready." }).first().innerText();
-    log("done:", summary.replace(/\s+/g, " "));
     log("PASSED");
   } catch (e) {
     if (page) await shot(page, "failed.png").catch(() => {});
