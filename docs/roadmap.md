@@ -1069,6 +1069,12 @@ and drafts it, Claude reviews, the owner publishes.
 7. **Compete on what others don't do:** writer control line by line, a Netflix-guide check, the mix-ready package and stems, and the Spanish interface. Watch Synchrogen ($66 per seat per month + $1 per minute) and AI-only tools at $1–3 per minute.
 8. **Keep the day job** until there are about 3 paying customers, or monthly revenue covers the gap. Decide the number in advance.
 
+#### Playbook C: go independent without pitching (owner's idea, Dec 6, 2026; only if NarrateCue shows the success potential the owner expects)
+- **Idea:** skip the CaptionLabs pitch altogether and build NarrateCue as the owner's own company.
+- **Gate (hard):** a lawyer reviews the owner's employment terms first (private notes, not in this repository). Skipping the pitch doesn't remove the owner's obligations under those terms; the likely clean path is a signed written release or carve-out for NarrateCue, or waiting out the restrictions the lawyer identifies.
+- **Until then:** keep building on own time, own devices and own accounts; no selling, no approaching buyers, no CaptionLabs clients or data; keep the evidence (Playbook B's separation rules apply).
+- **Signals that would justify C over A:** measured results from timed Auto runs, outside interest (public-sector or post-house buyers via public channels), and a funding path (see "Funding the independent run").
+
 #### Reused by both playbooks
 The deck (generic, no company name or logo), the ROI model and the pilot plan. A version of the deck that doesn't mention a localization team is a small edit for Playbook B.
 
