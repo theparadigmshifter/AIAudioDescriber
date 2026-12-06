@@ -71,6 +71,11 @@ video previews and play controls, warm and professional copy).
   - **P2:** folders; WebVTT; screenplays (Fountain, FDX, PDF, joining Screenplay S1–S3); burned-in timecode read from the picture (shown as a suggestion with the cropped frame).
   - **P3:** zip packages, several cuts in one drop (one project each), SCC and EBU STL captions, scanned PDFs, WAV stems, EDL/XML.
 - **Screenplay ingest S1–S5:** after project timecode (see "Screenplay ingest" below).
+- **Cast management (owner's request, Dec 6).** Cast is the first step after a video and its captions are matched.
+  - **C1 (built Dec 6):** the Cast window opens by itself once a dropped video's captions are placed, and the upload box ends with "Check the cast / Open editor / Upload more files". Each card's line count opens its lines, and each line has a "Who says this" picker (another character or a new one), so a wrong card like MARSHALL-EPICUS can be split. Changes apply on Save; locked lines are reported, never forced.
+  - **C2: AI casting assistant (on request, button in the Cast window).** It suggests, and never applies by itself: unlabelled lines → likely speaker (from captions, turn-taking, names said aloud, voice similarity); cards that look like two people (two voices, two faces) → a split; two cards that look like one person → a merge; names from the screenplay's character list. Each suggestion shows its evidence and has Accept / Dismiss. Low cost: text-only model on the dialogue and the cast list; face or voice checks only when asked.
+  - **C3: recast tools.** Select several lines, then "Give to…"; split a card by time range ("from 2:10 on, this is EPICUS"); undo the last cast change; a lines-without-speaker group; when the timing or speaker of an approved line changes, it goes back to "Needs review" (waiting on the owner's decision).
+  - **C4: cast from the screenplay.** Character list, first appearance ("name from") and look notes taken from the script's character introductions (with Screenplay S1–S3).
 
 **Asked for on Dec 5 (to build next, small):**
 - **Pronunciation flow (built, in the next PR):** "Fix a pronunciation…"

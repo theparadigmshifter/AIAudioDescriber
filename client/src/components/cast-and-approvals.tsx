@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckCircle, AlertTriangle, Users, Plus, Trash2, Play, GitMerge, Undo2 } from "lucide-react";
+import { CheckCircle, AlertTriangle, Users, Plus, Trash2, Play, GitMerge, Undo2, ChevronDown, ChevronRight } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -24,6 +24,15 @@ interface Character {
   speakerLabel: string | null;
   nameFromMs: number | null;
   pictureMs?: number | null;
+}
+
+/** A script line, as the editor gets it (only what the Cast window needs). */
+interface CastLine {
+  id: number;
+  type: "dialog" | "ad";
+  startTime: number;
+  text: string;
+  speaker: string;
 }
 
 interface SpeakerFrame {
@@ -220,6 +229,11 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
   /** Asked when a name is typed that another character already has. */
   const [askMerge, setAskMerge] = useState<{ from: string; into: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Dialogue lines given to another character, applied on Save: line id -> character id. */
+  const [moves, setMoves] = useState<Record<number, string>>({});
+  /** The card whose lines are listed. */
+  const [linesFor, setLinesFor] = useState<string | null>(null);
+  const { data: script } = useQuery<{ segments: CastLine[] }>({ queryKey: [`/api/script/${fileId}`], enabled: open });
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -227,6 +241,8 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
     if (open && data) {
       setRows(data.characters.map((c) => ({ ...c, from: formatClock(c.nameFromMs) })));
       setMerges({});
+      setMoves({});
+      setLinesFor(null);
     }
   }, [open, data]);
 
@@ -262,6 +278,25 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
     });
   };
 
+  const dialogue = (script?.segments ?? []).filter((l) => l.type === "dialog");
+  /** Who says a line before any change in this window (after merges). */
+  const savedOwner = (l: CastLine): string | null => {
+    let id = data?.characters.find((c) => c.name === l.speaker || (!!c.speakerLabel && c.speakerLabel === l.speaker))?.id ?? null;
+    for (let i = 0; id && merges[id] && i < 20; i++) id = merges[id];
+    return id;
+  };
+  const ownerOf = (l: CastLine) => moves[l.id] ?? savedOwner(l);
+  const linesOfCard = (id: string) => dialogue.filter((l) => ownerOf(l) === id);
+  /** Give a line to a character; "new" starts a new card for it. */
+  const moveLine = (lineId: number, to: string) => {
+    let target = to;
+    if (to === "new") {
+      target = `c${Date.now()}`;
+      setRows((p) => [...p, { id: target, name: "", note: "", speakerLabel: null, nameFromMs: null, from: "" }]);
+    }
+    setMoves((m) => ({ ...m, [lineId]: target }));
+  };
+
   const save = async (andApprove: boolean) => {
     const characters: Character[] = [];
     for (const r of active) {
@@ -288,6 +323,22 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
       });
       const out = await res.json();
       if (!res.ok) throw new Error(out.error || "Could not save the cast");
+      // Lines given to another character: they take that character's (new) name.
+      let moved = 0;
+      const notMoved: string[] = [];
+      for (const l of dialogue) {
+        const to = moves[l.id];
+        if (!to || to === savedOwner(l)) continue;
+        const name = characters.find((c) => c.id === to)?.name;
+        if (!name) continue;
+        const r = await fetch(`/api/script/${fileId}/segments/${l.id}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ speaker: name }),
+        });
+        if (r.ok) moved++; else notMoved.push(formatClock(Math.round(l.startTime * 1000)));
+      }
+      if (notMoved.length) {
+        toast({ title: tx("Some lines kept their speaker"), description: tx("Locked or changed lines at {{times}}. Unlock them in the editor, then try again.", { times: notMoved.join(", ") }), variant: "destructive" });
+      }
       if (andApprove) await apiRequest("POST", `/api/files/${fileId}/approve/cast`);
       for (const key of [`/api/files/${fileId}/characters`, `/api/files/${fileId}/readiness`, `/api/script/${fileId}`,
         `/api/files/${fileId}/speaker-frames`, `/api/files/${fileId}/descriptions-before-cast`]) {
@@ -298,6 +349,7 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
         description:
           (out.merged ? `${out.merged} merged. ` : "") +
           (out.relabelledLines ? `${out.relabelledLines} dialogue line(s) now show the new names. ` : "") +
+          (moved ? tx("{{n}} line(s) moved to another character.", { n: moved }) + " " : "") +
           (!andApprove && out.approvalWithdrawn ? "The cast changed, so it needs approving again before AI drafting." : ""),
       });
       onOpenChange(false);
@@ -310,7 +362,8 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
   };
 
   const counts = data?.lineCounts ?? {};
-  const linesOf = (id: string) => (counts[id] ?? 0) + Object.entries(merges).filter(([, into]) => into === id).reduce((n, [from]) => n + (counts[from] ?? 0), 0);
+  const linesOf = (id: string) => script ? linesOfCard(id).length
+    : (counts[id] ?? 0) + Object.entries(merges).filter(([, into]) => into === id).reduce((n, [from]) => n + (counts[from] ?? 0), 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -318,7 +371,7 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
         <DialogHeader>
           <DialogTitle>{tx("Cast")}</DialogTitle>
           <DialogDescription>
-            {tx("One card per person. Every AI draft uses these names and looks. Click a picture to play that moment; pick the picture that shows them. If two cards are the same person, merge them (or give them the same name). \"Name from\" is when the programme first gives the name: before that, the AI describes the person instead (Netflix rule).")}
+            {tx("One card per person. Every AI draft uses these names and looks. Click a picture to play that moment; pick the picture that shows them. If two cards are the same person, merge them (or give them the same name). \"Name from\" is when the programme first gives the name: before that, the AI describes the person instead (Netflix rule).")}{" "}{tx("Click a line count to see those lines and give one to someone else (or to a new character).")}
           </DialogDescription>
         </DialogHeader>
 
@@ -343,9 +396,29 @@ function CastDialog({ fileId, open, onOpenChange, videoSrc, onApproved }: {
                     </Button>
                   </div>
                   <div className="text-[11px] text-gray-600">
-                    {linesOf(r.id)} {tx("line")}{linesOf(r.id) === 1 ? "" : "s"}
+                    <button type="button" className="inline-flex items-center gap-0.5 underline disabled:no-underline" disabled={!script || linesOf(r.id) === 0}
+                      aria-expanded={linesFor === r.id} onClick={() => setLinesFor(linesFor === r.id ? null : r.id)}
+                      title={tx("See their lines, and move a line to someone else")}>
+                      {linesFor === r.id ? <ChevronDown className="h-3 w-3" aria-hidden="true" /> : <ChevronRight className="h-3 w-3" aria-hidden="true" />}
+                      {linesOf(r.id)} {tx("line")}{linesOf(r.id) === 1 ? "" : "s"}
+                    </button>
                     {r.speakerLabel && r.speakerLabel !== r.name && <> {tx("· transcript:")} {r.speakerLabel}</>}
                   </div>
+                  {linesFor === r.id && (
+                    <ul className="max-h-48 overflow-y-auto rounded border bg-gray-50 divide-y text-xs" aria-label={tx("Lines said by {{name}}", { name: r.name || tx("(no name)") })}>
+                      {linesOfCard(r.id).map((l) => (
+                        <li key={l.id} className="flex items-center gap-2 px-2 py-1">
+                          <span className="tabular-nums text-gray-500 shrink-0">{formatClock(Math.round(l.startTime * 1000))}</span>
+                          <span className="flex-1 truncate" title={l.text}>{l.text}</span>
+                          <select className="h-7 rounded border border-gray-300 text-xs px-1 max-w-[130px] shrink-0" value={r.id}
+                            onChange={(e) => moveLine(l.id, e.target.value)} aria-label={tx("Who says this line")}>
+                            {active.map((o) => <option key={o.id} value={o.id}>{o.name || tx("(no name)")}</option>)}
+                            <option value="new">{tx("New character…")}</option>
+                          </select>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <Input value={r.note} maxLength={200} placeholder={tx("Looks, e.g. bald, goatee, wire glasses")} onChange={(e) => update(r.id, { note: e.target.value })} aria-label={tx("Looks")} />
                   <div className="flex items-center gap-2">
                     <label className="text-xs text-gray-600 flex items-center gap-1">
