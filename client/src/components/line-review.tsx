@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { friendlyError } from "@shared/friendly-error";
 import { LINE_STATUS_LABEL, SETTABLE_STATUSES, type LineStatus } from "@shared/line-review";
-import { CheckCircle2, ChevronDown, Circle, CircleDot, Lock, LockOpen, MessageSquare } from "lucide-react";
+import { CheckCircle2, ChevronDown, Circle, CircleDot, Lock, LockOpen, MessageSquare, Mic } from "lucide-react";
 
 import { t as tx, formatLocale } from "@/i18n";
 const STYLE: Record<LineStatus, { cls: string; Icon: typeof Circle }> = {
@@ -93,8 +93,10 @@ export function LineStatusMenu({ fileId, segmentId, status, lockedTakeNumber, ha
 }
 
 /** One click from Draft or Needs review to Approved (owner, Dec 6, 2026). Hidden once approved or locked. */
-export function ApproveButton({ fileId, segmentId, status, hasText }: {
+export function ApproveButton({ fileId, segmentId, status, hasText, onApproved }: {
   fileId: number; segmentId: number | string; status: LineStatus; hasText: boolean;
+  /** After approving: the editor moves on to the next line to review. */
+  onApproved?: () => void;
 }) {
   const act = useLineReview(fileId);
   const [busy, setBusy] = useState(false);
@@ -103,11 +105,42 @@ export function ApproveButton({ fileId, segmentId, status, hasText }: {
     <button
       type="button"
       disabled={busy}
-      onClick={async (e) => { e.stopPropagation(); setBusy(true); await act(segmentId, "status", { status: "approved" }); setBusy(false); }}
+      onClick={async (e) => {
+        e.stopPropagation();
+        setBusy(true);
+        const ok = await act(segmentId, "status", { status: "approved" });
+        setBusy(false);
+        if (ok) onApproved?.();
+      }}
       className="inline-flex h-7 items-center gap-1 rounded-full border border-green-300 bg-white px-2.5 text-xs font-medium text-green-800 hover:bg-green-50 disabled:opacity-60 focus-visible:outline focus-visible:outline-2"
       title={tx("Approve this line")}
     >
       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> {tx("Approve")}
+    </button>
+  );
+}
+
+/**
+ * Which voice-over take Play uses: "Take 2 of 3". "Not voiced yet" when these
+ * words have no take (Play makes one). Opens the line's takes.
+ */
+export function TakeBadge({ current, count, hasText, onOpen }: {
+  current: number | null; count: number; hasText: boolean; onOpen: () => void;
+}) {
+  if (!hasText) return null;
+  const label = current
+    ? (count > 1 ? tx("Take {{n}} of {{count}}", { n: current, count }) : tx("Take {{n}}", { n: current }))
+    : tx("Not voiced yet");
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onOpen(); }}
+      className={`inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium focus-visible:outline focus-visible:outline-2 ${
+        current ? "bg-blue-50 text-blue-900" : "bg-gray-100 text-gray-600"
+      }`}
+      title={current ? tx("Play uses this take. Open the takes") : tx("Play makes the first take of these words")}
+    >
+      <Mic className="h-3 w-3" aria-hidden="true" /> {label}
     </button>
   );
 }

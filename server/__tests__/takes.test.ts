@@ -5,6 +5,7 @@ import request from "supertest";
 import { voiceRouter } from "../routes/voice";
 import { storage } from "../storage";
 import { getOrCreateScript } from "../services/script-store";
+import { readTakeAudio, removeTakeAudio } from "../services/take-audio";
 
 function appAs(userId: number) {
   const app = express();
@@ -47,6 +48,25 @@ describe("takes and pronunciations", () => {
     expect(list[0]).toMatchObject({ baseSpeed: 0.9, pronunciationsUsed: true });
     const replay = await ana.post(`/api/script/${fileId}/takes/${takeId}/play`).expect(200);
     expect(replay.headers["content-type"]).toMatch(/audio\/wav/);
+  });
+
+  test("Play reuses the take these words have; New take and changed words make new ones", async () => {
+    const ana = appAs(9301);
+    const { fileId, slot } = await newSlot();
+    const first = await ana.post(`/api/script/${fileId}/segments/${slot.id}/listen`).send({ text: "A gull lands." }).expect(200);
+    expect(first.headers).toMatchObject({ "x-take-new": "true", "x-take-number": "1" });
+    expect(await readTakeAudio(fileId, Number(first.headers["x-take-id"]))).not.toBeNull();
+
+    const again = await ana.post(`/api/script/${fileId}/segments/${slot.id}/listen`).send({ text: "A gull lands." }).expect(200);
+    expect(again.headers).toMatchObject({ "x-take-new": "false", "x-take-number": "1", "x-take-id": first.headers["x-take-id"] });
+    expect(again.body).toEqual(first.body);
+
+    const slower = await ana.post(`/api/script/${fileId}/segments/${slot.id}/listen`).send({ text: "A gull lands.", baseSpeed: 0.9 }).expect(200);
+    expect(slower.headers).toMatchObject({ "x-take-new": "true", "x-take-number": "2" });
+    const changed = await ana.post(`/api/script/${fileId}/segments/${slot.id}/listen`).send({ text: "A gull lands on the rail." }).expect(200);
+    expect(changed.headers).toMatchObject({ "x-take-new": "true", "x-take-number": "3" });
+    expect((await storage.listTakes(slot.id)).length).toBe(3);
+    await removeTakeAudio(fileId);
   });
 
   test("pronunciations are per user, and only the owner can remove one", async () => {

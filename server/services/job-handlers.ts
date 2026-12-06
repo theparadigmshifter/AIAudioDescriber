@@ -6,6 +6,7 @@ import { getOrCreateScript } from "./script-store";
 import { AiLimitError, guardDescriber } from "./ai-guard";
 import { draftEmptySlots, type DraftDeps } from "./gap-describer";
 import type { Describer } from "./describers";
+import { voiceTakes } from "./take-audio";
 import { buildAdTrack, StoppedError, TrackError } from "./vo-lines";
 import { buildDescribedAudio } from "./described-audio";
 import { JobError, type JobHandler, type JobRunner } from "./jobs";
@@ -154,11 +155,16 @@ export function autoHandler(base?: Describer, deps: Omit<DraftDeps, "describer">
         await progress(i + 1, total);
       }
       if (shouldStop()) { out.stopped = true; return out; }
+      // Take 1 of every line, kept, so Play in the editor is instant (owner, Dec 6, 2026).
+      const drafted = await getOrCreateScript(job.fileId);
+      await voiceTakes(job.fileId, job.userId, drafted ?? [], {
+        shouldStop,
+        onLine: (done, lines) => { total = todo.length + lines; out.voiced = done; return progress(todo.length + done, total); },
+      });
+      if (shouldStop()) { out.stopped = true; return out; }
       try {
-        const info = await buildAdTrack(job.fileId, job.userId, {
-          shouldStop,
-          onLine: (done, lines) => { total = todo.length + lines; out.voiced = done; return progress(todo.length + done, total); },
-        });
+        // Every line now has a kept take, so the track is quick to put together.
+        const info = await buildAdTrack(job.fileId, job.userId, { shouldStop });
         out.trackBuilt = !!info;
       } catch (e) {
         if (e instanceof StoppedError) { out.stopped = true; return out; }

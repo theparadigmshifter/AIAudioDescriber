@@ -160,6 +160,9 @@ export class DbStorage implements IStorage {
   async listTakes(segmentId: number, limit = 20): Promise<VoiceTake[]> {
     return this.db().select().from(voiceTakes).where(eq(voiceTakes.segmentId, segmentId)).orderBy(desc(voiceTakes.id)).limit(limit);
   }
+  async listFileTakes(fileId: number): Promise<VoiceTake[]> {
+    return this.db().select().from(voiceTakes).where(eq(voiceTakes.fileId, fileId)).orderBy(desc(voiceTakes.id));
+  }
 
   // Review comments
   async listComments(segmentId: number): Promise<SegmentComment[]> {

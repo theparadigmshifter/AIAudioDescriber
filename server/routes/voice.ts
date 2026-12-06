@@ -13,7 +13,9 @@ import { collectVoLines, programEnd } from "../services/vo-lines";
 import { jobRunner } from "../services/job-runner";
 import { jobView } from "../services/jobs";
 import { localMediaPath } from "../services/media-store";
-import type { ScriptSegment } from "@shared/schema";
+import type { ScriptSegment, VoiceTake } from "@shared/schema";
+import { AD_TIMING } from "@shared/constants";
+import { recordTake, reusableTake, takeAudio } from "../services/take-audio";
 import { draftName } from "@shared/final-check";
 import { audioFingerprint, gateFailure, getFinalCheck, wantsFinal } from "../services/final-check";
 
@@ -63,23 +65,42 @@ voiceRouter.post("/script/:fileId/segments/:segmentId/listen", async (req, res) 
 
     const text = typeof req.body?.text === "string" ? req.body.text : slot.description;
     if (!text.trim()) return res.status(400).json({ error: "This description is empty" });
+    // A voice or speed in the body asks for a new take ("New take"); without them,
+    // Play and Listen reuse the take these words already have.
+    const wantsNew = typeof req.body?.voice === "string" || Number.isFinite(Number(req.body?.baseSpeed));
     const voice = typeof req.body?.voice === "string" ? req.body.voice : slot.voice;
     const baseSpeed = Number.isFinite(Number(req.body?.baseSpeed)) ? Number(req.body.baseSpeed) : 1;
 
     // The written text is never changed; only what the voice reads.
     const spoken = await spokenFor(req, text);
-    const line = await renderLine(spoken, { gapMs: slot.endMs - slot.startMs, voice, baseSpeed, urgent: true });
-    const [previous] = await storage.listTakes(segmentId, 1);
-    const take = await storage.createTake({
-      fileId, segmentId, userId: userOf(req), text, spokenText: spoken, engine: line.engine, voice: line.voice,
-      baseSpeedMilli: Math.round(line.baseSpeed * 1000), speedMilli: Math.round(line.speed * line.stretch * 1000),
-      durationMs: line.durationMs, availableMs: line.availableMs, fits: line.fits,
-    });
-    // An Approved line now renders with a different-sounding take: it needs review again (owner decision, Dec 6 2026).
-    const status = asLineStatus(slot.reviewStatus);
-    if (reviewAgain(status) !== status && takeDiffers(previous, take)) {
-      await storage.updateScriptSegment(segmentId, { reviewStatus: reviewAgain(status), statusAt: new Date() });
+    const before = await storage.listTakes(segmentId);
+    const reuse = wantsNew ? null : reusableTake(slot, before, text, spoken);
+    let take: VoiceTake;
+    let wav: Buffer;
+    let rendered: Awaited<ReturnType<typeof recordTake>>["line"] | null = null;
+    if (reuse) {
+      take = reuse;
+      wav = await takeAudio(reuse, slot.endMs - slot.startMs, true);
+    } else {
+      const made = await recordTake(slot, text, spoken, userOf(req), { voice, baseSpeed, urgent: true });
+      take = made.take;
+      wav = made.line.wav;
+      rendered = made.line;
+      // An Approved line now renders with a different-sounding take: it needs review again (owner decision, Dec 6 2026).
+      const status = asLineStatus(slot.reviewStatus);
+      if (reviewAgain(status) !== status && takeDiffers(before[0], take)) {
+        await storage.updateScriptSegment(segmentId, { reviewStatus: reviewAgain(status), statusAt: new Date() });
+      }
     }
+    const takes = reuse ? before : [take, ...before];
+    const takeNumber = takes.length - takes.findIndex((t) => t.id === take.id);
+    // A kept take reports what was recorded with it (its total speed-up as "speed").
+    const overByMs = take.availableMs === null ? 0 : Math.max(0, take.durationMs - take.availableMs);
+    const line = rendered ?? {
+      durationMs: take.durationMs, availableMs: take.availableMs, fits: take.fits,
+      overByMs, charsToCut: Math.ceil((overByMs / 1000) * AD_TIMING.CHARS_PER_SECOND),
+      speed: take.speedMilli / 1000, stretch: 1, voice: take.voice, baseSpeed: take.baseSpeedMilli / 1000,
+    };
     res.set({
       "Content-Type": "audio/wav",
       "Cache-Control": "no-store",
@@ -93,10 +114,12 @@ voiceRouter.post("/script/:fileId/segments/:segmentId/listen", async (req, res) 
       "X-Voice": line.voice,
       "X-Base-Speed": String(line.baseSpeed),
       "X-Take-Id": String(take.id),
+      "X-Take-Number": String(takeNumber),
+      "X-Take-New": String(!reuse),
       "X-Pronunciations-Used": String(spoken !== text),
-      "Access-Control-Expose-Headers": "X-Duration-Ms, X-Available-Ms, X-Fits, X-Over-By-Ms, X-Chars-To-Cut, X-Speed, X-Stretch, X-Voice, X-Base-Speed, X-Take-Id, X-Pronunciations-Used",
+      "Access-Control-Expose-Headers": "X-Duration-Ms, X-Available-Ms, X-Fits, X-Over-By-Ms, X-Chars-To-Cut, X-Speed, X-Stretch, X-Voice, X-Base-Speed, X-Take-Id, X-Take-Number, X-Take-New, X-Pronunciations-Used",
     });
-    res.send(line.wav);
+    res.send(wav);
   } catch (error) {
     console.error("[voice] Render failed:", error);
     res.status(500).json({ error: error instanceof Error ? error.message : "Could not render this line" });
@@ -254,11 +277,9 @@ voiceRouter.post("/script/:fileId/takes/:takeId/play", async (req, res) => {
     const take = await storage.getTake(parseInt(req.params.takeId));
     if (!take || take.fileId !== fileId) return res.status(404).json({ error: "Take not found" });
     const segment = await storage.getScriptSegment(take.segmentId);
-    const line = await renderLine(take.spokenText, {
-      gapMs: segment ? segment.endMs - segment.startMs : undefined, voice: take.voice, baseSpeed: take.baseSpeedMilli / 1000, urgent: true,
-    });
+    const wav = await takeAudio(take, segment ? segment.endMs - segment.startMs : undefined, true);
     res.set({ "Content-Type": "audio/wav", "Cache-Control": "no-store" });
-    res.send(line.wav);
+    res.send(wav);
   } catch (error) {
     console.error("[voice] Take replay failed:", error);
     res.status(500).json({ error: "Could not play this take" });

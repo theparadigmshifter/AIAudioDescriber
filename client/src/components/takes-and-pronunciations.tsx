@@ -59,7 +59,7 @@ export function TakesDialog({ fileId, segmentId, voiceLabel, onClose, lockedTake
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{tx("Takes")}</DialogTitle>
-          <DialogDescription>{tx("Every time you click Listen, a take is kept here (newest first). Lock the one the final render should use.")}</DialogDescription>
+          <DialogDescription>{tx("A take is kept here each time a line is voiced with new words, or you ask for a New take (newest first). Lock the one the final render should use.")}</DialogDescription>
         </DialogHeader>
         {takes.length === 0 ? (
           <p className="text-sm text-gray-600">{tx("No takes yet. Click Listen to make one.")}</p>

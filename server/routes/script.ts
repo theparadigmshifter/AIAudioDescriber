@@ -1,3 +1,4 @@
+import type { VoiceTake } from "@shared/schema";
 import { Router } from "express";
 import { storage } from "../storage";
 import { toEditorSegment } from "@shared/script";
@@ -30,7 +31,23 @@ router.get("/script/:fileId", async (req, res) => {
     }
 
     const openComments = await storage.countOpenComments(fileId);
-    const segments = rows.map((r) => ({ ...toEditorSegment(r), openComments: openComments[r.id] ?? 0 }));
+    // Take numbers for each description line: how many takes, and which one Play uses.
+    const takesBySegment = new Map<number, VoiceTake[]>();
+    for (const t of await storage.listFileTakes(fileId)) {
+      const list = takesBySegment.get(t.segmentId) ?? [];
+      list.push(t); // newest first
+      takesBySegment.set(t.segmentId, list);
+    }
+    const segments = rows.map((r) => {
+      const takes = takesBySegment.get(r.id) ?? [];
+      const current = r.type === "ad" && r.description.trim()
+        ? (r.reviewStatus === "locked" && takes.find((t) => t.id === r.lockedTakeId)) || (takes[0]?.text === r.description ? takes[0] : undefined)
+        : undefined;
+      return {
+        ...toEditorSegment(r), openComments: openComments[r.id] ?? 0,
+        takeCount: takes.length, currentTake: current ? takes.length - takes.indexOf(current) : null,
+      };
+    });
     const adSlots = segments.filter(s => s.type === "ad");
     const metadata = (file.metadata ?? {}) as { duration?: number };
     const media = mediaStatus(file);
