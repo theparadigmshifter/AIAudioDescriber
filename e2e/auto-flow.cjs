@@ -1,0 +1,126 @@
+/**
+ * Browser check of the main flow, run by CI on every pull request (and by
+ * hand: `node e2e/auto-flow.cjs`). No secrets, no paid services: a stand-in
+ * AI answers the drafts, voices are silent, the demo clips are made here with
+ * ffmpeg, and the app runs on its in-memory storage.
+ *
+ * Flow: sign in -> Library -> Add demo projects -> Auto on Tears of Steel ->
+ * Open the cast -> Save and approve -> Start Auto -> AD version ready, player
+ * on With AD. Screenshots go to e2e-output/ (CI keeps them for 14 days).
+ */
+const { spawn, execFileSync } = require("child_process");
+const fs = require("fs");
+const http = require("http");
+const os = require("os");
+const path = require("path");
+const { chromium } = require("playwright");
+
+const ROOT = path.join(__dirname, "..");
+const OUT = path.join(ROOT, "e2e-output");
+const PORT = Number(process.env.E2E_PORT || 5079);
+const AI_PORT = PORT + 100;
+const BASE = `http://127.0.0.1:${PORT}`;
+const CLIPS = ["tears-of-steel_demo-clip_5min.mp4", "sintel_demo-clip_5min.mp4", "night-of-the-living-dead_demo-clip_5min.mp4"];
+const PASSWORD = "e2e owner password";
+
+function log(...a) { console.log("[e2e]", ...a); }
+
+function makeClips(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const first = path.join(dir, CLIPS[0]);
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error",
+    "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24", "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000",
+    "-t", "300", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "35", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", first]);
+  for (const c of CLIPS.slice(1)) fs.copyFileSync(first, path.join(dir, c));
+}
+
+/** A stand-in for the AI: answers every draft request with a short description. */
+function fakeAi() {
+  const lines = ["She glances over her shoulder.", "Rain streaks the window.", "He grips the railing.", "Sparks rain down."];
+  let n = 0;
+  return http.createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ id: "e2e", object: "chat.completion", created: 0, model: "gpt-4o",
+        choices: [{ index: 0, message: { role: "assistant", content: lines[n++ % lines.length] }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 6000, completion_tokens: 12, total_tokens: 6012 } }));
+    });
+  }).listen(AI_PORT, "127.0.0.1");
+}
+
+function startApp(clipsDir) {
+  const env = { ...process.env };
+  for (const k of ["S3_BUCKET_NAME", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "DATABASE_URL",
+    "ANTHROPIC_API_KEY", "AIAD_ANTHROPIC_API_KEY", "GEMINI_API_KEY"]) delete env[k];
+  Object.assign(env, {
+    NODE_ENV: "development", PORT: String(PORT), DATABASE_URL: "",
+    OPENAI_API_KEY: "sk-e2e-dummy", OPENAI_BASE_URL: `http://127.0.0.1:${AI_PORT}/v1`, AI_DESCRIPTION_PROVIDER: "openai",
+    TTS_ENGINE: "silent", AIAD_OWNER_USERNAME: "studio-owner", AIAD_OWNER_PASSWORD: PASSWORD,
+    DEMO_CLIPS_DIR: clipsDir, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost",
+  });
+  const app = spawn(process.execPath, [path.join(ROOT, "node_modules/tsx/dist/cli.mjs"), "server/index.ts"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const logFile = fs.createWriteStream(path.join(OUT, "server.log"));
+  app.stdout.pipe(logFile); app.stderr.pipe(logFile);
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("The app didn't start within 90 s (see e2e-output/server.log)")), 90_000);
+    app.stdout.on("data", (d) => { if (String(d).includes("serving on")) { clearTimeout(t); resolve(app); } });
+    app.on("exit", (code) => { clearTimeout(t); reject(new Error(`The app stopped (code ${code}); see e2e-output/server.log`)); });
+  });
+}
+
+async function run() {
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(OUT, { recursive: true });
+  const clipsDir = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-clips-"));
+  log("making demo clips"); makeClips(clipsDir);
+  const ai = fakeAi();
+  log("starting the app"); const app = await startApp(clipsDir);
+  const browser = await chromium.launch();
+  const shot = (p, name) => p.screenshot({ path: path.join(OUT, name) });
+  let page;
+  try {
+    page = await (await browser.newContext({ viewport: { width: 1400, height: 950 } })).newPage();
+    page.on("pageerror", (e) => log("page error:", e.message));
+    await page.goto(BASE + "/");
+    await page.fill("input[type=password]", PASSWORD);
+    await page.locator("input").first().fill("studio-owner");
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/api/auth/login")), page.keyboard.press("Enter")]);
+
+    log("adding demo projects");
+    await page.getByRole("button", { name: /demo projects/i }).first().click();
+    await page.getByRole("button", { name: "Auto for Tears of Steel (demo)" }).waitFor({ timeout: 60_000 });
+    await shot(page, "1-library.png");
+
+    log("Auto -> cast");
+    await page.getByRole("button", { name: "Auto for Tears of Steel (demo)" }).click();
+    await page.getByRole("button", { name: "Open the cast" }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Save and approve" }).waitFor({ timeout: 60_000 });
+    await shot(page, "2-cast.png");
+    await page.getByRole("button", { name: "Save and approve" }).click();
+
+    log("starting Auto");
+    await page.getByRole("button", { name: "Start Auto" }).click({ timeout: 60_000 });
+    await page.getByText(/^Drafting \d+ of \d+$/).waitFor({ timeout: 60_000 });
+    await shot(page, "3-progress.png");
+    await page.getByText("Your AD version is ready.").waitFor({ timeout: 300_000 });
+    await page.waitForTimeout(2000);
+    await shot(page, "4-done.png");
+
+    const master = await page.evaluate(() => localStorage.getItem("narratecue-stems-master"));
+    if (master !== "ad") throw new Error(`The player should be on With AD, but it is on "${master}"`);
+    const summary = await page.locator("[role=status]").filter({ hasText: "Your AD version is ready." }).first().innerText();
+    log("done:", summary.replace(/\s+/g, " "));
+    log("PASSED");
+  } catch (e) {
+    if (page) await shot(page, "failed.png").catch(() => {});
+    throw e;
+  } finally {
+    await browser.close();
+    try { process.kill(-app.pid, "SIGKILL"); } catch { app.kill("SIGKILL"); } // tsx starts a child: stop the whole group
+    ai.close();
+    fs.rmSync(clipsDir, { recursive: true, force: true });
+  }
+}
+
+run().then(() => process.exit(0), (e) => { console.error("[e2e] FAILED:", e.message); process.exit(1); });

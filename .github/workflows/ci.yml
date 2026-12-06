@@ -48,3 +48,32 @@ jobs:
         run: npx jest --ci
       - name: Production build
         run: npm run build
+
+  # A real browser goes through the main flow the way a person would:
+  # demo projects -> Auto -> approve the cast -> AD version ready.
+  # No secrets and no paid services (stand-in AI, silent voices, clips made with ffmpeg).
+  # Screenshots are kept with the run for 14 days (Summary page, "Artifacts").
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install packages
+        run: npm ci
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser check (demo projects, Auto, With AD)
+        run: node e2e/auto-flow.cjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-check-screenshots
+          path: e2e-output/
+          retention-days: 14

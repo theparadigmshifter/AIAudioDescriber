@@ -1164,6 +1164,23 @@ Editors stay in their editing program; NarrateCue comes to them as a panel that 
 - **Order (Claude's suggestion):** 1. OTIO and EDL-marker exports (no plugin needed, works everywhere); 2. Premiere UXP panel (markers + VO track + "open in NarrateCue"); 3. Resolve panel. Needs first: an API key per person (so a panel signs in without a password), and the Final export check (built Dec 6) to decide what a panel may pull.
 - Sources: Adobe Premiere UXP API docs (developer.adobe.com/premiere-pro/uxp), Adobe forum on caption APIs (Nov 2026), Resolve scripting docs (resolvedevdoc.readthedocs.io).
 
+### Budget-conscious development: free tools and agents that take work off Claude (idea, Dec 6, 2026, owner's request)
+Goal (owner): keep development cheap, balancing low cost against speed, **without lowering the quality of the end product**. Claude stays the one who writes and reviews the code; everything that can run by itself or be done by a free tool should.
+- **Done Dec 6:** the browser check runs in GitHub Actions on every pull request (free allowance for private repositories: 2,000 minutes a month; one run takes a few minutes), with screenshots kept 14 days. Claude writes a check once per feature; it then runs forever at no AI cost.
+- **To research (one short report, can go to a research agent):** free or open-source helpers for the repetitive parts: dependency updates (Dependabot, free on GitHub), code scanning (CodeQL, free for this use), accessibility checks in CI (axe-core), visual comparison of screenshots, free AI browser agents for exploratory checks (Browser Use, Stagehand) on a free Gemini allowance, local open models for drafts and translations, and low-cost AI review of pull requests. For each: what it would take off Claude, the cost, the setup effort, and the risk to quality.
+- **Rules that stay:** no tool gets keys, client media, testers' data or emails; anything that writes code goes through a pull request the owner merges; checks must be repeatable (scripts beat "an AI clicked around").
+
+### Two front doors: a CaptionLabs internal demo page and NarrateCue's own home page (idea, Dec 6, 2026, owner's request)
+- **CaptionLabs internal demo landing page:** set up for the employer pitch (see Business playbooks): CaptionLabs colours, layout and the flow a CaptionLabs viewer would follow (the demo projects, Auto, the before/after player), hosted privately for that audience. **Owner's decision needed first:** CLAUDE.md says "CaptionLabs colours only; never the CaptionLabs name or logo in the app or decks", so as written the page could carry their colours but not their name or logo. A version with their name and logo would need that rule changed and, ideally, CaptionLabs' own OK.
+- **NarrateCue home page for the independent run:** the public front door with our own logo and look (the landing page and beta sign-up in Sales and Soft launch above), aimed at studios, freelancers and the ADA/FCC deadlines.
+- Both share one set of building blocks (hero, demo video with explainer cards, how it works, call to action), so the second is mostly a new theme and new text. Separate from the app's sign-in page.
+
+### Funding the independent run (idea, Dec 6, 2026, owner's request)
+Plan to cover some development cost (mostly AI usage, hosting, voices) without giving up control early.
+- **Small investors first:** friends, family and LinkedIn connections, with a one-page summary, the demo video and a short deck (the partner deck adapted). Common simple paperwork for small early cheques is a SAFE or a convertible note; **money from investors is regulated (securities rules), so check with an accountant or lawyer in your country before taking any**, and never promise returns.
+- **Non-dilutive options to research** (a research agent can do the first pass, public information only): accessibility and disability-inclusion grants and foundations, small-business innovation programmes (e.g. US SBIR/STTR if a US company; similar schemes elsewhere), cloud and AI credits for startups (AWS Activate, AI providers' startup programmes), university partnerships (ties in with the college volunteers), pre-sales or paid pilots with studios (the cleanest money: customers), and crowdfunding with an accessibility story.
+- **Output wanted:** a short list ranked by fit, effort, timing and what each asks for (equity, reporting, eligibility), plus the first three to apply to.
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
