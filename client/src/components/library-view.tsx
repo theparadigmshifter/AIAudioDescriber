@@ -101,18 +101,18 @@ export function LibraryView() {
       return out as { lines: number; speakers: string[]; offsetMs: number; offsetFrom: string; startTimecode: string | null; carriedDescriptions: number; leftOut?: { before: number; after: number } };
     },
     onSuccess: (out) => {
-      const start = out.offsetMs
-        ? ` The video starts at ${out.startTimecode ?? 'its first frame'} (${out.offsetFrom === 'video' ? "from the video's own timecode" : out.offsetFrom === 'matched' ? "found by matching the script's words to the video" : 'the timecode you typed'}).`
-        : '';
-      toast({
-        title: tx("Script applied"),
-        description:
-          `${out.lines} lines from ${out.speakers.length} speaker(s): ${out.speakers.join(', ')}.${start}` +
-          (out.carriedDescriptions ? ` ${out.carriedDescriptions} written description(s) kept.` : '') +
-          (out.leftOut?.after ? ' ' + tx("{{n}} line(s) after the video's end were left out.", { n: out.leftOut.after }) : '') +
-          (out.leftOut?.before ? ' ' + tx("{{n}} line(s) before the video's first frame were left out.", { n: out.leftOut.before }) : '') +
-          ' Check the cast and approve it again.',
-      });
+      // A short summary: counts, a few names, where the video starts. The cast dialog has the full list.
+      const names = out.speakers.slice(0, 4).join(', ') + (out.speakers.length > 4 ? ' ' + tx("and {{n}} more", { n: out.speakers.length - 4 }) : '');
+      const how = out.offsetFrom === 'video' ? tx("from the video's own timecode") : out.offsetFrom === 'matched' ? tx("found by matching the words") : tx("as you typed it");
+      const parts = [
+        tx("{{lines}} lines, {{n}} speakers", { lines: out.lines, n: out.speakers.length }) + (names ? `: ${names}.` : '.'),
+        out.offsetMs ? tx("Starts at {{tc}} ({{how}}).", { tc: out.startTimecode ?? '00:00:00:00', how }) : '',
+        out.leftOut?.after ? tx("{{n}} line(s) after the video's end were left out.", { n: out.leftOut.after }) : '',
+        out.leftOut?.before ? tx("{{n}} line(s) before the video's first frame were left out.", { n: out.leftOut.before }) : '',
+        out.carriedDescriptions ? tx("{{n}} written description(s) kept.", { n: out.carriedDescriptions }) : '',
+        tx("Next: check the cast and approve it."),
+      ].filter(Boolean);
+      toast({ title: tx("Script applied"), description: parts.join(' ') });
       queryClient.invalidateQueries({ queryKey: ['/api/files'] });
       setUploadingScript(null);
       setAskTimecode(null);
