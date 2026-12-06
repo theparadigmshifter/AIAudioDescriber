@@ -18,18 +18,19 @@ export default function Home() {
       {/* Header */}
       <header className="bg-brand-header border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <div className="flex items-center space-x-3">
+          {/* On a phone: the name, language and settings only; the tagline and "Connected" from sm up. */}
+          <div className="flex justify-between items-center gap-3 h-16 sm:h-20">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               {/* Brand mark: the cue in the gap */}
-              <img src="/brand/narratecue-mark.svg" alt="" aria-hidden="true" className="w-11 h-11" />
-              <div>
-                <h1 className="text-2xl font-medium text-brand-ink tracking-tight">{BRAND.NAME}</h1>
-                <p className="text-xs text-gray-600">{tx("Audio description, drafted with AI and approved by you")}</p>
+              <img src="/brand/narratecue-mark.svg" alt="" aria-hidden="true" className="w-9 h-9 sm:w-11 sm:h-11 shrink-0" />
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-2xl font-medium text-brand-ink tracking-tight">{BRAND.NAME}</h1>
+                <p className="hidden sm:block text-xs text-gray-600">{tx("Audio description, drafted with AI and approved by you")}</p>
               </div>
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
               <LanguageSwitcher />
-              <div className="flex items-center space-x-2 text-sm text-gray-700">
+              <div className="hidden sm:flex items-center space-x-2 text-sm text-gray-700">
                 <div className="w-2 h-2 bg-brand-green rounded-full" aria-hidden="true"></div>
                 <span>{tx("Connected")}</span>
               </div>

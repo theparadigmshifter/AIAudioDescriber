@@ -284,10 +284,39 @@ async function run() {
         return g ? (window.scrollTo(0, 0), Math.round(g.getBoundingClientRect().bottom) - window.innerHeight) : 999;
       });
       log("phone: panels off by", phoneOff, "px");
-      await page.setViewportSize({ width: 1400, height: 950 });
-      await page.waitForTimeout(500);
     } catch (e) { log("no close-up", "phone-editor", e.message); }
     if (Math.abs(phoneOff) > 2) throw new Error(`On a phone the editor panels don't fit the screen (off by ${phoneOff} px)`);
+    // Phone fixes (owner, Dec 6, 2026): nothing wider than the screen, the account bar folded,
+    // the toolbar on its own row with its arrows beside it.
+    const wider = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const editorWider = await wider();
+    log("phone: editor wider than the screen by", editorWider, "px");
+    // Positioned elements (screen-reader labels too) can poke out of a sideways-scrolling row.
+    if (editorWider > 1) log("past the edge:", await page.evaluate(() => [...document.body.querySelectorAll("*")]
+      .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && ["absolute", "fixed"].includes(getComputedStyle(e).position))
+      .slice(0, 8).map((e) => e.tagName + "." + String(e.className).slice(0, 60))));
+    if (editorWider > 1) throw new Error(`On a phone the editor is wider than the screen (by ${editorWider} px)`);
+    if (await page.getByTestId("account-bar").isVisible()) throw new Error("On a phone the account bar should be folded into its button");
+    await page.addStyleTag({ content: "ol[tabindex='-1'].fixed { display: none !important; }" }); // hide toasts for the close-up
+    await feature(page.locator("div.sticky").first(), "phone-editor-header.png");
+    await page.goto(BASE + "/");
+    await page.getByRole("button", { name: /^Cast for Tears of Steel/ }).waitFor({ timeout: 30_000 });
+    const homeWider = await wider();
+    log("phone: home wider than the screen by", homeWider, "px");
+    if (homeWider > 1) throw new Error(`On a phone the home page is wider than the screen (by ${homeWider} px)`);
+    await page.screenshot({ path: path.join(OUT, "feature-phone-home-header.png"), clip: { x: 0, y: 0, width: 390, height: 120 } });
+    await feature(page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }), "phone-library-card.png");
+    // Cast, then Auto, then the editor, in that order on the card.
+    const order = await page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first().evaluate((card) =>
+      ["Cast for", "Auto for", "Open editor for"].map((n) => [...card.querySelectorAll("button")].findIndex((b) => (b.getAttribute("aria-label") || "").startsWith(n))));
+    log("card button order (Cast, Auto, Editor):", order.join(", "));
+    // Auto may show its last result instead of its button; then only Cast before the editor is checked.
+    if (!(order[0] >= 0 && order[0] < order[2] && (order[1] < 0 || (order[0] < order[1] && order[1] < order[2])))) throw new Error(`Card buttons aren't in workflow order: ${order}`);
+    await page.getByTestId("account-toggle").click();
+    await page.getByTestId("account-bar").waitFor({ state: "visible" });
+    await feature(page.getByTestId("account-bar"), "phone-account-open.png");
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1400, height: 950 });
 
     log("PASSED");
   } catch (e) {

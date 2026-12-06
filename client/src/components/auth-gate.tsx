@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BRAND } from "@shared/brand";
 import { LanguageSwitcher, saveAccountLanguage } from "@/components/language-switcher";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { LogOut, Users } from "lucide-react";
+import { LogOut, UserRound, Users, X } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -84,26 +84,42 @@ function SignOutButton({ username, isOwner }: { username: string; isOwner?: bool
     forgetOtherData();
     queryClient.setQueryData(ME_KEY, null);
   };
+  // On a phone the bar folds into one small round button (owner, Dec 6, 2026): open, it
+  // covered text and buttons at the bottom of the screen. Wider windows show it as before.
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!boxRef.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
   return (
-    <div className="fixed bottom-3 right-3 z-50 flex items-center gap-2 rounded-md border bg-white/90 px-2 py-1 text-xs text-gray-600 shadow-sm">
-      <LanguageSwitcher className="text-xs" />
-      <span>{username}</span>
-      {isOwner && (
-        <Link href="/testers" className="inline-flex h-7 items-center rounded-md px-2 hover:bg-gray-100">
-          <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {tx("Testers")}
-        </Link>
-      )}
-      <Button variant="ghost" size="sm" className="h-7 px-2" onClick={signOut}>
-        <LogOut className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {tx("Sign out")}
-      </Button>
+    <div ref={boxRef} className="fixed bottom-3 right-3 z-50 flex flex-col items-end gap-2">
+      <div id="account-bar" data-testid="account-bar"
+        className={`${open ? "flex" : "hidden"} sm:flex flex-wrap items-center justify-end gap-2 rounded-md border bg-white/95 px-2 py-1 text-xs text-gray-600 shadow-sm max-w-[calc(100vw-1.5rem)]`}>
+        <LanguageSwitcher className="text-xs" />
+        <span>{username}</span>
+        {isOwner && (
+          <Link href="/testers" className="inline-flex h-7 items-center rounded-md px-2 hover:bg-gray-100">
+            <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {tx("Testers")}
+          </Link>
+        )}
+        <Button variant="ghost" size="sm" className="h-7 px-2" onClick={signOut}>
+          <LogOut className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {tx("Sign out")}
+        </Button>
+      </div>
+      <button type="button" className="sm:hidden flex h-9 w-9 items-center justify-center rounded-full border bg-white/95 text-gray-700 shadow-sm"
+        onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="account-bar"
+        aria-label={tx("Account: {{name}}", { name: username })} data-testid="account-toggle">
+        {open ? <X className="h-4 w-4" aria-hidden="true" /> : <UserRound className="h-4 w-4" aria-hidden="true" />}
+      </button>
     </div>
   );
 }
 
-/**
- * The language saved on the account wins over this browser's: it follows the
- * person to any device. An account with none yet keeps what this browser shows.
- */
 function useAccountLanguage(me: Me | undefined) {
   useEffect(() => {
     if (!me) return;
