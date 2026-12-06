@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText, Clapperboard } from "lucide-react";
+import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText, FileCheck, Clapperboard } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
@@ -361,6 +361,17 @@ export function LibraryView() {
               <ProjectAttachments fileId={file.id} attachments={file.metadata?.attachments} />
 
               {/* Actions */}
+              {/* In workflow order (owner, Dec 6, 2026): Cast, then Auto, then the editor. */}
+              {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
+                <Button size="sm" variant="outline" className="w-full" onClick={() => setCastFor(file.id)} title={tx("Name the people shown in the video.")} aria-label={tx("Cast for {{filename}}", { filename: file.filename })}>
+                  <Users className="w-4 h-4 mr-1" aria-hidden="true" />
+                  {tx("Cast")}
+                </Button>
+              )}
+              {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
+                <LibraryAuto fileId={file.id} filename={file.filename} openCast={() => setCastFor(file.id)} openDialog={autoFor === file.id}
+                  onBusy={(busy) => setBusy(file.id, busy)} />
+              )}
               {preparing.has(file.id) ? (
                 // Not a link while Auto prepares the editor: it opens by itself when ready.
                 <Button size="sm" className="w-full" disabled data-testid="open-editor-waiting"
@@ -369,39 +380,35 @@ export function LibraryView() {
                   {tx("Editor opens when ready")}
                 </Button>
               ) : (
-                <Link href={`/enhanced-script-editor/${file.id}`}>
+                <Link href={`/enhanced-script-editor/${file.id}`} className="block">
                   <Button size="sm" className="w-full" aria-label={tx("Open editor for {{filename}}", { filename: file.filename })}>
                     <Edit className="w-4 h-4 mr-1" aria-hidden="true" />
                     {tx("Open editor")}
                   </Button>
                 </Link>
               )}
-              {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
-                <LibraryAuto fileId={file.id} filename={file.filename} openCast={() => setCastFor(file.id)} openDialog={autoFor === file.id}
-                  onBusy={(busy) => setBusy(file.id, busy)} />
-              )}
               <div className="flex gap-2">
-                {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
-                  <Button size="sm" variant="outline" className="flex-1" onClick={() => setCastFor(file.id)} title={tx("Name the people shown in the video.")} aria-label={tx("Cast for {{filename}}", { filename: file.filename })}>
-                    <Users className="w-4 h-4 mr-1" aria-hidden="true" />
-                    {tx("Cast")}
-                  </Button>
-                )}
+                {/* Green with a tick once the project has the person's own script; pressing it again replaces it. */}
                 <Button
                   size="sm"
                   variant="outline"
-                  className="flex-1"
+                  className={`flex-1 ${file.hasCustomTranscript ? "border-green-300 bg-green-50 text-green-800 hover:bg-green-100 hover:text-green-900" : ""}`}
                   onClick={() => handleUploadScript(file.id)}
                   disabled={uploadScriptMutation.isPending && uploadingScript === file.id}
-                  title={tx("Add a transcript or captions with timing.")}
-                  aria-label={tx("Upload a timed script for {{filename}}", { filename: file.filename })}
+                  title={file.hasCustomTranscript ? tx("This project has your script. Upload another to replace it.") : tx("Add a transcript or captions with timing.")}
+                  aria-label={file.hasCustomTranscript
+                    ? tx("Script added for {{filename}}: upload another to replace it", { filename: file.filename })
+                    : tx("Upload a timed script for {{filename}}", { filename: file.filename })}
+                  data-testid="script-button"
                 >
                   {uploadScriptMutation.isPending && uploadingScript === file.id ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-1" aria-hidden="true" />
+                  ) : file.hasCustomTranscript ? (
+                    <FileCheck className="w-4 h-4 mr-1" aria-hidden="true" />
                   ) : (
                     <Upload className="w-4 h-4 mr-1" aria-hidden="true" />
                   )}
-                  {tx("Script")}
+                  {file.hasCustomTranscript ? tx("Script added") : tx("Script")}
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>

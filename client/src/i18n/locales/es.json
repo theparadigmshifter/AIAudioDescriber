@@ -1137,5 +1137,10 @@
  "Less than a minute left": "Falta menos de un minuto",
  "About {{n}} min left": "Faltan unos {{n}} min",
  "Open editor for {{filename}}: waiting while Auto prepares it": "Abrir el editor de {{filename}}: espera mientras Auto lo prepara",
- "Editor opens when ready": "El editor se abre cuando esté listo"
+ "Editor opens when ready": "El editor se abre cuando esté listo",
+ "Account: {{name}}": "Cuenta: {{name}}",
+ "This project has your script. Upload another to replace it.": "Este proyecto ya tiene tu guion. Sube otro para reemplazarlo.",
+ "Script added for {{filename}}: upload another to replace it": "Guion agregado a {{filename}}: sube otro para reemplazarlo",
+ "Script added": "Guion agregado",
+ "Loading take {{n}}…": "Cargando la toma {{n}}…"
 }

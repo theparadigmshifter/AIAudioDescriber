@@ -41,7 +41,9 @@ const CLICK_PLAY_KEY = "aiad.clickToPlay";
 type ClickPlay = "always" | "first" | "never";
 const loadClickPlay = (): ClickPlay => {
   const v = localStorage.getItem(CLICK_PLAY_KEY);
-  return v === "always" || v === "never" || v === "first" ? v : "first";
+  if (v === "always" || v === "never" || v === "first") return v;
+  // On a touch screen a tap on a card is usually to scroll or select, not to play (owner, Dec 6, 2026).
+  return typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? "never" : "first";
 };
 function loadRoll(): Roll {
   try {
@@ -925,22 +927,23 @@ function EditorScreen() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Clean Header */}
       <div ref={headerRef} className="sticky top-0 z-50 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200 dark:border-gray-700 shadow-sm">
-        <div className="max-w-full px-6">
-          <div className="flex items-center justify-between h-14">
-            <div className="flex items-center space-x-4 min-w-0 shrink">
+        <div className="max-w-full px-3 md:px-6">
+          {/* On a phone the toolbar gets a full-width row of its own under the name (owner, Dec 6, 2026). */}
+          <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-x-4 md:h-14">
+            <div className="flex items-center gap-2 md:gap-4 min-w-0 shrink h-11 md:h-auto">
               <Link href="/">
-                <Button variant="ghost" size="sm" className="hover:bg-gray-100 dark:hover:bg-gray-800">
-                  <ArrowLeft className="h-4 w-4 mr-2" />
-                  {tx("Library")}
+                <Button variant="ghost" size="sm" className="hover:bg-gray-100 dark:hover:bg-gray-800 px-2 md:px-3" aria-label={tx("Library")}>
+                  <ArrowLeft className="h-4 w-4 md:mr-2" aria-hidden="true" />
+                  <span className="hidden md:inline">{tx("Library")}</span>
                 </Button>
               </Link>
               <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
-              <h1 className="text-lg font-semibold text-gray-900 dark:text-white truncate max-w-md min-w-0" title={scriptData.fileName}>
+              <h1 className="text-base md:text-lg font-semibold text-gray-900 dark:text-white truncate max-w-md min-w-0" title={scriptData.fileName}>
                 {scriptData.fileName}
               </h1>
             </div>
-            
-            <ToolbarScroller className="flex-1 ml-4">
+
+            <ToolbarScroller className="basis-full md:basis-auto md:flex-1 border-t border-gray-100 md:border-t-0 dark:border-gray-800">
               <Button
                 size="sm"
                 onClick={() => navigate(`/?auto=${fileId}`)}
@@ -1126,7 +1129,7 @@ function EditorScreen() {
             </ToolbarScroller>
           </div>
           {/* Review tools on their own row (owner, Dec 6, 2026: the top bar was full). One line; on a phone it swipes sideways, so the video keeps its room. */}
-          <div role="toolbar" aria-label={tx("Review")} className="flex items-center gap-2 overflow-x-auto border-t border-gray-100 py-1.5 [scrollbar-width:thin] dark:border-gray-800">
+          <div role="toolbar" aria-label={tx("Review")} className="relative flex items-center gap-2 overflow-x-auto border-t border-gray-100 py-1.5 [scrollbar-width:thin] dark:border-gray-800">
             <span className="mr-1 shrink-0 text-xs font-semibold uppercase tracking-wide text-gray-500">{tx("Review")}</span>
             <ReviewNavigator pending={linesToReview(scriptData.segments)} cursorId={reviewCursor} onStep={(d) => stepReview(d)} />
             <ViewFilterSwitch value={viewFilter} onChange={setViewFilter} />
@@ -1285,7 +1288,11 @@ function EditorScreen() {
                             title={(segment.type !== 'dialog' ? tx("Play this moment: {{before}} s before, the line with its voice-over, then {{after}} s after", { before: (playRoll.preMs / 1000).toFixed(1), after: (playRoll.postMs / 1000).toFixed(1) }) : tx("Play this moment: {{before}} s before, the line, then {{after}} s after", { before: (playRoll.preMs / 1000).toFixed(1), after: (playRoll.postMs / 1000).toFixed(1) }))}
                           >
                             {voicingId === segment.id
-                              ? <span role="status" className="inline-flex items-center"><Loader2 className="h-3 w-3 mr-1 animate-spin" aria-hidden="true" />{tx("Making the voice-over…")}</span>
+                              ? <span role="status" className="inline-flex items-center"><Loader2 className="h-3 w-3 mr-1 animate-spin" aria-hidden="true" />{
+                                // A line with a take of its words only loads it; only new words are voiced.
+                                segment.currentTake && (segmentTexts as Record<string, string | undefined>)[String(segment.id)] === undefined
+                                  ? tx("Loading take {{n}}…", { n: segment.currentTake })
+                                  : tx("Making the voice-over…")}</span>
                               : previewingId === segment.id ? <><Pause className="h-3 w-3 mr-1" />{tx("Stop")}</> : <><Play className="h-3 w-3 mr-1" />{tx("Play")}</>}
                           </Button>
                           {segment.type === 'ad' && (
