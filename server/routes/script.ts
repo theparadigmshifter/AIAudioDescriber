@@ -7,6 +7,7 @@ import { inS3 } from "../services/media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
 import { currentTakeOf } from "../services/take-audio";
+import { scoreScript } from "../services/line-score";
 
 const router = Router();
 
@@ -39,12 +40,15 @@ router.get("/script/:fileId", async (req, res) => {
       list.push(t); // newest first
       takesBySegment.set(t.segmentId, list);
     }
+    const scores = scoreScript(rows, file.audience === "children" ? "children" : "general");
     const segments = rows.map((r) => {
       const takes = takesBySegment.get(r.id) ?? [];
       const current = currentTakeOf(r, takes);
       return {
         ...toEditorSegment(r), openComments: openComments[r.id] ?? 0,
         takeCount: takes.length, currentTake: current ? takes.length - takes.indexOf(current) : null,
+        // Rule score, 0–100, and why it lost points (description lines with words only).
+        score: scores.get(r.id)?.score ?? null, scoreReasons: scores.get(r.id)?.reasons ?? [],
       };
     });
     const adSlots = segments.filter(s => s.type === "ad");

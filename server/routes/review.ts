@@ -6,6 +6,8 @@
 import { Router, type Request } from "express";
 import { storage } from "../storage";
 import { toEditorSegment } from "@shared/script";
+import { getOrCreateScript } from "../services/script-store";
+import { scoreScript } from "../services/line-score";
 import { asLineStatus, LINE_STATUSES, setStatusBlockedReason, takeToLock, type LineStatus } from "@shared/line-review";
 
 export const reviewRouter = Router();
@@ -31,6 +33,34 @@ reviewRouter.post("/script/:fileId/segments/:segmentId/status", async (req, res)
   if (blocked) return res.status(409).json({ error: blocked });
   const updated = await storage.updateScriptSegment(seg.id, { reviewStatus: to, statusBy: userOf(req), statusAt: new Date() });
   res.json({ segment: toEditorSegment(updated) });
+});
+
+/**
+ * "Approve all ≥ X%" (owner, Dec 6, 2026): approves every draft or needs-review
+ * line with words whose rule score (server/services/line-score.ts) is at least
+ * `min`. Lines below the level, and lines with open comments, stay as they are
+ * for the person to review by hand. Never edits words.
+ */
+reviewRouter.post("/script/:fileId/approve-all", async (req, res) => {
+  const fileId = parseInt(req.params.fileId);
+  const min = Number(req.body?.min);
+  if (!Number.isInteger(min) || min < 0 || min > 100) return res.status(400).json({ error: "The level must be a whole number from 0 to 100." });
+  const file = await storage.getFile(fileId);
+  const rows = file ? await getOrCreateScript(fileId) : null;
+  if (!file || rows === null) return res.status(404).json({ error: "File not found" });
+  const scores = scoreScript(rows, file.audience === "children" ? "children" : "general");
+  const comments = await storage.countOpenComments(fileId);
+  let approved = 0, belowLevel = 0, withComments = 0;
+  for (const r of rows) {
+    if (r.type !== "ad" || !r.description.trim()) continue;
+    const status = asLineStatus(r.reviewStatus);
+    if (status !== "draft" && status !== "needs_review") continue;
+    if ((scores.get(r.id)?.score ?? 0) < min) { belowLevel++; continue; }
+    if ((comments[r.id] ?? 0) > 0) { withComments++; continue; }
+    await storage.updateScriptSegment(r.id, { reviewStatus: "approved", statusBy: userOf(req), statusAt: new Date() });
+    approved++;
+  }
+  res.json({ approved, belowLevel, withComments, min });
 });
 
 // Lock the line with a take (the newest that reads it as written, or `takeId`).

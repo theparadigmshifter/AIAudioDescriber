@@ -1,5 +1,6 @@
 import { StemPlayer } from "@/components/stem-player";
 import { useAutoGate } from "@/components/auto-run";
+import { ApproveAll, linesToReview, ReviewNavigator, ScoreChip, shows, stepToReview, useApproveLevel, useViewFilter, ViewFilterSwitch } from "@/components/review-tools";
 import { QualitySwitch } from "@/components/quality-switch";
 import { useState, useRef, useEffect } from "react";
 import { friendlyError } from "@shared/friendly-error";
@@ -94,6 +95,9 @@ interface ScriptSegment {
   /** Description lines: how many voice-over takes, and the number of the one Play uses (null: none yet for these words). */
   takeCount?: number;
   currentTake?: number | null;
+  /** Description lines with words: rule score 0–100, and why it lost points. */
+  score?: number | null;
+  scoreReasons?: string[];
 }
 
 interface ScriptData {
@@ -145,6 +149,8 @@ function EditorScreen() {
   const [castOpen, setCastOpen] = useState(() => new URLSearchParams(window.location.search).get("cast") === "1");
   // Auto runs from the Library (owner, Dec 6, 2026): the editor opens once every line is voiced.
   const [, navigate] = useLocation();
+  const [viewFilter, setViewFilter] = useViewFilter();
+  const [approveLevel, setApproveLevel] = useApproveLevel();
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
   /** Short gaps the writer chose to open (they are folded by default). */
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
@@ -746,16 +752,26 @@ function EditorScreen() {
   };
 
   // After Approve: bring the next line still to review into view, and move the video there (owner, Dec 6, 2026).
-  const goToNextToReview = (fromId: number | string) => {
-    const lines = (scriptData?.segments ?? []).filter((x) => x.type === 'ad').sort((a, b) => a.startTime - b.startTime);
-    const at = lines.findIndex((x) => x.id === fromId);
-    const toReview = (x: ScriptSegment) => x.id !== fromId && !!x.description?.trim() && ['draft', 'needs_review'].includes(asLineStatus(x.reviewStatus));
-    const next = lines.slice(at + 1).find(toReview) ?? lines.slice(0, Math.max(0, at)).find(toReview);
-    if (!next) {
+  // The line to review the navigator is on (top bar: "To review 3 of 12").
+  const [reviewCursor, setReviewCursor] = useState<number | string | null>(null);
+  const stepReview = (dir: 1 | -1, from?: ScriptSegment) => {
+    const pending = linesToReview(scriptData?.segments ?? []);
+    const here = from ?? pending.find((p) => p.id === reviewCursor) ?? null;
+    const fromTime = here ? here.startTime : dir === 1 ? -1 : Infinity;
+    const step = stepToReview(pending, fromTime, here?.id ?? null, dir);
+    if (!step) {
       toast({ title: tx("Every line with words is approved"), description: tx("Nothing left to review here.") });
       return;
     }
-    goToLine(Number(next.id), Math.round(next.startTime * 1000));
+    if (step.wrapped && here) toast({ title: dir === 1 ? tx("Back to the first line to review") : tx("On to the last line to review") });
+    setReviewCursor(step.line.id);
+    if (viewFilter === 'dialog') setViewFilter('both'); // the line to review must be on screen
+    goToLine(Number(step.line.id), Math.round(step.line.startTime * 1000));
+  };
+  // After Approve: on to the next line to review after this one.
+  const goToNextToReview = (fromId: number | string) => {
+    const from = scriptData?.segments.find((x) => x.id === fromId);
+    stepReview(1, from);
   };
 
   // Final export's "Go to line": play from the line and bring it into view.
@@ -917,6 +933,9 @@ function EditorScreen() {
                 {tx("Auto")}
               </Button>
               <QualitySwitch fileId={Number(fileId)} disabled={drafting} />
+              <ApproveAll fileId={Number(fileId)} segments={scriptData.segments} level={approveLevel} setLevel={setApproveLevel} />
+              <ReviewNavigator pending={linesToReview(scriptData.segments)} cursorId={reviewCursor} onStep={(d) => stepReview(d)} />
+              <ViewFilterSwitch value={viewFilter} onChange={setViewFilter} />
 
               <Button
                 variant="outline"
@@ -1131,7 +1150,7 @@ function EditorScreen() {
                   <p className="mt-1.5 text-xs text-purple-800">{tx("This runs on the server: you can close this page and come back.")}</p>
                 </div>
               )}
-              {scriptData.segments.map((segment, index) => (
+              {scriptData.segments.map((segment, index) => !shows(viewFilter, segment.type) ? null : (
                 segment.type === 'ad'
                 && isShortGap(segment.endTime - segment.startTime)
                 && !(segment.description || segment.text)
@@ -1274,6 +1293,8 @@ function EditorScreen() {
                                 hasText={!!segment.description?.trim()}
                                 onApproved={() => goToNextToReview(segment.id)}
                               />
+                              <ScoreChip score={segment.score} reasons={segment.scoreReasons} level={approveLevel}
+                                toReview={['draft', 'needs_review'].includes(asLineStatus(segment.reviewStatus))} />
                               <TakeBadge
                                 current={segment.currentTake ?? null}
                                 count={segment.takeCount ?? 0}

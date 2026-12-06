@@ -4,7 +4,7 @@ import { estimateSpeakingSeconds, isUsableGap } from "@shared/timing";
 import { Router, Request, Response } from "express";
 import { NetflixADValidator, NETFLIX_AD_STANDARDS } from "../services/netflix-ad-standards";
 import { storage } from "../storage";
-import { editorChecks } from "../services/ad-validation";
+import { scoreLine } from "../services/line-score";
 import { getOrCreateScript } from "../services/script-store";
 
 const router = Router();
@@ -20,19 +20,6 @@ router.post('/netflix-ad/validate', async (req: Request, res: Response) => {
         error: 'Missing required fields: description, duration'
       });
     }
-
-    // Character/content validation
-    const complianceValidation = NetflixADValidator.validateCharacterDescription(
-      description,
-      NETFLIX_AD_STANDARDS
-    );
-
-    // Timing validation
-    const timingValidation = NetflixADValidator.validateTimingConstraints(
-      description,
-      duration,
-      NETFLIX_AD_STANDARDS
-    );
 
     // Professional rules, using the project's audience and the dialogue
     // around this line when the editor says which line it is.
@@ -50,13 +37,9 @@ router.post('/netflix-ad/validate', async (req: Request, res: Response) => {
         dialogue = near.filter(r => r.type === 'dialog').map(r => r.originalText);
       }
     }
-    const professional = editorChecks(description, duration, { audience, dialogue });
-
-    // Overall assessment: timing or a professional error caps the score.
-    const proError = professional.some(p => p.type === 'error');
-    const overallScore = Math.min(complianceValidation.complianceScore,
-      timingValidation.isWithinTiming ? 100 : 60,
-      proError ? 60 : 100);
+    // One scoring for the panel and the line's score (server/services/line-score.ts).
+    const { score: overallScore, content: complianceValidation, timing: timingValidation, professional } =
+      scoreLine(description, duration, { audience, dialogue });
 
     res.json({
       success: true,
