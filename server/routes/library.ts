@@ -10,7 +10,8 @@ import { probeDurationSec } from "../services/duration";
 import { viewerOf } from "../auth/project-access";
 import { transcribeMedia } from "../services/transcription";
 import { AiLimitError, checkAiAllowance, recordTranscription } from "../services/ai-guard";
-import { importTimedScript, type ImportOptions } from "../services/script-import";
+import { importTimedScript, probeMediaClock, type ImportOptions, type MediaClock } from "../services/script-import";
+import { clockFromMedia, clockFromTyped } from "../services/project-clock";
 
 import { forgetStems } from "../services/ad-track";
 /**
@@ -99,10 +100,13 @@ const upload = uploader();
 export interface LibraryOptions {
   /** Measures a media file's length in seconds (null when it can't be read). Tests pass their own. */
   measure?: (filePath: string) => Promise<number | null>;
+  /** Reads a media file's frame rate and start timecode. Tests pass their own. */
+  readClock?: (filePath: string) => Promise<MediaClock>;
 }
 
 export function registerLibraryRoutes(app: express.Application, storage: IStorage, opts: LibraryOptions = {}) {
   const measure = opts.measure ?? ((p: string) => probeDurationSec(p));
+  const readClock = opts.readClock ?? ((p: string) => probeMediaClock(p));
 
   
   // Upload file to library (Step 1: Upload and transcribe only)
@@ -146,6 +150,17 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       if (seconds === null) return refuse(400, "The app couldn't read this file's length. Export it again as MP4 or WAV and retry.");
       if (seconds > MAX_MEDIA_SECONDS + 1) return refuse(400, "This video is longer than 15 minutes. Trim it or split it into parts.");
 
+      // The project's clock: what the person typed with the upload, else what the file records.
+      const typedRate = typeof req.body?.frameRate === "string" && req.body.frameRate ? req.body.frameRate : null;
+      const fromFile = clockFromMedia(await readClock(file.path));
+      let clockFields = fromFile ?? { startTimecode: null, frameRate: null, timecodeSource: null };
+      const typedTc = typeof req.body?.startTimecode === "string" ? req.body.startTimecode.trim() : "";
+      if (typedRate || (typedTc && clockFields.frameRate)) {
+        const typed = clockFromTyped({ startTimecode: typedTc, frameRate: typedRate }, clockFields);
+        if (!typed.ok) return refuse(400, typed.error);
+        clockFields = typed.fields;
+      }
+
       // A name that is safe on disk (no folders, no odd characters)
       const cleanFilename = safeFileName(file.originalname);
       const originalName = cleanFilename;
@@ -169,6 +184,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         speakerSegments: null,
         thumbnailMap: null,
         hasCustomTranscript: false, // set by the script import, if it succeeds
+        ...clockFields,
         metadata: { 
           duration: Math.round(seconds * 1000) / 1000,
           hasScriptFile: !!scriptFile,
@@ -255,6 +271,17 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
     if (!imported) return res.status(404).json({ error: "This project has no script waiting." });
     if (!imported.ok) return res.status(imported.status).json({ error: imported.error, needsStartTimecode: imported.needsStartTimecode ?? false, suggestedStartTimecode: imported.suggestedStartTimecode });
     res.json(imported);
+  });
+
+  // Set the project's start timecode and frame rate (display and export only; no line moves).
+  app.patch("/api/files/:id/timecode", express.json(), async (req: Request, res: Response) => {
+    const id = parseInt(req.params.id);
+    const file = Number.isInteger(id) ? await storage.getFile(id) : undefined;
+    if (!file) return res.status(404).json({ error: "File not found" });
+    const typed = clockFromTyped(req.body ?? {}, file);
+    if (!typed.ok) return res.status(400).json({ error: typed.error });
+    const saved = await storage.updateFile(id, typed.fields);
+    res.json({ startTimecode: saved.startTimecode, frameRate: saved.frameRate, timecodeSource: saved.timecodeSource });
   });
 
   // Drop a waiting script without applying it.

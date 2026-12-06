@@ -115,14 +115,27 @@ export interface FrameRate {
  */
 export function timecodeToMs(tc: Timecode, rate: FrameRate): number {
   if (tc.ms) return ((tc.h * 60 + tc.m) * 60 + tc.s) * 1000 + tc.f;
-  const nominal = tc.dropFrame ? 30 : Math.round(rate.fps) || 30;
-  const real = tc.dropFrame ? 30000 / 1001 : rate.fps || nominal;
+  const { nominal, real, drop } = clockOf(rate, tc.dropFrame);
   let frames = ((tc.h * 60 + tc.m) * 60 + tc.s) * nominal + tc.f;
   if (tc.dropFrame) {
     const minutes = tc.h * 60 + tc.m;
-    frames -= 2 * (minutes - Math.floor(minutes / 10));
+    frames -= drop * (minutes - Math.floor(minutes / 10));
   }
   return Math.round((frames * 1000) / real);
+}
+
+/**
+ * How a rate counts: frame numbers per second (nominal), real frames per
+ * second, and how many frame numbers drop-frame skips each minute (2 at
+ * 29.97, 4 at 59.94; except every tenth minute).
+ */
+function clockOf(rate: FrameRate, dropFrame: boolean): { nominal: number; real: number; drop: number } {
+  if (dropFrame) {
+    const nominal = rate.fps > 40 ? 60 : 30;
+    return { nominal, real: (nominal * 1000) / 1001, drop: nominal / 15 };
+  }
+  const nominal = Math.round(rate.fps) || 30;
+  return { nominal, real: rate.fps || nominal, drop: 0 };
 }
 
 export function formatTimecode(tc: Timecode): string {
@@ -156,14 +169,13 @@ export function placeCues(cues: ScriptCue[], rate: FrameRate, videoStartMs: numb
 
 /** The timecode for a point in time (the inverse of timecodeToMs), in the same style. */
 export function msToTimecode(ms: number, rate: FrameRate, dropFrame: boolean): Timecode {
-  const nominal = dropFrame ? 30 : Math.round(rate.fps) || 30;
-  const real = dropFrame ? 30000 / 1001 : rate.fps || nominal;
+  const { nominal, real, drop } = clockOf(rate, dropFrame);
   let frames = Math.max(0, Math.round((ms * real) / 1000));
   if (dropFrame) {
-    // Frame numbers ;00 and ;01 are skipped each minute, except every tenth minute.
-    const per10 = 17982, perMin = 1798;
+    // Frame numbers ;00 and ;01 (and ;02 ;03 at 59.94) are skipped each minute, except every tenth minute.
+    const perMin = nominal * 60 - drop, per10 = nominal * 600 - 9 * drop;
     const tens = Math.floor(frames / per10), rest = frames % per10;
-    frames += 18 * tens + (rest > 1 ? 2 * Math.floor((rest - 2) / perMin) : 0);
+    frames += 9 * drop * tens + (rest > drop - 1 ? drop * Math.floor((rest - drop) / perMin) : 0);
   }
   const f = frames % nominal;
   const totalS = Math.floor(frames / nominal);

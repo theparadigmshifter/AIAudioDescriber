@@ -31,6 +31,13 @@ export const files = pgTable("files", {
   // Approvals before AI drafting (see shared/review.ts). Null = not approved.
   castApprovedAt: timestamp("cast_approved_at"),
   scriptApprovedAt: timestamp("script_approved_at"),
+  // The project's clock (see shared/timecode.ts): the first frame's timecode,
+  // e.g. "10:35:53:04", and a FrameRateId such as "23.976". Display and export
+  // only: times stay in ms from the first frame. Source: "file" (read from the
+  // video), "set" (typed by a person). Null = not known yet.
+  startTimecode: text("start_timecode"),
+  frameRate: text("frame_rate"),
+  timecodeSource: text("timecode_source"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (t) => [index("files_owner_id_idx").on(t.ownerId)]);
