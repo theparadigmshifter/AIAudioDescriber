@@ -23,7 +23,7 @@ description (AD) technology turned up, and slots it into that order.
 | Times in the database | Integer milliseconds | Brief |
 | Description slots in the editor | Every gap of 0.5 s or more, opening and closing included | Dec 4, 2026 |
 | Phase order | Phase 1.5 (model sees the picture) before Phases 2 and 3 | Dec 4, 2026 |
-| SRT exports | Two files: descriptions only (`.ad.srt`) and dialogue with descriptions (`.full.srt`, AD cues marked `[AD]`) | Dec 5, 2026 |
+| SRT exports | Two files: descriptions only (`<video> - AD.srt`) and dialogue with descriptions (`<video> - AD with dialogue.srt`, AD cues marked `[AD]`); every exported file has one extension only (owner, Dec 6, 2026) | Dec 5, 2026 |
 | Project storage | A "download project" package first; saved exports in the existing S3 bucket after the Phase 2 security work | Dec 5, 2026 (proposed) |
 | Product name | **NarrateCue** everywhere (`shared/brand.ts`) | Dec 5, 2026 |
 | Short gaps | Under **1.5 s** folded in the editor and skipped by Draft all (`AD_TIMING.SHORT_GAP_SECONDS`) | Dec 5, 2026 |

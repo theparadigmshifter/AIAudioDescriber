@@ -61,7 +61,7 @@ describe("final check rules", () => {
     expect(warnOnly.items[0].message).toBe("Runs into dialogue by 0.5 s.");
   });
   test("draft names: DRAFT before the extensions", () => {
-    expect(draftName("My Film.ad.srt")).toBe("My Film - DRAFT.ad.srt");
+    expect(draftName("My Film - AD.srt")).toBe("My Film - AD - DRAFT.srt");
     expect(draftName("Clip_AD_voice-over.zip")).toBe("Clip_AD_voice-over - DRAFT.zip");
     expect(draftName("My Film - described audio.wav")).toBe("My Film - described audio - DRAFT.wav");
     expect(draftName("noext")).toBe("noext - DRAFT");

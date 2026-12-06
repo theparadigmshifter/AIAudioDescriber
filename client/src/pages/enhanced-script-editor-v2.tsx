@@ -680,8 +680,9 @@ export default function EnhancedScriptEditorV2() {
       type: format === 'json' ? 'application/json' : format === 'vtt' ? 'text/vtt' : 'text/plain'
     });
     const baseName = scriptData?.fileName?.replace(/\.[^/.]+$/, '') || 'script';
-    const fileSuffix = format === 'srt' ? 'ad.srt' : format === 'srt-full' ? 'full.srt' : format === 'vtt' ? 'descriptions.vtt' : 'json';
-    const name = final ? `${baseName}.${fileSuffix}` : `${baseName} - DRAFT.${fileSuffix}`;
+    // One extension only: "<video> - AD.srt", "<video> - AD - DRAFT.srt".
+    const [what, ext] = format === 'srt' ? ['AD', 'srt'] : format === 'srt-full' ? ['AD with dialogue', 'srt'] : format === 'vtt' ? ['AD descriptions', 'vtt'] : ['script', 'json'];
+    const name = `${baseName} - ${what}${final ? '' : ' - DRAFT'}.${ext}`;
     saveBlob(blob, name);
     return name;
   };

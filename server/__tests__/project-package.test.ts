@@ -2,7 +2,7 @@ jest.mock("openai");
 jest.mock("@anthropic-ai/sdk");
 
 import { execFileSync } from "child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import express from "express";
@@ -66,11 +66,13 @@ describe("project package", () => {
     expect(name).toBe("Pilot_Ep_1_final.zip");
     const dir = unzipWithSystemTool(zip);
     const read = (f: string) => readFileSync(join(dir, f), "utf8");
-    expect(read("Pilot_Ep_1_final.ad.srt")).toContain("Walter stares at Skyler — café au lait in hand.");
-    expect(read("Pilot_Ep_1_final.ad.srt")).not.toContain("Say my name");
-    expect(read("Pilot_Ep_1_final.full.srt")).toContain("Walter: Say my name.");
-    expect(read("Pilot_Ep_1_final.transcript.txt")).toContain("AUDIO DESCRIPTION:");
-    const script = JSON.parse(read("Pilot_Ep_1_final.script.json"));
+    // Every file has one extension only (owner, Dec 6, 2026).
+    for (const f of readdirSync(dir)) expect(f.split(".").length).toBe(2);
+    expect(read("Pilot_Ep_1_final_AD.srt")).toContain("Walter stares at Skyler — café au lait in hand.");
+    expect(read("Pilot_Ep_1_final_AD.srt")).not.toContain("Say my name");
+    expect(read("Pilot_Ep_1_final_full.srt")).toContain("Walter: Say my name.");
+    expect(read("Pilot_Ep_1_final_transcript.txt")).toContain("AUDIO DESCRIPTION:");
+    const script = JSON.parse(read("Pilot_Ep_1_final_script.json"));
     expect(script.audience).toBe("children");
     expect(script.rows.map((r: ScriptSegment) => r.startMs)).toEqual([2500, 0, 4200]);
     expect(read("README.txt")).toContain("Descriptions written: 1 of 2 slots");

@@ -76,7 +76,7 @@ export function buildVoPackage(file: File, lines: VoLine[], programEndMs: number
   const entries: ZipEntry[] = [];
   const names = new Map<VoLine, string>();
   voiced.forEach((l, i) => {
-    const name = `lines/${String(i + 1).padStart(3, "0")}_${when(l.row.startMs).replace(/:/g, "-")}.wav`;
+    const name = `lines/${String(i + 1).padStart(3, "0")}_${when(l.row.startMs).replace(/[:.;]/g, "-")}.wav`;
     names.set(l, name);
     entries.push({ name, data: l.wav! });
   });
@@ -105,7 +105,7 @@ export function buildVoPackage(file: File, lines: VoLine[], programEndMs: number
     "",
     "HOW TO USE IT",
     `  Easiest: put ${base}_AD_full-track.wav on its own track at ${dropAt}, where the video starts. Every line is already in place.`,
-    "  Or place the files in lines/ yourself: each name starts with its start time (hours-minutes-seconds.milliseconds).",
+    "  Or place the files in lines/ yourself: each name starts with its start time (hours-minutes-seconds-milliseconds, or the timecode).",
     "  cue-sheet.csv lists every line with its times, status and text (opens in Excel or Google Sheets).",
     track ? `  Audio: WAV, 16-bit, mono, ${track.sampleRate} Hz. The voice is not yet mixed or ducked under the program sound.` : "  No line has audio yet.",
     "",
