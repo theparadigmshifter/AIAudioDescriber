@@ -2,6 +2,7 @@
  * The work each kind of background job does. Registered on the job runner at startup.
  */
 import type { IStorage } from "../storage";
+import { buildMoments } from "./moments";
 import { getOrCreateScript } from "./script-store";
 import { AiLimitError, guardDescriber } from "./ai-guard";
 import { draftEmptySlots, type DraftDeps } from "./gap-describer";
@@ -98,6 +99,19 @@ export function adTrackHandler(): JobHandler {
         if (e instanceof TrackError) throw new JobError(e.message);
         throw e;
       }
+    },
+  };
+}
+
+/** Cuts and sound hits in the film, for timing descriptions to the action (free, ffmpeg only). */
+export function momentsHandler(): JobHandler {
+  return {
+    timeoutMs: 40 * 60_000,
+    maxAttempts: 1,
+    async run({ job }) {
+      const m = await buildMoments(job.fileId);
+      if (!m) throw new JobError("The video is no longer stored");
+      return { cuts: m.cutsMs.length, hits: m.hitsMs.length };
     },
   };
 }
@@ -227,5 +241,6 @@ export function registerJobHandlers(runner: JobRunner, _storage?: IStorage): voi
   runner.register("draft_all", draftAllHandler());
   runner.register("ad_track", adTrackHandler());
   runner.register("ad_mix", adMixHandler());
+  runner.register("moments", momentsHandler());
   runner.register("ai_review", aiReviewHandler());
 }

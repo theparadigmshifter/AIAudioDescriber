@@ -7,7 +7,8 @@
  */
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Crosshair } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, Clapperboard, Crosshair } from "lucide-react";
+import { nearbyMoments, startsOnHit, type FilmMoments } from "@shared/moments";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { readTime, showTime, type ClockView } from "@/lib/clock";
@@ -38,7 +39,7 @@ export function FitNote({ row, rows }: { row: TimedRow; rows: TimedRow[] }) {
   );
 }
 
-export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, onOpenChange }: {
+export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, onOpenChange, moments }: {
   fileId: number;
   row: TimedRow;
   rows: TimedRow[];
@@ -48,6 +49,8 @@ export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, on
   currentMs: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Cuts and sound hits found in the film (null while they are being found). */
+  moments?: FilmMoments | null;
 }) {
   const queryClient = useQueryClient();
   const useTc = view === "timecode" && !!clock.frameRate;
@@ -87,6 +90,21 @@ export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, on
     }
   };
 
+  // Start at a moment: move the whole line (same length) if it can, else only its In.
+  const snap = async (startMs: number) => {
+    if (locked || saving) return;
+    const len = row.endMs - row.startMs;
+    setSaving(true);
+    const whole = await fetch(`/api/script/${fileId}/segments/${row.id}/timing`, {
+      method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ startMs, endMs: startMs + len }),
+    }).catch(() => null);
+    setSaving(false);
+    if (whole?.ok) { setError(null); await queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); return; }
+    await move({ startMs }); // the whole line doesn't fit there: move only its In (shows why if that fails too)
+  };
+  const near = nearbyMoments(row, moments);
+  const onHit = startsOnHit(row, moments);
+
   const commitTime = (which: "in" | "out") => {
     const text = which === "in" ? inText : outText;
     if (text === show(which === "in" ? row.startMs : row.endMs)) return;
@@ -125,6 +143,12 @@ export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, on
         {show(row.startMs)} → {show(row.endMs)}
       </button>
       <FitNote row={row} rows={rows} />
+      {onHit !== null && (
+        <span className="text-xs text-amber-700" data-testid="starts-on-sound"
+          title={tx("Its voice starts over a loud sound in the film. Starting just after it is usually clearer.")}>
+          {tx("Starts on a loud sound ({{t}})", { t: show(onHit) })}
+        </span>
+      )}
       {open && (
         <div id={idBase} role="group" aria-label={tx("Timing")} className="basis-full mt-2 rounded-md border border-gray-200 dark:border-gray-700 p-3 text-sm"
           onClick={(e) => e.stopPropagation()}>
@@ -154,6 +178,31 @@ export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, on
               <Input id={`${idBase}-dur`} value={durText} disabled={locked || saving} inputMode="decimal" onChange={(e) => setDurText(e.target.value)}
                 onBlur={commitDuration} onKeyDown={keys(commitDuration)} className="mt-1 h-8 w-24 font-mono text-sm" />
             </div>
+          </div>
+          {/* Moments near the line (cuts and sound hits): start the line there. */}
+          <div className="mt-3" data-testid="line-moments">
+            <div className="text-xs font-medium text-gray-700 dark:text-gray-300">{tx("Start at a moment")}</div>
+            {moments === null ? (
+              <p className="mt-1 text-xs text-gray-500">{tx("Looking for cuts and sounds in the film…")}</p>
+            ) : moments === undefined ? null : near.length === 0 ? (
+              <p className="mt-1 text-xs text-gray-500">{tx("No cuts or loud sounds near this line.")}</p>
+            ) : (
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {near.map((m) => {
+                  const here = Math.abs(m.startMs - row.startMs) < step;
+                  return (
+                    <Button key={`${m.kind}-${m.atMs}`} type="button" size="sm" variant={here ? "secondary" : "outline"} className="h-7 px-2 text-xs"
+                      disabled={locked || saving || here} onClick={() => snap(m.startMs)} data-testid={`moment-${m.kind}`}
+                      title={m.kind === "cut"
+                        ? tx("Start the line at this cut ({{t}})", { t: show(m.startMs) })
+                        : tx("Start the line just after this sound ({{t}})", { t: show(m.startMs) })}>
+                      {m.kind === "cut" ? <Clapperboard className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> : <AudioLines className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
+                      {m.kind === "cut" ? tx("Cut {{t}}", { t: show(m.atMs) }) : tx("Sound {{t}}", { t: show(m.atMs) })}
+                    </Button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
           <p className="mt-2 text-xs text-gray-500" aria-live="polite">

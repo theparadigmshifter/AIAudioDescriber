@@ -17,6 +17,8 @@ import type { ScriptSegment, VoiceTake } from "@shared/schema";
 import { AD_TIMING } from "@shared/constants";
 import { recordTake, reusableTake, takeAudio } from "../services/take-audio";
 import { draftName } from "@shared/final-check";
+import { storedMoments } from "../services/moments";
+import { mediaStatus } from "@shared/media-retention";
 import { audioFingerprint, finalizedKey, gateFailure, getFinalCheck, wantsFinal, withFinalized } from "../services/final-check";
 
 const userOf = (req: Request): number | null => req.session?.userId ?? null;
@@ -228,6 +230,30 @@ voiceRouter.post("/script/:fileId/finalize", async (req, res) => {
 });
 
 // Builds the AD track in the background (one line at a time, with progress).
+/**
+ * Cuts and sound hits near each description (roadmap: AD voice-over tightened
+ * to the action, step 1). Found once per video in the background: the first
+ * ask starts it, and the editor asks again every few seconds until ready.
+ */
+voiceRouter.get("/script/:fileId/moments", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const file = await storage.getFile(fileId);
+    if (!file) return res.status(404).json({ error: "File not found" });
+    const found = storedMoments(file.metadata);
+    if (found) return res.json({ ready: true, cutsMs: found.cutsMs, hitsMs: found.hitsMs });
+    if (mediaStatus(file).state === "expired") return res.json({ ready: false, unavailable: true });
+    const last = (await storage.listJobs(fileId, 20)).find((j) => j.kind === "moments");
+    // One try per video by itself; a failed search isn't started again in a loop.
+    if (last?.status === "failed") return res.json({ ready: false, failed: true });
+    await jobRunner.enqueue({ fileId, kind: "moments", userId: userOf(req) });
+    res.json({ ready: false, building: true });
+  } catch (error) {
+    console.error("[voice] Moments failed:", error);
+    res.status(500).json({ error: "Could not look for cuts and sounds" });
+  }
+});
+
 // The screen follows the job, then reads ad-track/info.
 voiceRouter.post("/script/:fileId/ad-track", async (req, res) => {
   try {
