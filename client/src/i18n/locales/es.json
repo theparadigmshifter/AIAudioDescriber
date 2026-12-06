@@ -1186,5 +1186,14 @@
  "Hide video": "Ocultar video",
  "Show video": "Mostrar video",
  "Show:": "Mostrar:",
- "Which lines the list shows. It doesn't change what you hear.": "Qué líneas muestra la lista. No cambia lo que escuchas."
+ "Which lines the list shows. It doesn't change what you hear.": "Qué líneas muestra la lista. No cambia lo que escuchas.",
+ "Starts on a loud sound ({{t}})": "Empieza sobre un sonido fuerte ({{t}})",
+ "Its voice starts over a loud sound in the film. Starting just after it is usually clearer.": "Su voz empieza sobre un sonido fuerte de la película. Suele entenderse mejor si empieza justo después.",
+ "Start at a moment": "Empezar en un momento",
+ "Looking for cuts and sounds in the film…": "Buscando cortes y sonidos en la película…",
+ "No cuts or loud sounds near this line.": "No hay cortes ni sonidos fuertes cerca de esta línea.",
+ "Start the line at this cut ({{t}})": "Empezar la línea en este corte ({{t}})",
+ "Start the line just after this sound ({{t}})": "Empezar la línea justo después de este sonido ({{t}})",
+ "Cut {{t}}": "Corte {{t}}",
+ "Sound {{t}}": "Sonido {{t}}"
 }

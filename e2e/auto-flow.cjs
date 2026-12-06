@@ -31,6 +31,10 @@ function makeClips(dir) {
   const first = path.join(dir, CLIPS[0]);
   execFileSync("ffmpeg", ["-y", "-loglevel", "error",
     "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24", "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000",
+    // A cut every 10 s (a full-frame colour switches on and off) and a short loud sound every 15 s,
+    // so the editor finds moments to offer (cuts and sound hits).
+    "-vf", "drawbox=x=0:y=0:w=iw:h=ih:color=navy:t=fill:enable='lt(mod(t,20),10)'",
+    "-af", "volume='if(lt(mod(t,15),0.3),10,0.3)':eval=frame",
     "-t", "300", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "35", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", first]);
   for (const c of CLIPS.slice(1)) fs.copyFileSync(first, path.join(dir, c));
 }
@@ -279,6 +283,30 @@ async function run() {
       log("approve all:", before, "->", after, "left; below level:", below);
       if (after >= before) throw new Error("Approve all approved nothing");
       if (after !== below) throw new Error(`Lines left to review (${after}) should be exactly those below the level (${below})`);
+    }
+    // Timing to the action (PR 69): cuts and sound hits in the film are offered as places to start a line.
+    {
+      const pidM = projectId.replace("project-", "");
+      for (let t = 0; t < 60; t++) {
+        const m = await page.evaluate(async (id) => (await fetch(`/api/script/${id}/moments`)).json(), pidM);
+        if (m.ready) { log("moments:", m.cutsMs.length, "cuts,", m.hitsMs.length, "sound hits"); if (!m.cutsMs.length || !m.hitsMs.length) throw new Error("No cuts or sound hits found in the test clip"); break; }
+        if (m.failed || t === 59) throw new Error("Looking for cuts and sounds didn't finish");
+        await page.waitForTimeout(1000);
+      }
+      await page.reload();
+      const adCard = page.locator("[data-segment-id]").filter({ has: page.getByTitle("Change the timing of this line") }).first();
+      await adCard.getByTitle("Change the timing of this line").click();
+      const chips = adCard.getByTestId("line-moments");
+      await chips.locator("[data-testid^=moment-]").first().waitFor({ timeout: 20_000 });
+      await feature(chips.locator("xpath=.."), "timing-moments.png");
+      const before = await adCard.getByTitle("Change the timing of this line").innerText();
+      const chip = chips.locator("[data-testid^=moment-]:not([disabled])").first();
+      const label = await chip.innerText();
+      await chip.click();
+      for (let t = 0; t < 20 && (await adCard.getByTitle("Change the timing of this line").innerText()) === before; t++) await page.waitForTimeout(250);
+      const after = await adCard.getByTitle("Change the timing of this line").innerText();
+      log("snap to", label.trim(), ":", before, "->", after);
+      if (after === before && !(await adCard.getByRole("alert").count())) throw new Error("Starting the line at a moment didn't move it or say why");
     }
     // Finalize (owner, Dec 6, 2026): Lock all approved and Fix in the Final export window, then Finalize
     // in the top bar opens +AD and AD only in the Library. Lines Approve all left are approved here

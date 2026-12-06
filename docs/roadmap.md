@@ -1268,11 +1268,17 @@ Subtitle and caption exports (SRT, WebVTT, later TTML/IMSC) checked and shaped t
 
 ### Planned: AD voice-over tightened to the action (owner, Dec 6, 2026)
 Goal: each description is heard right as its action happens, between sound effects and character reactions, not just anywhere in its gap. A plan in three steps, cheapest first:
-1. **See the moments (free, no AI):**
+1. **See the moments (free, no AI). Built in PR 69:** the film is searched once in the background (ffmpeg; `server/services/moments.ts`, kept in the file's metadata). Each description's timing panel shows "Start at a moment" chips: a cut (start there) or a sound hit (start 0.3 s after it). A chip moves the whole line if it fits there, else only its In, through the normal timing rules. A line whose voice starts on a loud sound shows a small amber note. Tunable: `CUT_SCENE_SCORE`, `HIT_JUMP_DB`, `HIT_BELOW_LOUD_DB`. **Next:** markers on the video's progress bar, and thresholds tuned on Sintel and Tears of Steel. Original plan:
    - Find shot changes with ffmpeg (scene detection) and loud sound moments (hits, door slams, music stings) from the original audio.
    - Show both as markers on each line's timeline in the editor.
    - Add a "Snap In to the next cut" or "just after the sound" button.
    - Add a check that flags a description starting over a loud sound effect or inside a reaction (a breath or laugh found by the transcription).
+   - **Stem splitter on upload (owner's idea, Dec 6, 2026):** split the original sound into dialogue and M&E (music and effects) when a video comes in, with an open-source model (Demucs-style source separation; the research job 027 checks which run on a CPU-only server and how long a 5-minute clip and a 2-hour film take).
+     - **Clean dialogue track:** silences between lines are easy to find, so dialogue In/Out times get tighter (better gaps for descriptions, better subtitle timing).
+     - **M&E track:** the moments detector looks for sound hits there instead of in the full mix, so speech no longer hides or fakes a hit.
+     - **Also useful later:** ducking only the dialogue under a description, and an M&E stem for dub and AD deliveries when a client has none.
+     - **Cost and size:** separation is heavy, so it runs as a background job (maybe on a bigger worker, or only on request) and the stems are kept in S3 (private, like the video).
+     - **Decision for the owner when building:** automatic on every upload, or a button per project (money: server time).
 2. **Split long lines (free):** a description with two actions ("She draws her sword. The dragon lands.") can be voiced as two pieces, each placed at its own moment. The words stay as written; only where they are heard changes. The final check makes sure each piece still fits.
 3. **AI sync check (optional, cost shown first, like the AI review score):** send a few frames around a line to a vision model. It answers whether the action is on screen when the voice starts and suggests a better In time. The owner accepts or skips each suggestion; nothing moves by itself.
 - **Netflix rule kept:** don't describe an action before it happens (no spoilers), so snapping suggests times at or after the moment, never before.
