@@ -34,7 +34,7 @@ AI audio description platform. See docs/migration-brief.md for full context.
 - Work on the session branch; open PRs into `main`; the owner merges.
 - After a merge, merge `origin/main` into the branch: no rebase, no force-push.
 - Tests: `TEST_DATABASE_URL=postgres://aiad@localhost:55432/aiad_test npx jest`.
-  Type errors: keep at or below the current baseline (104), never add new ones.
+  Type errors: zero (`npx tsc --noEmit` must pass; CI checks it). Owner decided Dec 6, 2026.
 
 ## Balancing credits: hand off what you can
 - Anything that can be handed to an agent to balance Claude usage is welcome:

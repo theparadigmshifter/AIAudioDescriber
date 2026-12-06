@@ -141,6 +141,23 @@ describe("importing a script into a project", () => {
     expect((out as { error: string }).error).toMatch(/00:01:10,900/);
   });
 
+  it("keeps the lines that fit when the words clearly match, even if most of the script runs on past the end", async () => {
+    const lines = ["You're a jerk, Thom.", "We have to follow our passions.", "Admit you're freaked out by my robot hand.",
+      "I have nightmares about giant claws.", "Whatever, Thom. We're done.", "Robot's memory synced and locked.",
+      "This is pretty freaky.", "Shouldn't you be down there?"];
+    const SRT = lines.map((t, i) => `${i + 1}\n00:00:${String(i * 4 + 1).padStart(2, "0")},000 --> 00:00:${String(i * 4 + 3).padStart(2, "0")},000\n${t}\n`).join("\n");
+    const f = await storage.createFile({
+      filename: "tos.mp4", originalName: "tos.mp4", fileName: "tos.mp4", size: 1, mimeType: "video/mp4",
+      s3Key: "uploads/tos.mp4", s3Url: null, status: "transcribed", processingProgress: 100,
+      // Only the first three lines are on this 12-second clip, and all three are heard.
+      transcript: lines.slice(0, 3).map((t, i) => ({ start: i * 4 + 1, end: i * 4 + 3, text: t, speaker: "SPEAKER_1" })),
+      metadata: { duration: 12 },
+    } as any);
+    await getOrCreateScript(f.id);
+    const out = await importTimedScript(f.id, SRT, { clock: async () => ({ fps: 25, startTimecode: null, durationMs: 12000 }) });
+    expect(out).toMatchObject({ ok: true, lines: 3, offsetMs: 0, leftOut: { before: 0, after: 5 } });
+  });
+
   it("at 23.976, reads a typed timecode the way the script's words agree with", async () => {
     // SRT times 37 s and 60 s after the typed start when read at a flat 24 fps;
     // counted in real 23.976 frames the start lands ~38 s later, before the first line.

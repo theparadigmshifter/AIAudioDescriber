@@ -139,6 +139,6 @@ video"). It now says how many lines fit and that the rest run past the end.
    planned as screenplay ingest S1-S5). A PDF gets "not UTF-8 text", which
    is true but unhelpful.
 6. **MKV is refused** ("not a supported video"); ffmpeg reads it fine.
-7. **Whole-film subtitles on a short clip**: refused when fewer than half
-   their lines land on the clip, even when the words match exactly. A
-   decision for the owner (see the Tears of Steel guide, stress 01).
+7. **Whole-film subtitles on a short clip**: were refused when fewer than
+   half their lines landed on the clip. Owner decided to keep the lines
+   that fit when the words match; built Dec 6 (35 kept, 41 left out).
