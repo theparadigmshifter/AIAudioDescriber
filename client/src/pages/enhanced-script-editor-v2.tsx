@@ -57,6 +57,9 @@ import type { MediaStatus } from "@shared/media-retention";
 import { t as tx } from "@/i18n";
 import { showTime, useClockView } from "@/lib/clock";
 import { TimecodePanel } from "@/components/timecode-panel";
+import { activeJob, cancelJob, followJob, JobStartError, startJob, useAlive } from "@/lib/jobs";
+import type { JobView } from "@shared/jobs";
+import { draftSummary, type DraftAllResult } from "@/lib/draft-summary";
 import { ProjectClockDialog, type ClockInfo } from "@/components/project-clock-dialog";
 import { elapsedClock, exportClock, projectTimecode, type TimeBasis } from "@shared/timecode";
 interface ScriptSegment {
@@ -122,9 +125,8 @@ export default function EnhancedScriptEditorV2() {
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
   const [drafting, setDrafting] = useState(false);
-  /** Draft all: how far along it is (one description per request, so it can show progress and be stopped). */
+  /** Draft all (a job on the server): how far along it is. */
   const [draftProgress, setDraftProgress] = useState<{ done: number; total: number; failed: number } | null>(null);
-  const stopDrafting = useRef(false);
   const [showExportPanel, setShowExportPanel] = useState(false);
   const scriptContainerRef = useRef<HTMLDivElement>(null);
 
@@ -561,8 +563,51 @@ export default function EnhancedScriptEditorV2() {
   };
 
   // Draft every empty description slot with AI (slots with text are left alone).
-  // One slot per request: each is short (a long programme in one request
-  // outlived the web server's time limit), and the bar shows how far along it is.
+  // It runs on the server as a background job: it keeps going if this page is
+  // closed, the bar shows how far along it is, and Stop ends it after the line in progress.
+  const draftJob = useRef<number | null>(null);
+  const alive = useAlive();
+  const [stoppingDraft, setStoppingDraft] = useState(false);
+
+  const followDraft = async (job: JobView) => {
+    draftJob.current = job.id;
+    setDrafting(true);
+    setStoppingDraft(job.cancelRequested);
+    let lastDone = -1;
+    try {
+      const end = await followJob(fileId, job, (j) => {
+        setStoppingDraft(j.cancelRequested);
+        const r = j.result as DraftAllResult | null;
+        // While queued the server has not counted the lines yet: keep the count this page made.
+        setDraftProgress((prev) => j.progressTotal > 0
+          ? { done: j.progressDone, total: j.progressTotal, failed: r?.failed?.length ?? 0 }
+          : prev ?? { done: 0, total: 0, failed: 0 });
+        if (j.progressDone !== lastDone) {
+          lastDone = j.progressDone;
+          queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); // drafts appear as they arrive
+        }
+      }, alive);
+      if (end) toast(draftSummary(end));
+    } catch (error) {
+      toast({ title: tx("Lost track of Draft all"), description: tx("It may still be running on the server. Reopen the project to see it."), variant: 'destructive' });
+    } finally {
+      if (alive()) {
+        draftJob.current = null;
+        setDrafting(false);
+        setStoppingDraft(false);
+        setDraftProgress(null);
+        queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
+      }
+    }
+  };
+
+  // Opening the project while Draft all runs (another tab, or before a reload): show its progress.
+  useEffect(() => {
+    if (!(fileId > 0)) return;
+    activeJob(fileId, "draft_all").then((j) => { if (j && alive() && draftJob.current === null) followDraft(j); }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileId]);
+
   const generateADSegments = async () => {
     const ids = (scriptData?.segments ?? [])
       // Short gaps are folded away and left for the writer; they hold a word or two at most.
@@ -573,60 +618,28 @@ export default function EnhancedScriptEditorV2() {
       return;
     }
     setDrafting(true);
-    stopDrafting.current = false;
-    let drafted = 0, overLength = 0, cost = 0, costKnown = true, done = 0;
-    const errors: string[] = [];
     setDraftProgress({ done: 0, total: ids.length, failed: 0 });
     try {
-      for (const id of ids) {
-        if (stopDrafting.current) break;
-        try {
-          const res = await fetch(`/api/script/${fileId}/generate-ad`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ segmentIds: [id] }),
-          });
-          const out = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            // Not ready (cast or script approval) stops everything; anything else is this slot only.
-            if (res.status === 409 || res.status === 429) throw Object.assign(new Error(out.blockers?.join(' ') || out.error || 'AI drafting is locked'), { stopAll: true });
-            errors.push(friendlyError(out.error || `The server answered ${res.status}`));
-          } else {
-            drafted += out.drafted ?? 0;
-            overLength += out.overLength?.length ?? 0;
-            if (out.failed?.length) errors.push(...out.failed.map((f: { error: string }) => friendlyError(f.error)));
-            if (typeof out.estimatedCostUsd === 'number') cost += out.estimatedCostUsd; else if (out.drafted) costKnown = false;
-          }
-        } catch (e) {
-          if ((e as { stopAll?: boolean }).stopAll) throw e;
-          errors.push(friendlyError(e));
-        }
-        done++;
-        setDraftProgress({ done, total: ids.length, failed: errors.length });
-        queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); // drafts appear as they arrive
-      }
-      const stopped = stopDrafting.current && done < ids.length;
-      toast({
-        title: errors.length ? (drafted ? tx("Drafts done, with some failures") : tx("Drafting failed")) : stopped ? tx("Drafting stopped") : tx("Drafts ready to review"),
-        description:
-          `Drafted ${drafted} of ${ids.length}.` +
-          (stopped ? ` Stopped; ${ids.length - done} left empty.` : '') +
-          (overLength ? ` ${overLength} are too long for their gap and are flagged.` : '') +
-          (drafted && costKnown ? ` Estimated AI cost: $${cost.toFixed(3)}.` : '') +
-          (errors.length ? ` ${errors.length} failed. First problem: ${errors[0]}` : ''),
-        variant: errors.length && !drafted ? 'destructive' : undefined,
-      });
+      const { job } = await startJob(`/api/files/${fileId}/jobs/draft-all`, { segmentIds: ids });
+      await followDraft(job);
     } catch (error) {
+      const body = error instanceof JobStartError ? error.body : {};
+      const blockers = Array.isArray(body.blockers) ? (body.blockers as string[]).join(' ') : '';
       toast({
         title: tx("AI drafting is locked"),
-        description: friendlyError(error, 'Could not draft descriptions.'),
+        description: blockers || friendlyError(error, 'Could not draft descriptions.'),
         variant: 'destructive',
       });
-    } finally {
       setDrafting(false);
       setDraftProgress(null);
-      queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] });
     }
+  };
+
+  const stopDraftAll = async () => {
+    if (draftJob.current === null) return;
+    setStoppingDraft(true);
+    try { await cancelJob(fileId, draftJob.current); }
+    catch (error) { setStoppingDraft(false); toast({ title: tx("Could not stop Draft all"), description: friendlyError(error), variant: 'destructive' }); }
   };
 
   // Export functionality
@@ -968,12 +981,13 @@ export default function EnhancedScriptEditorV2() {
                       {tx("Drafting descriptions:")} {draftProgress.done} {tx("of")} {draftProgress.total}
                       {draftProgress.failed > 0 && <span className="text-red-700"> · {draftProgress.failed} {tx("failed")}</span>}
                     </span>
-                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { stopDrafting.current = true; }}
+                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={stopDraftAll} disabled={stoppingDraft}
                       title={tx("Finish the one in progress, then stop. Drafts made so far are kept.")}>
-                      {tx("Stop")}
+                      {stoppingDraft ? tx("Stopping…") : tx("Stop")}
                     </Button>
                   </div>
-                  <Progress value={(draftProgress.done / draftProgress.total) * 100} className="h-2" aria-label={tx("Drafting progress")} />
+                  <Progress value={draftProgress.total ? (draftProgress.done / draftProgress.total) * 100 : 0} className="h-2" aria-label={tx("Drafting progress")} />
+                  <p className="mt-1.5 text-xs text-purple-800">{tx("This runs on the server: you can close this page and come back.")}</p>
                 </div>
               )}
               {scriptData.segments.map((segment, index) => (
