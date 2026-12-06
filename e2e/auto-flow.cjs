@@ -301,4 +301,9 @@ async function run() {
   }
 }
 
-run().then(() => process.exit(0), (e) => { console.error("[e2e] FAILED:", e.message); process.exit(1); });
+// The persona runs (e2e/persona-session.cjs) reuse the same stand-in AI, clips and app start.
+module.exports = { makeClips, fakeAi, startApp, ROOT, PORT, AI_PORT, BASE, PASSWORD };
+
+if (require.main === module) {
+  run().then(() => process.exit(0), (e) => { console.error("[e2e] FAILED:", e.message); process.exit(1); });
+}
