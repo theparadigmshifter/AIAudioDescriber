@@ -5,7 +5,8 @@ import { t as tx } from "@/i18n";
 /**
  * A Library card's video, with the browser's own play controls. The private
  * (presigned) link is asked for only once the card scrolls into view, and the
- * video loads just enough to show a frame until someone presses play.
+ * video loads just enough to show its very first frame (so a burned-in
+ * timecode can be read) until someone presses play.
  */
 export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; title: string; isAudio: boolean }) {
   const box = useRef<HTMLDivElement>(null);
@@ -56,7 +57,7 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
         </div>
       ) : (
         <video
-          src={`${url}#t=1`}
+          src={`${url}#t=0.001`}
           controls
           preload="metadata"
           playsInline
