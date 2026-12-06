@@ -266,15 +266,38 @@ function useReducedMotion(): boolean {
 }
 
 /** Auto at work: braille cells filling in, what it is doing now, and Stop. */
+/**
+ * Time left, from the pace so far (owner, Dec 6, 2026): shown once a couple of
+ * steps are done, so the first slow step doesn't give a wild guess. Null when
+ * there is no fair guess yet.
+ */
+export function timeLeftMs(job: Pick<JobView, "progressDone" | "progressTotal" | "startedAt" | "createdAt">, now = Date.now()): number | null {
+  const { progressDone: done, progressTotal: total } = job;
+  if (total <= 0 || done < 2 || done >= total) return null;
+  const start = Date.parse(job.startedAt ?? job.createdAt);
+  if (!Number.isFinite(start)) return null;
+  const elapsed = now - start;
+  if (elapsed <= 0) return null;
+  return (elapsed / done) * (total - done);
+}
+
+export function timeLeftText(ms: number | null): string | null {
+  if (ms === null) return null;
+  if (ms < 60_000) return tx("Less than a minute left");
+  return tx("About {{n}} min left", { n: Math.round(ms / 60_000) });
+}
+
 export function AutoProgress({ auto, heading }: { auto: AutoRun; heading?: string }) {
   const reduce = useReducedMotion();
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (!auto.running || reduce) return;
-    const t = setInterval(() => setTick((n) => n + 1), 120);
+    if (!auto.running) return;
+    // The braille cell animates every 120 ms; with reduced motion only the time left refreshes.
+    const t = setInterval(() => setTick((n) => n + 1), reduce ? 5000 : 120);
     return () => clearInterval(t);
   }, [auto.running, reduce]);
   if (!auto.job) return null;
+  const left = auto.job.cancelRequested ? null : timeLeftText(timeLeftMs(auto.job));
 
   const p = autoPhase(auto.job);
   const overall = auto.job.progressTotal > 0 ? auto.job.progressDone / auto.job.progressTotal : 0;
@@ -287,6 +310,7 @@ export function AutoProgress({ auto, heading }: { auto: AutoRun; heading?: strin
   return (
     <div className="rounded-md border border-purple-200 bg-purple-50 dark:bg-purple-950/30 dark:border-purple-800 p-3" data-testid="auto-progress">
       {heading && <p className="text-sm font-semibold text-purple-950 dark:text-purple-50">{heading}</p>}
+      {left && <p className="text-xs text-purple-800 dark:text-purple-200" data-testid="auto-time-left">{left}</p>}
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-purple-900 dark:text-purple-100" role="status" aria-live="polite">{status}</p>
         <Button size="sm" variant="outline" onClick={auto.stop} disabled={auto.job.cancelRequested}>
@@ -316,7 +340,7 @@ export function AutoProgress({ auto, heading }: { auto: AutoRun; heading?: strin
  * says it is ready (every line voiced, AD track built). If Auto stopped or a
  * line couldn't be voiced, the card says so and the person chooses.
  */
-export function LibraryAuto({ fileId, filename, openCast, openDialog }: { fileId: number; filename: string; openCast: () => void; openDialog?: boolean }) {
+export function LibraryAuto({ fileId, filename, openCast, openDialog, onBusy }: { fileId: number; filename: string; openCast: () => void; openDialog?: boolean; onBusy?: (busy: boolean) => void }) {
   const [, navigate] = useLocation();
   const editor = `/enhanced-script-editor/${fileId}`;
   const auto = useAutoRun(fileId, {
@@ -324,6 +348,11 @@ export function LibraryAuto({ fileId, filename, openCast, openDialog }: { fileId
     onReady: (_r, startedHere) => { if (startedHere) navigate(editor); },
   });
   const r = auto.result, ready = auto.ready;
+  // The card's "Open editor" waits while Auto prepares the editor (owner, Dec 6, 2026).
+  const onBusyRef = useRef(onBusy);
+  onBusyRef.current = onBusy;
+  useEffect(() => { onBusyRef.current?.(auto.running); }, [auto.running]);
+  useEffect(() => () => onBusyRef.current?.(false), []);
 
   let body: React.ReactNode;
   if (auto.job) {

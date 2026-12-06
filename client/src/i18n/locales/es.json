@@ -1133,5 +1133,9 @@
  "This uses paid AI: {{cost}} for {{n}} lines, counted in today's AI allowance.": "Esto usa IA de pago: {{cost}} por {{n}} líneas, y cuenta en el límite de IA de hoy.",
  "about US${{n}}": "unos US${{n}}",
  "{{n}} could not be scored; you can run it again.": "{{n}} no se pudieron puntuar; puedes volver a hacerla.",
- "Review": "Revisión"
+ "Review": "Revisión",
+ "Less than a minute left": "Falta menos de un minuto",
+ "About {{n}} min left": "Faltan unos {{n}} min",
+ "Open editor for {{filename}}: waiting while Auto prepares it": "Abrir el editor de {{filename}}: espera mientras Auto lo prepara",
+ "Editor opens when ready": "El editor se abre cuando esté listo"
 }

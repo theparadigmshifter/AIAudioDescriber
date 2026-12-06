@@ -47,6 +47,16 @@ export function LibraryView() {
   const [uploadingScript, setUploadingScript] = useState<number | null>(null);
   // The Cast window opens here, over the Library; closing or saving it stays on this page.
   const [castFor, setCastFor] = useState<number | null>(null);
+  // Projects whose editor Auto is still preparing: their "Open editor" waits.
+  const [preparing, setPreparing] = useState<ReadonlySet<number>>(() => new Set());
+  const setBusy = useCallback((id: number, busy: boolean) => {
+    setPreparing((prev) => {
+      if (prev.has(id) === busy) return prev;
+      const next = new Set(prev);
+      if (busy) next.add(id); else next.delete(id);
+      return next;
+    });
+  }, []);
   const closeCast = useCallback(() => {
     setCastFor(null);
     queryClient.invalidateQueries({ queryKey: ['/api/files'] }); // speaker count on the card
@@ -351,14 +361,24 @@ export function LibraryView() {
               <ProjectAttachments fileId={file.id} attachments={file.metadata?.attachments} />
 
               {/* Actions */}
-              <Link href={`/enhanced-script-editor/${file.id}`}>
-                <Button size="sm" className="w-full" aria-label={tx("Open editor for {{filename}}", { filename: file.filename })}>
-                  <Edit className="w-4 h-4 mr-1" aria-hidden="true" />
-                  {tx("Open editor")}
+              {preparing.has(file.id) ? (
+                // Not a link while Auto prepares the editor: it opens by itself when ready.
+                <Button size="sm" className="w-full" disabled data-testid="open-editor-waiting"
+                  aria-label={tx("Open editor for {{filename}}: waiting while Auto prepares it", { filename: file.filename })}>
+                  <Loader2 className="w-4 h-4 mr-1 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  {tx("Editor opens when ready")}
                 </Button>
-              </Link>
+              ) : (
+                <Link href={`/enhanced-script-editor/${file.id}`}>
+                  <Button size="sm" className="w-full" aria-label={tx("Open editor for {{filename}}", { filename: file.filename })}>
+                    <Edit className="w-4 h-4 mr-1" aria-hidden="true" />
+                    {tx("Open editor")}
+                  </Button>
+                </Link>
+              )}
               {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
-                <LibraryAuto fileId={file.id} filename={file.filename} openCast={() => setCastFor(file.id)} openDialog={autoFor === file.id} />
+                <LibraryAuto fileId={file.id} filename={file.filename} openCast={() => setCastFor(file.id)} openDialog={autoFor === file.id}
+                  onBusy={(busy) => setBusy(file.id, busy)} />
               )}
               <div className="flex gap-2">
                 {['transcribed', 'speakers_detected', 'speakers_validated', 'completed'].includes(file.status) && (
