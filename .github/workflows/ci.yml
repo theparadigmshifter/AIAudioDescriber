@@ -1,0 +1,52 @@
+# Checks every pull request (and every change to main) before the owner merges:
+# type errors, the full test suite against a real Postgres, and the production build.
+# Uses no secrets: tests never touch the real S3 bucket or the paid AI services.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: aiad
+          POSTGRES_DB: aiad_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U aiad"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://aiad@localhost:55432/aiad_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install ffmpeg (video tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install packages
+        run: npm ci
+      - name: Type check (must stay at zero errors)
+        run: npx tsc --noEmit
+      - name: Tests
+        run: npx jest --ci
+      - name: Production build
+        run: npm run build

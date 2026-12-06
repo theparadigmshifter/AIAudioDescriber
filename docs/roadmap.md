@@ -75,7 +75,7 @@ An outside read-only audit of `main` (revision 745e10d, Dec 6) rated the app a s
 - **Exports have no final check:** script, package and VO exports don't require approved/locked lines; the VO package uses the newest take or renders missing ones.
 - **Single-server assumptions:** login throttle in memory; AD track and peaks cached on local disk; peaks read the whole decoded audio into memory.
 
-**H1: Stabilise (first; about 2–3 sessions, moderate usage)**
+**H1: Stabilise: done Dec 6, 2026** (one session). Daily AI limits start at $2 per tester, $3 per project (testers only) and $25 app-wide; the owner can change them with the `AI_DAILY_LIMIT_USD_*` settings. Transcription is recorded in the ledger and checked before a manual re-run; uploads are already capped by length and storage.
 1. **Retire legacy code** after checking nothing uses it: the fake `/process` route, old editor page, `/api/generateAD`, `/api/suggestions/*`, old analysis/OCR/media-processor paths. One upload→transcribe pipeline, one AI drafting pipeline (gap-describer), one review system, one export pipeline.
 2. **Type errors to zero**: fix what remains after (1). Then `npm run build` runs the type check, and the CLAUDE.md rule changes from "keep at or below 104" to "zero" (owner to approve the rule change).
 3. **Fix the Netflix AD save** and make save failures visible.
