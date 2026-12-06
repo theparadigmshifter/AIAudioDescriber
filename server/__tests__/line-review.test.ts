@@ -39,7 +39,8 @@ describe("line review rules", () => {
   });
   test("changing an approved line's words sends it back to review", () => {
     expect(statusAfterEdit("approved", line, { description: "B" })).toBe("needs_review");
-    expect(statusAfterEdit("approved", line, { emotion: "sad" })).toBe("approved");
+    expect(statusAfterEdit("approved", line, { emotion: "sad" })).toBe("needs_review");
+    expect(statusAfterEdit("approved", line, { description: line.description })).toBe("approved");
     expect(statusAfterEdit("draft", line, { description: "B" })).toBe("draft");
   });
   test("status rules", () => {
@@ -111,5 +112,21 @@ describe("line review routes", () => {
     // A comment from another project can't be reached through this one.
     const other = await newSlot();
     await ana.post(`/api/script/${other.fileId}/comments/${added.body.comments[0].id}/resolve`).send({}).expect(404);
+  });
+});
+
+describe("back to review when the take or timing changes (owner decision, Dec 6 2026)", () => {
+  const { reviewAgain, takeDiffers } = require("@shared/line-review");
+  test("only an approved line goes back", () => {
+    expect(reviewAgain("approved")).toBe("needs_review");
+    expect(reviewAgain("locked")).toBe("locked");
+    expect(reviewAgain("draft")).toBe("draft");
+  });
+  test("a replay of the same take is not a change; another voice or speed is", () => {
+    const t = { text: "A door opens.", spokenText: "A door opens.", voice: "af_heart", speedMilli: 1000 };
+    expect(takeDiffers(undefined, t)).toBe(false);
+    expect(takeDiffers(t, { ...t })).toBe(false);
+    expect(takeDiffers(t, { ...t, voice: "am_adam" })).toBe(true);
+    expect(takeDiffers(t, { ...t, speedMilli: 1100 })).toBe(true);
   });
 });

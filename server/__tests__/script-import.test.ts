@@ -24,7 +24,7 @@ describe("reading a timed script", () => {
     expect(cues.map((c) => [c.speaker, c.text])).toEqual([
       ["Pastor", "Let's pray."],
       ["Female VO", "Join us next week, same time."],
-      [null, "Amen."],
+      ["Female VO", "Amen."],
     ]);
     expect(cues[0].start).toMatchObject({ h: 0, m: 28, s: 12, f: 6, dropFrame: true, ms: false });
   });
@@ -89,7 +89,7 @@ describe("importing a script into a project", () => {
     expect(out).toMatchObject({ ok: true, lines: 3, offsetFrom: "video", speakers: ["Pastor", "Female VO"] });
     const dialog = (await getOrCreateScript(id))!.filter((r) => r.type === "dialog");
     expect(dialog.map((r) => [r.speaker, r.originalText])).toEqual([
-      ["Pastor", "Let's pray."], ["Female VO", "Join us next week, same time."], [null, "Amen."],
+      ["Pastor", "Let's pray."], ["Female VO", "Join us next week, same time."], ["Female VO", "Amen."],
     ]);
     expect(dialog[0].startMs).toBeGreaterThan(3150);
     expect(dialog[0].startMs).toBeLessThan(3250);
@@ -215,3 +215,17 @@ describe("finding where the video starts from its words", () => {
     expect((out as { startTimecode: string }).startTimecode).toMatch(/^00;28;0[89];/);
   });
 });
+
+describe("speaker carry-forward (owner decision, Dec 6 2026)", () => {
+  const { parseTimedScript } = require("@shared/script-import");
+  test("an unnamed caption takes the last name; a dash caption stays unnamed and ends the run", () => {
+    const srt = [
+      "1", "00:00:01,000 --> 00:00:02,000", "BOB: Hello there.", "",
+      "2", "00:00:02,500 --> 00:00:03,500", "How are you?", "",
+      "3", "00:00:04,000 --> 00:00:05,000", "- Fine. - Good.", "",
+      "4", "00:00:05,500 --> 00:00:06,500", "Anyway.", "",
+    ].join("\n");
+    expect(parseTimedScript(srt).map((c: any) => c.speaker)).toEqual(["BOB", "BOB", null, null]);
+  });
+});
+

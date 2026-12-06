@@ -85,7 +85,21 @@ export function parseTimedScript(content: string): ScriptCue[] {
     const text = block.join(" ");
     if (text) cues.push({ start, end, speaker, text });
   }
-  return cues;
+  return carrySpeakers(cues);
+}
+
+/**
+ * A caption with no name is said by the last person named (owner decision,
+ * Dec 6 2026), except a caption with dialogue dashes ("- Yes. - No."), which
+ * holds two people and keeps no name. Only names the file itself gives.
+ */
+export function carrySpeakers(cues: ScriptCue[]): ScriptCue[] {
+  let last: string | null = null;
+  return cues.map((c) => {
+    if (c.speaker) { last = c.speaker; return c; }
+    if (/^\s*-/.test(c.text)) { last = null; return c; }
+    return last ? { ...c, speaker: last } : c;
+  });
 }
 
 /** How fast the video's frames really run (for turning frame counts into time). */

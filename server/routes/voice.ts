@@ -3,6 +3,7 @@ import { getOrCreateScript } from "../services/script-store";
 import { getEngine, renderLine } from "../services/tts";
 import { storage } from "../storage";
 import { applyPronunciations } from "@shared/pronunciation";
+import { asLineStatus, reviewAgain, takeDiffers } from "@shared/line-review";
 import type { Request } from "express";
 import { buildVoPackage, placeLines, type VoLine } from "../services/vo-package";
 import { saveAdTrack, adTrackInfo, adTrackFile, programPeaks } from "../services/ad-track";
@@ -46,11 +47,17 @@ voiceRouter.post("/script/:fileId/segments/:segmentId/listen", async (req, res) 
     // The written text is never changed; only what the voice reads.
     const spoken = await spokenFor(req, text);
     const line = await renderLine(spoken, { gapMs: slot.endMs - slot.startMs, voice, baseSpeed });
+    const [previous] = await storage.listTakes(segmentId, 1);
     const take = await storage.createTake({
       fileId, segmentId, userId: userOf(req), text, spokenText: spoken, engine: line.engine, voice: line.voice,
       baseSpeedMilli: Math.round(line.baseSpeed * 1000), speedMilli: Math.round(line.speed * line.stretch * 1000),
       durationMs: line.durationMs, availableMs: line.availableMs, fits: line.fits,
     });
+    // An Approved line now renders with a different-sounding take: it needs review again (owner decision, Dec 6 2026).
+    const status = asLineStatus(slot.reviewStatus);
+    if (reviewAgain(status) !== status && takeDiffers(previous, take)) {
+      await storage.updateScriptSegment(segmentId, { reviewStatus: reviewAgain(status), statusAt: new Date() });
+    }
     res.set({
       "Content-Type": "audio/wav",
       "Cache-Control": "no-store",
