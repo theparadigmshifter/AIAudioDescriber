@@ -51,9 +51,13 @@ AI audio description platform. See docs/migration-brief.md for full context.
   The OpenAI agent never gets testers' data, client media, keys or emails,
   and is never connected to AWS, Neon, GitHub, payment or email tools.
 - Anything the owner can do by hand is welcome too, especially post-production
-  (mixing, rendering voice-over takes in ElevenLabs, assembling video, uploads
+  (mixing, rendering voice-over takes, assembling video, uploads
   to Drive). Give clear step-by-step instructions and paste-ready text.
 - ElevenLabs and OpenAI calls spend the owner's credits: no unnecessary ones.
+- ElevenLabs is on hold (owner, Dec 6, 2026): don't use the ElevenLabs
+  account (no calls, no voice-over takes, no steps that send the owner there)
+  until the owner decides between the independent run and the CaptionLabs
+  contract. Use Kokoro (in the app) for voice-overs meanwhile.
 - Slack posts appear under the owner's name: start them with "🤖 Claude:".
 
 ## Voice-overs
