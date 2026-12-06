@@ -1253,6 +1253,30 @@ In this order (the first two block real review work on a phone):
    - **AD only** in the player's captions menu (descriptions without the dialogue).
    - **Brand stripe** stays on top while a page scrolls (the editor header now sits just under it instead of covering it).
    - **Next:** a sound choice right by the editor's player (Original / +AD / AD only, like the Library), if the "Show:" label isn't enough in the beta.
+10. **Captions timed to the voice-over (owner, Dec 6, 2026, after watching Sintel with +AD on an iPhone; built in PR 68):**
+   - The Library player has the editor's caption choices (Dialogue, Dialogue + AD, AD only) in its own captions menu, whichever sound is chosen (Original, +AD, AD only), full screen too.
+   - A description's caption lasts as long as its voice-over (the take the AD track plays), not the whole slot, on every player. A line with no voice yet keeps its slot. With Dialogue + AD, dialogue under a description comes back as soon as the voice ends.
+   - One set of rules for both players (`shared/captions.ts`); the Library reads them as WebVTT from `/api/script/:id/captions.vtt?mode=dialogue|all|ad`.
+
+### Planned: subtitle exports by spec (owner, Dec 6, 2026; Netflix first)
+Subtitle and caption exports (SRT, WebVTT, later TTML/IMSC) checked and shaped to a chosen spec, like the AD spec profiles:
+- **Netflix English first** (Timed Text Style Guide + Subtitle Timing Guidelines). Numbers from a first look, to confirm against the official English pages before building: at most 42 characters per line, at most 2 lines (one line unless it doesn't fit), minimum duration 5/6 s (20 frames at 24 fps), maximum about 7 s, reading speed limit per audience (adult vs children; other Netflix languages use 17 and 13 characters per second), a minimum gap between events in frames, and timing around shot changes (end 2 frames before a cut, or at least 0.5 s after it).
+- **Then other popular specs:** BBC subtitle guidelines, FCC / DCMP captioning (US broadcast and education), and a "web" profile (WCAG 2.2 captions).
+- **What it does:** an export window with the spec chosen, a check list like the Final export one (lines too long, too fast, too short, too close), one-click fixes that only re-time or re-break lines (never rewrite words without asking), and the spec named in the file's notes.
+- **Delegation:** the OpenAI agent reads the official guides and returns a table of rules per spec with links (no client data); Claude reviews it and turns it into one profile table in `shared/`, like `server/services/netflix-ad-standards.ts`.
+- **Decision for the owner when building:** which specs after Netflix, and whether captions for viewers who are deaf or hard of hearing (sound cues like [door slams]) come in the same PR.
+
+### Planned: AD voice-over tightened to the action (owner, Dec 6, 2026)
+Goal: each description is heard right as its action happens, between sound effects and character reactions, not just anywhere in its gap. A plan in three steps, cheapest first:
+1. **See the moments (free, no AI):**
+   - Find shot changes with ffmpeg (scene detection) and loud sound moments (hits, door slams, music stings) from the original audio.
+   - Show both as markers on each line's timeline in the editor.
+   - Add a "Snap In to the next cut" or "just after the sound" button.
+   - Add a check that flags a description starting over a loud sound effect or inside a reaction (a breath or laugh found by the transcription).
+2. **Split long lines (free):** a description with two actions ("She draws her sword. The dragon lands.") can be voiced as two pieces, each placed at its own moment. The words stay as written; only where they are heard changes. The final check makes sure each piece still fits.
+3. **AI sync check (optional, cost shown first, like the AI review score):** send a few frames around a line to a vision model. It answers whether the action is on screen when the voice starts and suggests a better In time. The owner accepts or skips each suggestion; nothing moves by itself.
+- **Netflix rule kept:** don't describe an action before it happens (no spoilers), so snapping suggests times at or after the moment, never before.
+- **Delegation:** a short OpenAI agent research job on open-source shot and sound-event detection (PySceneDetect, ffmpeg scdet, audio onset detection) and how professional AD writers time lines. Then Claude builds step 1.
 
 ### Screen sizes and mobile (planned Dec 5, 2026)
 - **Step 1 (done):** a drag bar between the script and the video (remembered per browser, double-click resets, arrow keys work). The toolbar toggles moved into a Settings menu, the SRT and JSON exports into a More exports menu, and line buttons wrap instead of being cut off.

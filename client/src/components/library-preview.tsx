@@ -3,6 +3,13 @@ import { FileAudio, Loader2, VideoOff } from "lucide-react";
 
 import { t as tx } from "@/i18n";
 import { LibrarySound } from "./library-sound";
+
+// Labels are read as the menu is drawn, in the app's language.
+const CAPTIONS = [
+  { mode: "dialogue", label: () => tx("Dialogue") },
+  { mode: "all", label: () => tx("Dialogue + AD") },
+  { mode: "ad", label: () => tx("AD only") },
+] as const;
 /**
  * A Library card's video, with the browser's own play controls. The private
  * (presigned) link is asked for only once the card scrolls into view, and the
@@ -15,6 +22,8 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
   const [url, setUrl] = useState<string | null | undefined>(undefined); // undefined: not asked yet; null: no video
   const [failed, setFailed] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
+  // Fresh captions each time the page opens (they follow the script and its takes).
+  const [opened] = useState(() => Date.now());
 
   useEffect(() => {
     const el = box.current;
@@ -69,7 +78,14 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
           className="h-full w-full object-contain"
           aria-label={tx("Preview of {{title}}", { title })}
           onError={() => setFailed(true)}
-        />
+        >
+          {/* Captions (owner, Dec 6, 2026): the same choices as the editor's video, whatever the
+              sound (Original, +AD, AD only), in the player's own captions menu, full screen too.
+              Descriptions last as long as their voice-over. */}
+          {CAPTIONS.map((c) => (
+            <track key={c.mode} kind="subtitles" label={c.label()} src={`/api/script/${fileId}/captions.vtt?mode=${c.mode}&v=${opened}`} />
+          ))}
+        </video>
       )}
     </div>
     {playable && <LibrarySound fileId={fileId} videoRef={video} />}

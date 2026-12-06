@@ -6,7 +6,8 @@ import { getOrCreateScript, saveSegmentEdit, LockedLineError } from "../services
 import { inS3 } from "../services/media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
-import { currentTakeOf, reusableTake } from "../services/take-audio";
+import { currentTakeOf, reusableTake, trackTakeOf } from "../services/take-audio";
+import { buildCaptionsVtt, captionCues, CAPTION_MODES, type CaptionMode } from "@shared/captions";
 import { applyPronunciations } from "@shared/pronunciation";
 import { scoreScript } from "../services/line-score";
 
@@ -24,6 +25,34 @@ async function playbackUrl(file: { s3Key: string | null; fileName: string | null
 }
 
 // Get script segments for a file
+/**
+ * Captions for a player's track menu (owner, Dec 6, 2026), as WebVTT:
+ * mode=dialogue | all (dialogue + AD) | ad. Descriptions last as long as their
+ * voice-over in the AD track. Times count from the video's first frame.
+ */
+router.get("/script/:fileId/captions.vtt", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const mode = String(req.query.mode ?? "all") as CaptionMode;
+    if (!CAPTION_MODES.includes(mode)) return res.status(400).json({ error: 'Use mode "dialogue", "all" or "ad".' });
+    const file = await storage.getFile(fileId);
+    const rows = file ? await getOrCreateScript(fileId) : null;
+    if (!file || rows === null) return res.status(404).json({ error: "File not found" });
+    const takesBySegment = new Map<number, VoiceTake[]>();
+    for (const t of await storage.listFileTakes(fileId)) {
+      takesBySegment.set(t.segmentId, [...(takesBySegment.get(t.segmentId) ?? []), t]); // newest first
+    }
+    const cues = captionCues(rows.map((r) => ({
+      startMs: r.startMs, endMs: r.endMs, type: r.type, text: r.originalText, description: r.description,
+      voiceMs: r.type === "ad" ? trackTakeOf(r, takesBySegment.get(r.id) ?? [])?.durationMs ?? null : null,
+    })), mode);
+    res.type("text/vtt").set("Cache-Control", "no-store").send(buildCaptionsVtt(cues));
+  } catch (error) {
+    console.error("Captions error:", error);
+    res.status(500).json({ error: "Could not make the captions" });
+  }
+});
+
 router.get("/script/:fileId", async (req, res) => {
   try {
     const fileId = parseInt(req.params.fileId);
@@ -51,6 +80,8 @@ router.get("/script/:fileId", async (req, res) => {
       return {
         ...toEditorSegment(r), openComments: openComments[r.id] ?? 0,
         takeCount: takes.length, currentTake: current ? takes.length - takes.indexOf(current) : null,
+        // How long the AD track's voice-over for this line lasts: captions end with it.
+        voiceMs: r.type === "ad" ? trackTakeOf(r, takes)?.durationMs ?? null : null,
         playTakeId: r.type === "ad" && r.description.trim()
           ? reusableTake(r, takes, r.description, applyPronunciations(r.description, sayAs))?.id ?? null
           : null,

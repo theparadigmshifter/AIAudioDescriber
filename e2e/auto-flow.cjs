@@ -388,6 +388,24 @@ async function run() {
     const tosCard = page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first();
     if (await tosCard.locator("video").count()) {
       await tosCard.getByTestId("library-sound").waitFor({ timeout: 30_000 });
+      // Captions on the card's player (owner, Dec 6, 2026): the editor's choices, in the player's own menu.
+      const tracks = await tosCard.locator("video track").evaluateAll((ts) => ts.map((t) => t.label));
+      log("library captions:", tracks.join(", "));
+      if (tracks.join("|") !== "Dialogue|Dialogue + AD|AD only") throw new Error(`The Library player's captions are ${tracks}`);
+      const adVtt = await page.evaluate(async (src) => (await fetch(src)).text(), await tosCard.locator("video track").nth(2).getAttribute("src"));
+      const firstCue = /(\d\d):(\d\d):(\d\d)\.(\d{3}) --> (\d\d):(\d\d):(\d\d)\.(\d{3})\n(\[.+\])/.exec(adVtt);
+      if (!adVtt.startsWith("WEBVTT") || !firstCue) throw new Error("The AD only captions have no descriptions");
+      log("library AD caption:", firstCue[0].replace("\n", " "));
+      try {
+        const at = (+firstCue[1]) * 3600 + (+firstCue[2]) * 60 + (+firstCue[3]) + (+firstCue[4]) / 1000 + 0.3;
+        await tosCard.locator("video").evaluate(async (v, t) => {
+          [...v.textTracks].forEach((tt, i) => { tt.mode = i === 2 ? "showing" : "disabled"; });
+          v.currentTime = t;
+          await new Promise((r) => setTimeout(r, 1500));
+        }, at);
+        await feature(tosCard.locator("video"), "library-captions-ad-only.png");
+        await tosCard.locator("video").evaluate((v) => { [...v.textTracks].forEach((tt) => { tt.mode = "disabled"; }); v.currentTime = 0; });
+      } catch (e) { log("no close-up", "library-captions", e.message); }
       if (!finalized) {
         if (!(await tosCard.getByTestId("library-sound-with_ad").isDisabled())) throw new Error("+AD should be off until the project is finalized");
         await tosCard.getByTestId("library-sound-not-ready").waitFor({ timeout: 10_000 });
