@@ -1003,5 +1003,22 @@
  "unknown (this AI model has no price on file)": "desconocido (este modelo de IA no tiene precio registrado)",
  "{{n}} couldn't be drafted.": "{{n}} no se pudieron redactar.",
  "{{n}} of {{total}} gaps drafted.": "{{n}} de {{total}} espacios redactados.",
- "{{n}} too long for their gap: flagged for you.": "{{n}} demasiado largas para su espacio: marcadas para ti."
+ "{{n}} too long for their gap: flagged for you.": "{{n}} demasiado largas para su espacio: marcadas para ti.",
+ "1 attachment": "1 archivo adjunto",
+ "{{n}} attachments": "{{n}} archivos adjuntos",
+ "Choose which video each file goes with.": "Elige con qué video va cada archivo.",
+ "Could not remove the attachment": "No se pudo quitar el archivo adjunto",
+ "In your library. Its captions are its transcript (no paid transcription), so the cast is ready to check.": "En tu biblioteca. Sus subtítulos son su transcripción (sin transcripción de pago), así que el reparto está listo para revisar.",
+ "In your library. Its captions need the video's start timecode: use Finish script import on its card.": "En tu biblioteca. Sus subtítulos necesitan el timecode de inicio del video: usa Terminar de importar el guion en su tarjeta.",
+ "Keep with": "Guardar con",
+ "Kept with the project.": "Guardado con el proyecto.",
+ "Not read by NarrateCue yet: kept with the project as an attachment": "NarrateCue aún no lo lee: se guarda con el proyecto como archivo adjunto",
+ "Remove {{name}} from this project?": "¿Quitar {{name}} de este proyecto?",
+ "Screenplays will help the AI describe scenes soon.": "Pronto los guiones ayudarán a la IA a describir las escenas.",
+ "Text without timecodes: kept with the project as an attachment": "Texto sin timecodes: se guarda con el proyecto como archivo adjunto",
+ "Too large to keep with the project (200 MB at most)": "Demasiado grande para guardarlo con el proyecto (200 MB como máximo)",
+ "Transcribe instead": "Transcribir en su lugar",
+ "Waiting for the start timecode (Finish script import on the video's card).": "Esperando el timecode de inicio (Terminar de importar el guion, en la tarjeta del video).",
+ "WebVTT captions, {{n}}+ timed lines": "Subtítulos WebVTT, {{n}}+ líneas con tiempo",
+ "{{n}} video(s) uploaded. Each one says what happens next.": "{{n}} video(s) subido(s). Cada uno dice qué sigue."
 }

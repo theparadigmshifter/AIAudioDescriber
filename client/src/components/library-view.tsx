@@ -18,6 +18,7 @@ import type { MediaStatus } from "@shared/media-retention";
 import { t as tx } from "@/i18n";
 import { elapsedClock } from "@shared/timecode";
 import { ProjectClockDialog } from "@/components/project-clock-dialog";
+import { ProjectAttachments, type AttachmentInfo } from "@/components/project-attachments";
 interface LibraryFile {
   id: number;
   filename: string;
@@ -31,7 +32,7 @@ interface LibraryFile {
   startTimecode?: string | null;
   frameRate?: string | null;
   timecodeSource?: string | null;
-  metadata?: { duration?: number; transcribeError?: string; language?: string | null; transcribedWith?: string; demo?: { demo: string; credit: string; usOnly: boolean } };
+  metadata?: { duration?: number; transcribeError?: string; language?: string | null; transcribedWith?: string; attachments?: AttachmentInfo[]; demo?: { demo: string; credit: string; usOnly: boolean } };
   createdAt: string;
   media?: MediaStatus;
   ownerName?: string; // only in the owner's view: whose project it is
@@ -317,7 +318,7 @@ export function LibraryView() {
               )}
 
               {/* A script that came with the video and couldn't place itself yet */}
-              {(file.metadata as any)?.pendingScript && file.status !== 'transcribing' && file.status !== 'uploaded' && (
+              {(file.metadata as any)?.pendingScript && file.status !== 'transcribing' && (
                 <div className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900" role="status">
                   <p>{tx("{{name}} is waiting: it needs the video's start timecode.", { name: (file.metadata as any).pendingScript.name ?? tx("The script") })}</p>
                   <Button
@@ -332,8 +333,21 @@ export function LibraryView() {
                   >
                     {tx("Finish script import")}
                   </Button>
+                  {file.status === 'uploaded' && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="mt-2 ml-2 h-7"
+                      onClick={() => retryTranscription.mutate(file.id)}
+                      disabled={retryTranscription.isPending}
+                    >
+                      {tx("Transcribe instead")}
+                    </Button>
+                  )}
                 </div>
               )}
+
+              <ProjectAttachments fileId={file.id} attachments={file.metadata?.attachments} />
 
               {/* Actions */}
               <Link href={`/enhanced-script-editor/${file.id}`}>
@@ -458,7 +472,7 @@ export function LibraryView() {
       <Input
         ref={fileInputRef}
         type="file"
-        accept=".txt,.srt"
+        accept=".txt,.srt,.vtt"
         onChange={handleFileSelect}
         className="hidden"
       />

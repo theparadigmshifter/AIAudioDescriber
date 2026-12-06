@@ -115,13 +115,18 @@ export async function deleteFile(key: string): Promise<void> {
   }
 }
 
-export async function getFileUrl(key: string, expiresIn = 3600): Promise<string> {
+export async function getFileUrl(key: string, expiresIn = 3600, downloadAs?: string): Promise<string> {
   try {
     const url = await getSignedUrl(
       s3Client,
       new GetObjectCommand({
         Bucket: BUCKET_NAME,
         Key: key,
+        // A download (never shown in the browser), under its own name.
+        ...(downloadAs ? {
+          ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(downloadAs)}`,
+          ResponseContentType: "application/octet-stream",
+        } : {}),
       }),
       { expiresIn }
     );

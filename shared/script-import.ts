@@ -55,7 +55,34 @@ function looksLikeSpeaker(line: string): boolean {
 }
 
 /** Every timed cue in the file. An empty list means the file has no timecodes. */
+/**
+ * WebVTT read as SRT: the header, NOTE/STYLE/REGION blocks and cue settings
+ * ("align:start") are dropped, short times (01:02.500) get their hours, and
+ * a voice tag (<v Maya>Hi.) becomes "Maya: Hi.". Other tags are removed.
+ */
+export function vttToSrtText(content: string): string {
+  const out: string[] = [];
+  const blocks = content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split(/\n{2,}/);
+  const time = (t: string) => (/^\d{1,2}:\d{2}\.\d{3}$/.test(t) ? `00:${t}` : t);
+  for (const block of blocks) {
+    const lines = block.split("\n");
+    if (/^(WEBVTT|NOTE|STYLE|REGION)\b/.test(lines[0].trim())) continue;
+    const at = lines.findIndex((l) => l.includes("-->"));
+    if (at < 0) continue;
+    const m = lines[at].trim().match(/^(\S+)\s+-->\s+(\S+)/);
+    if (!m) continue;
+    out.push(`${time(m[1])} --> ${time(m[2])}`);
+    for (const l of lines.slice(at + 1)) {
+      const voiced = l.replace(/^<v(?:\.[^\s>]*)?\s+([^>]+)>/, "$1: ");
+      out.push(voiced.replace(/<[^>]+>/g, "").trim());
+    }
+    out.push("");
+  }
+  return out.join("\n");
+}
+
 export function parseTimedScript(content: string): ScriptCue[] {
+  if (/^\uFEFF?WEBVTT/.test(content)) content = vttToSrtText(content);
   const lines = content.replace(/^﻿/, "").split(/\r?\n/);
   const cues: ScriptCue[] = [];
   let i = 0;

@@ -8,6 +8,7 @@ import path from "path";
 import fs from "fs";
 import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
+import { addAttachment, attachmentSource, attachmentsOf, AttachmentError, MAX_ATTACHMENT_BYTES, removeAttachment } from "../services/attachments";
 import { MAX_MEDIA_SECONDS, STORAGE_ALLOWANCE_BYTES, storageUsedBy } from "@shared/limits";
 import { addDemoProjects, DemoError } from "../services/demo-projects";
 import { probeDurationSec } from "../services/duration";
@@ -223,6 +224,46 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       console.error("Library upload error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
+  });
+
+  // Attachments: files that come with the video but aren't read (yet), kept with the project.
+  const attachUpload = uploader(MAX_ATTACHMENT_BYTES + 1);
+  app.post("/api/files/:id/attachments", attachUpload.single("file"), async (req: MulterRequest, res: Response) => {
+    const sent = req.file;
+    const file = await storage.getFile(parseInt(req.params.id));
+    if (!file) { discardUpload(sent); return res.status(404).json({ error: "File not found" }); }
+    if (!sent) return res.status(400).json({ error: "No file provided" });
+    try {
+      const viewer = viewerOf(req) ?? { userId: null, owner: true };
+      const added = await addAttachment(file, sent.path, sent.originalname, viewer);
+      res.status(201).json({ id: added.id, name: added.name, size: added.size, addedAt: added.addedAt });
+    } catch (e) {
+      if (e instanceof AttachmentError) return res.status(e.status).json({ error: e.message });
+      throw e;
+    }
+  });
+
+  app.get("/api/files/:id/attachments", async (req: Request, res: Response) => {
+    const file = await storage.getFile(parseInt(req.params.id));
+    if (!file) return res.status(404).json({ error: "File not found" });
+    res.json(attachmentsOf(file).map(({ key: _key, ...a }) => a));
+  });
+
+  app.get("/api/files/:id/attachments/:aid", async (req: Request, res: Response) => {
+    const file = await storage.getFile(parseInt(req.params.id));
+    const a = file ? attachmentsOf(file).find((x) => x.id === req.params.aid) : undefined;
+    if (!a) return res.status(404).json({ error: "Not found" });
+    const from = await attachmentSource(a);
+    if (!from) return res.status(404).json({ error: "This file is no longer stored." });
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    if ("url" in from) return res.redirect(302, from.url);
+    res.download(from.path, a.name, { headers: { "Content-Type": "application/octet-stream" } });
+  });
+
+  app.delete("/api/files/:id/attachments/:aid", async (req: Request, res: Response) => {
+    const file = await storage.getFile(parseInt(req.params.id));
+    if (!file || !(await removeAttachment(file, req.params.aid))) return res.status(404).json({ error: "Not found" });
+    res.json({ ok: true });
   });
 
   // Demo projects: three short films with their dialogue and cast, for anyone to try the app.

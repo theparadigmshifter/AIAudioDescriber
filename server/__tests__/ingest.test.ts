@@ -10,7 +10,7 @@ describe("sorting dropped files", () => {
     expect(classify({ name: "gamb.srt", size: 1, head: SRT })).toMatchObject({ role: "captions", cues: 2 });
     expect(classify({ name: "Script Pages The Gambit.pdf", size: 1 }).role).toBe("screenplay");
     expect(classify({ name: "notes.txt", size: 1, head: "Call Bob about the mix." }).role).toBe("unknown");
-    expect(classify({ name: "gamb.vtt", size: 1, head: "WEBVTT\n\n00:00.000 --> 00:01.000\nHi" }).role).toBe("unknown");
+    expect(classify({ name: "gamb.vtt", size: 1, head: "WEBVTT\n\n00:00.000 --> 00:01.000\nHi" })).toMatchObject({ role: "captions", why: "vtt", cues: 1 });
     expect(classify({ name: "cover.jpg", size: 1 }).role).toBe("unknown");
   });
 
