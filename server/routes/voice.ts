@@ -270,6 +270,28 @@ voiceRouter.get("/files/:fileId/program-peaks", async (req, res) => {
   }
 });
 
+// A take's audio at an address of its own (playback speed, owner, Dec 6, 2026). A take
+// never changes once made, so the browser may keep it: Play and the lines fetched ahead
+// come from the device. "private" and Vary: Cookie keep it to this signed-in person.
+voiceRouter.get("/script/:fileId/takes/:takeId/audio", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const takeId = parseInt(req.params.takeId);
+    const etag = `"take-${takeId}"`;
+    const take = Number.isFinite(takeId) ? await storage.getTake(takeId) : undefined;
+    if (!take || take.fileId !== fileId) return res.status(404).json({ error: "Take not found" });
+    res.set({ "Cache-Control": "private, max-age=31536000, immutable", ETag: etag, Vary: "Cookie" });
+    if (req.headers["if-none-match"] === etag) return res.status(304).end();
+    const segment = await storage.getScriptSegment(take.segmentId);
+    const wav = await takeAudio(take, segment ? segment.endMs - segment.startMs : undefined, true);
+    res.set({ "Content-Type": "audio/wav", "X-Duration-Ms": String(take.durationMs) });
+    res.send(wav);
+  } catch (error) {
+    console.error("[voice] Take audio failed:", error);
+    res.status(500).json({ error: "Could not load this take" });
+  }
+});
+
 // Plays a take again: the same words, voice and speed give the same audio.
 voiceRouter.post("/script/:fileId/takes/:takeId/play", async (req, res) => {
   try {

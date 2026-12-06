@@ -6,7 +6,8 @@ import { getOrCreateScript, saveSegmentEdit, LockedLineError } from "../services
 import { inS3 } from "../services/media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
-import { currentTakeOf } from "../services/take-audio";
+import { currentTakeOf, reusableTake } from "../services/take-audio";
+import { applyPronunciations } from "@shared/pronunciation";
 import { scoreScript } from "../services/line-score";
 
 const router = Router();
@@ -40,6 +41,9 @@ router.get("/script/:fileId", async (req, res) => {
       list.push(t); // newest first
       takesBySegment.set(t.segmentId, list);
     }
+    // The take Play would reuse without voicing anything (same rule as Listen, with this
+    // person's pronunciations), so the editor can fetch its audio from a cacheable address.
+    const sayAs = await storage.listPronunciations(req.session?.userId ?? null);
     const scores = scoreScript(rows, file.audience === "children" ? "children" : "general");
     const segments = rows.map((r) => {
       const takes = takesBySegment.get(r.id) ?? [];
@@ -47,6 +51,9 @@ router.get("/script/:fileId", async (req, res) => {
       return {
         ...toEditorSegment(r), openComments: openComments[r.id] ?? 0,
         takeCount: takes.length, currentTake: current ? takes.length - takes.indexOf(current) : null,
+        playTakeId: r.type === "ad" && r.description.trim()
+          ? reusableTake(r, takes, r.description, applyPronunciations(r.description, sayAs))?.id ?? null
+          : null,
         // Rule score, 0–100, and why it lost points (description lines with words only).
         score: scores.get(r.id)?.score ?? null, scoreReasons: scores.get(r.id)?.reasons ?? [],
       };

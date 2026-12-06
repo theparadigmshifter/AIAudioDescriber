@@ -22,6 +22,7 @@ import { LineStatusMenu, ApproveButton, TakeBadge, CommentsButton, CommentsDialo
 import { asLineStatus } from "@shared/line-review";
 import { pronunciationsIn } from "@shared/pronunciation";
 import { ToolbarScroller } from "@/components/toolbar-scroller";
+import { aheadCount, takeCache, takesAhead } from "@/lib/take-cache";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 import type { ImperativePanelHandle } from "react-resizable-panels";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -97,6 +98,8 @@ interface ScriptSegment {
   /** Description lines: how many voice-over takes, and the number of the one Play uses (null: none yet for these words). */
   takeCount?: number;
   currentTake?: number | null;
+  /** The take Play reuses (its audio can come from the device); null when Play would voice new words. */
+  playTakeId?: number | null;
   /** Description lines with words: rule score 0–100, and why it lost points. */
   score?: number | null;
   scoreReasons?: string[];
@@ -190,6 +193,15 @@ function EditorScreen() {
     queryKey: [`/api/script/${fileId}`],
     enabled: fileId > 0,
   });
+
+  // On opening, fetch the first lines' takes so the first Plays are instant (once per page).
+  const warmed = useRef(false);
+  useEffect(() => {
+    if (warmed.current || !scriptData?.segments?.length) return;
+    let stop = false;
+    const t = setTimeout(() => { warmed.current = true; void takeCache.prefetch(fileId, takesAhead(scriptData.segments, null, aheadCount()), () => stop); }, 1500);
+    return () => { stop = true; clearTimeout(t); };
+  }, [scriptData, fileId]);
 
   const { data: readiness } = useReadiness(fileId);
   const { data: fileData } = useQuery<{ filename?: string } & ClockInfo>({
@@ -294,28 +306,51 @@ function EditorScreen() {
     video.dataset.preview = "1"; // the stem player keeps the AD track quiet while a line previews
     setPreviewingId(segment.id);
 
+    // Jump the video while the voice-over loads: where Play starts doesn't depend on the voice.
+    const videoMs = Number.isFinite(video.duration) ? Math.round(video.duration * 1000) : undefined;
+    const startPlan = previewPlan(Math.round(segment.startTime * 1000), Math.round(segment.endTime * 1000), null, playRoll, videoMs);
+    try { video.currentTime = startPlan.fromMs / 1000; } catch { /* not loaded yet: set again below */ }
+
     try {
       if (segment.type !== 'dialog' && words) {
-        // The server keeps rendered voice-overs, so a line already heard comes back at once.
-        setVoicingId(segment.id);
-        let response: Response;
-        try {
-          response = await fetch(`/api/script/${fileId}/segments/${segment.id}/listen`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(edited !== undefined ? { text: edited } : {}),
-          });
-        } finally {
-          setVoicingId(null);
+        let blob: Blob | null = null;
+        const takeId = edited === undefined ? segment.playTakeId ?? null : null;
+        if (takeId !== null) {
+          // A take of these words exists: from the device if it was fetched before, else from its own address.
+          if (!takeCache.has(takeId)) setVoicingId(segment.id);
+          try {
+            blob = await takeCache.get(fileId!, takeId);
+          } catch {
+            blob = null; // gone (e.g. replaced meanwhile): Listen below finds or makes the right one
+          } finally {
+            setVoicingId(null);
+          }
         }
-        if (!response.ok) {
-          // A reply that isn't the app's own (a time-out at the web server) still says what happened.
-          const body = await response.json().catch(() => ({} as { error?: string; ref?: string }));
-          if (!body.error) throw new Error(response.status === 504 || response.status === 502 ? 'timed out (504)' : `Could not make the voice-over (${response.status})`);
-          throw new Error(body.ref ? `${body.error} Reference: ${body.ref}` : body.error);
+        if (!blob) {
+          // The server keeps rendered voice-overs, so a line already heard comes back at once.
+          setVoicingId(segment.id);
+          let response: Response;
+          try {
+            response = await fetch(`/api/script/${fileId}/segments/${segment.id}/listen`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(edited !== undefined ? { text: edited } : {}),
+            });
+          } finally {
+            setVoicingId(null);
+          }
+          if (!response.ok) {
+            // A reply that isn't the app's own (a time-out at the web server) still says what happened.
+            const body = await response.json().catch(() => ({} as { error?: string; ref?: string }));
+            if (!body.error) throw new Error(response.status === 504 || response.status === 502 ? 'timed out (504)' : `Could not make the voice-over (${response.status})`);
+            throw new Error(body.ref ? `${body.error} Reference: ${body.ref}` : body.error);
+          }
+          if (response.headers.get('X-Take-New') === 'true') queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); // the take badge
+          blob = await response.blob();
+          const madeId = Number(response.headers.get('X-Take-Id'));
+          if (Number.isFinite(madeId) && madeId > 0) takeCache.put(madeId, blob);
         }
-        if (response.headers.get('X-Take-New') === 'true') queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); // the take badge
-        voiceUrl = URL.createObjectURL(await response.blob());
+        voiceUrl = URL.createObjectURL(blob);
         voice = new Audio(voiceUrl);
         await new Promise<void>((resolve, reject) => {
           voice!.onloadedmetadata = () => resolve();
@@ -324,12 +359,11 @@ function EditorScreen() {
       }
       if (cancelled) return;
       const voiceMs = voice && Number.isFinite(voice.duration) ? Math.round(voice.duration * 1000) : null;
-      const plan = previewPlan(
-        Math.round(segment.startTime * 1000), Math.round(segment.endTime * 1000), voiceMs, playRoll,
-        Number.isFinite(video.duration) ? Math.round(video.duration * 1000) : undefined,
-      );
-      video.currentTime = plan.fromMs / 1000;
+      const plan = previewPlan(Math.round(segment.startTime * 1000), Math.round(segment.endTime * 1000), voiceMs, playRoll, videoMs);
+      if (Math.abs(video.currentTime * 1000 - plan.fromMs) > 40) video.currentTime = plan.fromMs / 1000;
       await video.play();
+      // Fetch the next lines' takes while this one plays (fewer on a phone, none in Data Saver).
+      void takeCache.prefetch(fileId!, takesAhead(scriptData?.segments ?? [], segment.id, aheadCount()));
       let voiceStarted = false;
       const tick = () => {
         if (cancelled) return;
