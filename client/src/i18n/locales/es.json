@@ -712,5 +712,7 @@
  "One more year, the same backlog: their video libraries need description too.": "Un año más, el mismo rezago: sus bibliotecas de video también necesitan descripción.",
  "What it means:": "Qué significa:",
  "ADA Title II: state and local governments serving 50,000+ people, including public universities, must meet WCAG 2.1 AA,": "ADA Título II: los gobiernos estatales y locales que atienden a más de 50,000 personas, incluidas las universidades públicas, deben cumplir WCAG 2.1 AA,",
- "which requires audio description for recorded video.": "que exige audiodescripción para video grabado."
+ "which requires audio description for recorded video.": "que exige audiodescripción para video grabado.",
+ "{{n}} line(s) after the video's end were left out.": "Se omitieron {{n}} línea(s) posteriores al final del video.",
+ "{{n}} line(s) before the video's first frame were left out.": "Se omitieron {{n}} línea(s) anteriores al primer cuadro del video."
 }

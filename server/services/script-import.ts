@@ -46,7 +46,7 @@ export function probeMediaClock(mediaPath: string): Promise<MediaClock> {
 }
 
 export type ImportResult =
-  | { ok: true; lines: number; speakers: string[]; offsetMs: number; offsetFrom: OffsetFrom; startTimecode: string | null; carriedDescriptions: number }
+  | { ok: true; lines: number; speakers: string[]; offsetMs: number; offsetFrom: OffsetFrom; startTimecode: string | null; carriedDescriptions: number; leftOut: { before: number; after: number } }
   | { ok: false; status: number; error: string; needsStartTimecode?: boolean; suggestedStartTimecode?: string };
 
 /** Where the video's start came from: its own timecode, typed by the writer, matched by words, or none needed. */
@@ -99,27 +99,53 @@ export async function importTimedScript(fileId: number, content: string, opts: I
   // The video's timecode is written in the same style as the script's (drop-frame or not).
   if (startTc && !startTc.ms) startTc = { ...startTc, dropFrame: cues[0].start.dropFrame };
   let offsetMs = startTc ? timecodeToMs(startTc, rate) : 0;
-  let placed = placeCues(cues, rate, offsetMs);
 
   const firstAt = formatTimecode(cues[0].start);
   const fits = (l: { startMs: number; endMs: number }) => l.startMs >= -500 && (durationMs === null || l.endMs <= durationMs + 1000);
+  const insideAt = (off: number) => placeCues(cues, rate, off).filter(fits).length;
 
-  // No start timecode and the times don't fit: match the script's words to
-  // the video's own transcript (the automatic one, or an earlier import).
+  // The script's words matched against the video's own transcript (the
+  // automatic one, or an earlier import): an independent check of the start.
   const dropFrame = cues[0].start.dropFrame;
-  let matched: number | null = null;
-  if (!placed.every(fits) || offsetFrom === "typed") {
-    const heard = (Array.isArray(file.transcript) ? (file.transcript as TranscriptLine[]) : [])
-      .filter((l) => typeof l.start === "number" && typeof l.text === "string")
-      .map((l) => ({ startMs: Math.round(l.start * 1000), endMs: Math.round((l.end ?? l.start) * 1000), text: String(l.text) }));
-    const m = matchScriptOffset(placeCues(cues, rate, 0), heard);
-    if (m && placeCues(cues, rate, m.offsetMs).every(fits)) matched = m.offsetMs;
-  }
+  const heard = (Array.isArray(file.transcript) ? (file.transcript as TranscriptLine[]) : [])
+    .filter((l) => typeof l.start === "number" && typeof l.text === "string")
+    .map((l) => ({ startMs: Math.round(l.start * 1000), endMs: Math.round((l.end ?? l.start) * 1000), text: String(l.text) }));
+  const m = heard.length ? matchScriptOffset(placeCues(cues, rate, 0), heard) : null;
+  // Accept the match if most of the script lands on the video (a clip may be shorter than its script).
+  const matched = m && insideAt(m.offsetMs) * 2 >= cues.length ? m.offsetMs : null;
   const suggestion = matched !== null ? formatTimecode(msToTimecode(matched, rate, dropFrame)) : undefined;
+  const agrees = (off: number) => matched === null || Math.abs(off - matched) <= 2000;
+
+  // At 23.976 or 29.97 non-drop, a typed timecode can mean two places on an
+  // SRT's clock: counted in real frames (the video's clock) or read as if the
+  // frames ran at 24 or 30 (how some tools write SRT times). Ten hours in,
+  // the two are about 36 s apart. Take the one the words agree with, else the
+  // one that puts more lines on the video.
+  if (startTc && !startTc.ms && !startTc.dropFrame && cues[0].start.ms && Math.abs(rate.fps - Math.round(rate.fps)) > 0.001) {
+    const nominalMs = Math.round(((startTc.h * 60 + startTc.m) * 60 + startTc.s) * 1000 + (startTc.f * 1000) / Math.round(rate.fps));
+    const pick = matched !== null
+      ? [offsetMs, nominalMs].sort((a, b) => Math.abs(a - matched) - Math.abs(b - matched))[0]
+      : insideAt(nominalMs) > insideAt(offsetMs) ? nominalMs : offsetMs;
+    offsetMs = pick;
+  }
+  let placed = placeCues(cues, rate, offsetMs);
+
   if (!placed.every(fits) && offsetFrom === "none" && matched !== null) {
     offsetMs = matched;
     placed = placeCues(cues, rate, offsetMs);
     offsetFrom = "matched";
+  }
+  // Some lines fit and some don't (e.g. the script runs on past the end of a
+  // clip cut from a longer program): keep the lines inside the video and set
+  // the others aside, as long as most of the script lands on the video and
+  // the script's words don't place it somewhere else.
+  const inside = placed.filter(fits);
+  const mostlyInside = inside.length > 0 && inside.length * 2 >= placed.length && agrees(offsetMs);
+  const leftOut = { before: 0, after: 0 };
+  if (!placed.every(fits) && mostlyInside) {
+    leftOut.before = placed.filter((l) => !fits(l) && l.startMs < -500).length;
+    leftOut.after = placed.length - inside.length - leftOut.before;
+    placed = inside;
   }
   if (!placed.every(fits)) {
     return {
@@ -185,7 +211,7 @@ export async function importTimedScript(fileId: number, content: string, opts: I
     metadata: {
       ...meta,
       transcribedWith: "imported-script",
-      scriptImport: { at: new Date().toISOString(), lines: transcript.length, offsetMs, offsetFrom, firstTimecode: firstAt, fps: rate.fps },
+      scriptImport: { at: new Date().toISOString(), lines: transcript.length, leftOut, offsetMs, offsetFrom, firstTimecode: firstAt, fps: rate.fps },
       castChangedAt: new Date().toISOString(),
     },
   });
@@ -199,5 +225,6 @@ export async function importTimedScript(fileId: number, content: string, opts: I
     offsetFrom,
     startTimecode: offsetMs ? formatTimecode(msToTimecode(offsetMs, rate, dropFrame)) : null,
     carriedDescriptions: written.length,
+    leftOut,
   };
 }
