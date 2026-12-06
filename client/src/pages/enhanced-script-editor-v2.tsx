@@ -17,7 +17,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { AiDraftDialog } from "@/components/ai-draft-dialog";
 import { TakesDialog, PronunciationsDialog } from "@/components/takes-and-pronunciations";
 import { NewTakeMenu } from "@/components/new-take-menu";
-import { LineStatusMenu, ApproveButton, CommentsButton, CommentsDialog, useLineReview } from "@/components/line-review";
+import { LineStatusMenu, ApproveButton, TakeBadge, CommentsButton, CommentsDialog, useLineReview } from "@/components/line-review";
 import { asLineStatus } from "@shared/line-review";
 import { pronunciationsIn } from "@shared/pronunciation";
 import { ToolbarScroller } from "@/components/toolbar-scroller";
@@ -91,6 +91,9 @@ interface ScriptSegment {
   reviewStatus?: string;
   lockedTakeId?: number | null;
   openComments?: number;
+  /** Description lines: how many voice-over takes, and the number of the one Play uses (null: none yet for these words). */
+  takeCount?: number;
+  currentTake?: number | null;
 }
 
 interface ScriptData {
@@ -281,6 +284,7 @@ export default function EnhancedScriptEditorV2() {
           if (!body.error) throw new Error(response.status === 504 || response.status === 502 ? 'timed out (504)' : `Could not make the voice-over (${response.status})`);
           throw new Error(body.ref ? `${body.error} Reference: ${body.ref}` : body.error);
         }
+        if (response.headers.get('X-Take-New') === 'true') queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); // the take badge
         voiceUrl = URL.createObjectURL(await response.blob());
         voice = new Audio(voiceUrl);
         await new Promise<void>((resolve, reject) => {
@@ -565,6 +569,7 @@ export default function EnhancedScriptEditorV2() {
 
       setLastTake(prev => ({ ...prev, [String(segment.id)]: { baseSpeed: Number(h('X-Base-Speed') || 1), voice: h('X-Voice') } }));
       queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}/segments/${segment.id}/takes`] });
+      if (h('X-Take-New') === 'true') queryClient.invalidateQueries({ queryKey: [`/api/script/${fileId}`] }); // the take badge
       const secs = (ms: string) => (Number(ms) / 1000).toFixed(1);
       const total = Number(h('X-Speed') || 1) * Number(h('X-Stretch') || 1);
       const faster = total > 1.005 ? ` (played ${Math.round((total - 1) * 100)}% faster, same pitch)` : '';
@@ -735,6 +740,19 @@ export default function EnhancedScriptEditorV2() {
         variant: "destructive"
       });
     }
+  };
+
+  // After Approve: bring the next line still to review into view, and move the video there (owner, Dec 6, 2026).
+  const goToNextToReview = (fromId: number | string) => {
+    const lines = (scriptData?.segments ?? []).filter((x) => x.type === 'ad').sort((a, b) => a.startTime - b.startTime);
+    const at = lines.findIndex((x) => x.id === fromId);
+    const toReview = (x: ScriptSegment) => x.id !== fromId && !!x.description?.trim() && ['draft', 'needs_review'].includes(asLineStatus(x.reviewStatus));
+    const next = lines.slice(at + 1).find(toReview) ?? lines.slice(0, Math.max(0, at)).find(toReview);
+    if (!next) {
+      toast({ title: tx("Every line with words is approved"), description: tx("Nothing left to review here.") });
+      return;
+    }
+    goToLine(Number(next.id), Math.round(next.startTime * 1000));
   };
 
   // Final export's "Go to line": play from the line and bring it into view.
@@ -1251,6 +1269,13 @@ export default function EnhancedScriptEditorV2() {
                                 segmentId={segment.id}
                                 status={asLineStatus(segment.reviewStatus)}
                                 hasText={!!segment.description?.trim()}
+                                onApproved={() => goToNextToReview(segment.id)}
+                              />
+                              <TakeBadge
+                                current={segment.currentTake ?? null}
+                                count={segment.takeCount ?? 0}
+                                hasText={!!segment.description?.trim()}
+                                onOpen={() => setTakesFor(segment.id)}
                               />
                               <CommentsButton count={segment.openComments ?? 0} onClick={() => setCommentsFor(segment)} />
                               {segment.reviewStatus !== 'locked' && <Button
@@ -1488,6 +1513,9 @@ export default function EnhancedScriptEditorV2() {
                     onPlay={() => setIsPlaying(true)}
                     onPause={() => setIsPlaying(false)}
                     controls={false}
+                    // Phones play in the page, under the lines, never full screen (owner, Dec 6, 2026).
+                    playsInline
+                    {...{ 'webkit-playsinline': 'true' }}
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-white p-3">

@@ -11,6 +11,7 @@ import { registerJobRoutes } from "../routes/jobs";
 import type { Describer } from "../services/describers";
 import type { GapFrame } from "../services/frames";
 import type { AutoResult } from "@shared/jobs";
+import { readTakeAudio, removeTakeAudio } from "../services/take-audio";
 
 const frames = async (_s: string, a: number, b: number): Promise<GapFrame[]> => [{ ms: a, role: "inside", jpeg: Buffer.from("x") }, { ms: b, role: "after", jpeg: Buffer.from("y") }];
 const describer: Describer = { async describe() { return { text: "She waits.", provider: "anthropic", model: "claude-haiku-5-5", inputTokens: 100, outputTokens: 10 }; } };
@@ -36,6 +37,14 @@ test("drafts the empty gaps, keeps written lines, voices everything and builds t
   expect(after[0].description).toBe("Written by a person.");
   // Nothing is approved for the person: drafts stay drafts.
   expect(after.slice(1).every((x) => x.description === "She waits." && (x.reviewStatus ?? "draft") === "draft")).toBe(true);
+  // Every line got take 1, its audio kept, so Play in the editor is instant.
+  for (const x of after) {
+    const takes = await storage.listTakes(x.id);
+    expect(takes.map((t) => t.text)).toEqual([x.description]);
+    expect(await readTakeAudio(f.id, takes[0].id)).not.toBeNull();
+  }
+  await removeTakeAudio(f.id);
+  expect(await readTakeAudio(f.id, (await storage.listTakes(after[0].id))[0].id)).toBeNull();
 }, 30_000);
 
 describe("routes", () => {

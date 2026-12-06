@@ -51,6 +51,8 @@ export interface IStorage {
   getTake(id: number): Promise<VoiceTake | undefined>;
   /** Newest first. */
   listTakes(segmentId: number, limit?: number): Promise<VoiceTake[]>;
+  /** Every take of one project, newest first (the editor's take numbers). */
+  listFileTakes(fileId: number): Promise<VoiceTake[]>;
 
   // Review comments on lines
   /** Oldest first. */
@@ -394,6 +396,9 @@ export class MemStorage implements IStorage {
   }
   async listTakes(segmentId: number, limit = 20): Promise<VoiceTake[]> {
     return Array.from(this.takes.values()).filter((t) => t.segmentId === segmentId).sort((a, b) => b.id - a.id).slice(0, limit);
+  }
+  async listFileTakes(fileId: number): Promise<VoiceTake[]> {
+    return Array.from(this.takes.values()).filter((t) => t.fileId === fileId).sort((a, b) => b.id - a.id);
   }
 
   private comments = new Map<number, SegmentComment>();

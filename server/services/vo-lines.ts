@@ -6,6 +6,8 @@
 import type { ScriptSegment } from "@shared/schema";
 import { applyPronunciations } from "@shared/pronunciation";
 import { renderLine } from "./tts";
+import { wavDurationMs } from "./tts/wav";
+import { takeAudio } from "./take-audio";
 import { storage } from "../storage";
 import { getOrCreateScript } from "./script-store";
 import { placeLines, type VoLine } from "./vo-package";
@@ -32,8 +34,9 @@ export async function collectVoLines(userId: number | null, rows: ScriptSegment[
     const take = (row.reviewStatus === "locked" && takes.find((t) => t.id === row.lockedTakeId))
       || takes.find((t) => t.text === row.description && row.description.trim());
     if (take) {
-      const line = await renderLine(take.spokenText, { gapMs, voice: take.voice, baseSpeed: take.baseSpeedMilli / 1000 });
-      lines.push({ row, source: row.reviewStatus === "locked" && take.id === row.lockedTakeId ? "locked take" : "newest take", wav: line.wav, voice: line.voice, durationMs: line.durationMs, fits: line.fits });
+      // The take's kept audio (rendered again only if it is missing).
+      const wav = await takeAudio(take, gapMs);
+      lines.push({ row, source: row.reviewStatus === "locked" && take.id === row.lockedTakeId ? "locked take" : "newest take", wav, voice: take.voice, durationMs: wavDurationMs(wav), fits: take.fits });
     } else if (voiceMissing && row.description.trim()) {
       const line = await renderLine(applyPronunciations(row.description, sayAs), { gapMs, voice: row.voice });
       lines.push({ row, source: "voiced for this download", wav: line.wav, voice: line.voice, durationMs: line.durationMs, fits: line.fits });

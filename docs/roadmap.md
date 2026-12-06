@@ -180,6 +180,8 @@ An outside read-only audit of `main` (revision 745e10d, Dec 6) rated the app a s
      a pronunciation fix, or an AI rewrite the writer accepts. (The free
      voice reads the same text the same way every time, so a plain
      "regenerate" would sound identical.)
+   **Built Dec 6, 2026 (PR 53):** each take's audio is kept (private, the bucket's uploads/takes/), so Play is instant and never renders again; Auto voices **take 1** of every line before building the AD track; Play and Listen reuse the take the words already have (a new take only for new words or "New take"); a **Take N of M** badge on each line opens its takes; Approve moves on to the next line to review.
+   - **T1b. Switch between takes** (owner, Dec 6, 2026; next). Go back to an earlier take, or switch between the takes already made, without making a new one: pick a take in the Takes window (or step through them from the badge) and Play, the AD track and the voice-over download use that one. Today only locking picks an older take; this makes the choice before locking, and the badge shows which take is in use.
    - **T2. Rate a take.** 1–5 stars, a free note, and common-mistake
      check boxes in two groups:
      *Voice:* mispronounced word; mispronounced name; too fast; too slow;

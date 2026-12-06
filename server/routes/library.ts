@@ -10,6 +10,7 @@ import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
 import { addAttachment, attachmentSource, attachmentsOf, AttachmentError, MAX_ATTACHMENT_BYTES, removeAttachment } from "../services/attachments";
 import { MAX_MEDIA_SECONDS, STORAGE_ALLOWANCE_BYTES, storageUsedBy } from "@shared/limits";
+import { removeTakeAudio } from "../services/take-audio";
 import { addDemoProjects, DemoError, isDemoId } from "../services/demo-projects";
 import { probeDurationSec } from "../services/duration";
 import { viewerOf } from "../auth/project-access";
@@ -415,6 +416,9 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       if (file.thumbnailMap) await removeThumbnails(Object.values(file.thumbnailMap as Record<string, string>));
       const frames = (file.metadata as { speakerFrames?: unknown } | null)?.speakerFrames;
       if (Array.isArray(frames)) await removeThumbnails(frames as string[]);
+
+      // Its kept voice-over takes
+      await removeTakeAudio(fileId).catch((e) => console.error("[File Delete] Takes:", e));
 
       // Delete from storage
       await storage.deleteFile(fileId);

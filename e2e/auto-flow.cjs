@@ -154,8 +154,24 @@ async function run() {
       }
     } catch (e) { log("no close-up", "quality-beside-auto", e.message); }
 
-    // Close-up: one-click Approve on a drafted line.
-    await feature(page.getByRole("button", { name: "Approve", exact: true }).first().locator("xpath=.."), "approve-one-click.png");
+    // Auto voiced take 1 of every line: the badge says so, and Play uses it without making a new take.
+    await page.getByRole("button", { name: "Take 1", exact: true }).first().waitFor({ timeout: 30_000 });
+    await feature(page.getByRole("button", { name: "Approve", exact: true }).first().locator("xpath=.."), "take-badge-and-approve.png");
+    const firstCard = page.locator("[data-segment-id]").filter({ has: page.getByRole("button", { name: "Approve", exact: true }) }).first();
+    const firstId = await firstCard.getAttribute("data-segment-id");
+    const heard = page.waitForResponse((r) => r.url().includes(`/segments/${firstId}/listen`), { timeout: 60_000 });
+    await firstCard.getByRole("button", { name: "Play", exact: true }).click();
+    const listen = await heard;
+    if (listen.headers()["x-take-new"] !== "false") throw new Error("Play made a new take instead of using Auto's take 1");
+    await page.waitForTimeout(500);
+    // Approve moves on to the next line to review.
+    await firstCard.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForFunction((id) => {
+      const el = document.activeElement;
+      return !!el && el.hasAttribute("data-segment-id") && el.getAttribute("data-segment-id") !== id;
+    }, firstId, { timeout: 15_000 });
+    // The video plays in the page on phones, never full screen.
+    if (!(await page.locator("video").first().evaluate((v) => v.playsInline))) throw new Error("The editor's video isn't set to play inline");
     // The editor on a phone: video on top, lines below.
     try {
       await page.setViewportSize({ width: 390, height: 844 });

@@ -205,7 +205,6 @@
  "Estimated Duration": "Duración estimada",
  "Every click": "Cada clic",
  "Every description already has text (short gaps are left for you to write).": "Cada descripción ya tiene texto (las pausas cortas se dejan para que escribas).",
- "Every time you click Listen, a take is kept here (newest first). Lock the one the final render should use.": "Cada vez que hagas clic en Escuchar, se guarda una toma aquí (la más reciente primero). Bloquea la que debe usar el render final.",
  "Export Complete": "Exportación completa",
  "Export Failed": "Error al exportar",
  "Extract on-screen text from video frames": "Extraer texto en pantalla de los fotogramas del video",
@@ -1059,5 +1058,13 @@
  "Two speakers, so the cast is quick to approve": "Dos personajes, así que el reparto se aprueba rápido",
  "What it shows off:": "Lo que muestra:",
  "You already have this demo project": "Ya tienes este proyecto de demostración",
- "You have all three demos": "Ya tienes las tres demostraciones"
+ "You have all three demos": "Ya tienes las tres demostraciones",
+ "Every line with words is approved": "Todas las líneas con texto están aprobadas",
+ "Not voiced yet": "Sin locución todavía",
+ "Nothing left to review here.": "No queda nada por revisar aquí.",
+ "Play makes the first take of these words": "Reproducir crea la primera toma de este texto",
+ "Play uses this take. Open the takes": "Reproducir usa esta toma. Abre las tomas",
+ "Take {{n}}": "Toma {{n}}",
+ "Take {{n}} of {{count}}": "Toma {{n}} de {{count}}",
+ "A take is kept here each time a line is voiced with new words, or you ask for a New take (newest first). Lock the one the final render should use.": "Aquí se guarda una toma cada vez que se locuta una línea con texto nuevo o pides una Nueva toma (la más reciente primero). Bloquea la que debe usar el render final."
 }
