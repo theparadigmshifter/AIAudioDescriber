@@ -22,14 +22,17 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=5000 \
     TTS_CACHE_DIR=/tmp/aiad-tts-cache
-COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY migrations ./migrations
+# Files are copied in already owned by the app's user. (A "chown -R" afterwards
+# copied every file a second time: a bigger image, slower to push and to start.)
+RUN chown node:node /app
+COPY --chown=node:node --from=build /app/package.json ./
+COPY --chown=node:node --from=build /app/node_modules ./node_modules
+COPY --chown=node:node --from=build /app/dist ./dist
+COPY --chown=node:node migrations ./migrations
 # Demo projects' subtitles (text only; the clips are in the private bucket).
-COPY demos ./demos
+COPY --chown=node:node demos ./demos
 # Working folders; the real copies of media live in the private S3 bucket.
-RUN mkdir -p uploads thumbnails && chown -R node:node /app
+RUN mkdir -p uploads thumbnails && chown node:node uploads thumbnails
 USER node
 EXPOSE 5000
 CMD ["node", "dist/index.js"]

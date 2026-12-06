@@ -13,7 +13,20 @@ phases:
       - TAG="$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c1-12)"
   build:
     commands:
-      - docker build --pull -t "$REPO_URI:$TAG" -t "$REPO_URI:latest" .
+      # Reuse unchanged steps (ffmpeg, npm packages) from the last build, kept in
+      # ECR under the "buildcache" tag. If that isn't available for any reason,
+      # build the plain way: slower, never broken.
+      - |
+        if docker buildx create --name cached --driver docker-container --use >/dev/null 2>&1 \
+          && docker buildx build --pull --load \
+            --cache-from "type=registry,ref=$REPO_URI:buildcache" \
+            --cache-to "type=registry,ref=$REPO_URI:buildcache,mode=max,image-manifest=true,oci-mediatypes=true" \
+            -t "$REPO_URI:$TAG" -t "$REPO_URI:latest" .; then
+          echo "Built with the layer cache"
+        else
+          echo "Layer cache unavailable: plain build"
+          docker build --pull -t "$REPO_URI:$TAG" -t "$REPO_URI:latest" .
+        fi
   post_build:
     commands:
       - test "$CODEBUILD_BUILD_SUCCEEDING" = "1"
