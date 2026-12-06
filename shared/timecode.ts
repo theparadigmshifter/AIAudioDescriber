@@ -146,3 +146,41 @@ export function frameFloorMs(ms: number, clock: Pick<ProjectClock, "frameRate">)
   const f = frameMs(clock);
   return Math.floor(ms / f + 1e-6) * f;
 }
+
+/** Where exported times count from: the project's start timecode, or 00:00:00:00. */
+export type TimeBasis = "project" | "zero";
+
+export function asTimeBasis(v: unknown): TimeBasis {
+  return v === "project" ? "project" : "zero";
+}
+
+/** True when exporting "at project timecode" changes anything (a rate is known). */
+export function hasProjectClock(clock: ProjectClock): boolean {
+  return !!frameRateInfo(clock.frameRate);
+}
+
+/**
+ * Turns a time in the video (ms from its first frame) into the time an
+ * export writes. "zero": unchanged. "project": the time that reads the same
+ * as the project timecode, frames turned into milliseconds at the timecode's
+ * own count (e.g. 01:00:02:12 at 24 frames → 01:00:02,500). Editing tools
+ * read SRT times this way; adding the start as real time instead lands late
+ * at 23.976 (36 seconds after 10 hours).
+ */
+export function exportClock(clock: ProjectClock, basis: TimeBasis): (ms: number) => number {
+  const rate = frameRateInfo(clock.frameRate);
+  if (basis !== "project" || !rate) return (ms) => ms;
+  const nominal = nominalFps(rate);
+  const offset = startOffsetMs(clock);
+  return (ms) => {
+    const tc = msToTimecode(offset + Math.max(0, ms), rate, rate.dropFrame);
+    return tc.h * 3_600_000 + tc.m * 60_000 + tc.s * 1000 + Math.round((tc.f * 1000) / nominal);
+  };
+}
+
+/** How an export says where its times count from, e.g. "project timecode (starts 10:00:00:00, 23.976)". */
+export function basisNote(clock: ProjectClock, basis: TimeBasis): string {
+  const rate = frameRateInfo(clock.frameRate);
+  if (basis !== "project" || !rate) return "the video's first frame (00:00:00:00)";
+  return `project timecode (the video starts at ${clock.startTimecode ?? formatTimecode(msToTimecode(0, rate, rate.dropFrame))}, ${rate.label})`;
+}

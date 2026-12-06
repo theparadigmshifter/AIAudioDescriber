@@ -15,6 +15,7 @@ import type { File, ScriptSegment } from "@shared/schema";
 import { buildDescriptiveTranscript, buildSrt, buildWebVttDescriptions, toEditorSegment } from "@shared/script";
 import { buildZip } from "./zip";
 import { characterSheet } from "@shared/characters";
+import { basisNote, exportClock, type TimeBasis } from "@shared/timecode";
 
 /** A safe file name: letters, digits, dash, underscore (no dots, so never hidden). */
 export function packageBaseName(filename: string): string {
@@ -32,13 +33,17 @@ export function buildScriptJson(file: File, rows: ScriptSegment[]) {
     segments: rows.map(toEditorSegment),
     speakers: file.speakerSegments || [],
     characters: file.characters ?? [],
+    // Times in the segments are always from the video's first frame; this is the project's clock.
+    startTimecode: file.startTimecode,
+    frameRate: file.frameRate,
     exportedAt: new Date().toISOString(),
     format: "json",
   };
 }
 
-export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Date()): { name: string; zip: Buffer } {
+export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Date(), basis: TimeBasis = "zero"): { name: string; zip: Buffer } {
   const base = packageBaseName(file.filename);
+  const at = exportClock(file, basis);
   const slots = rows.filter((r) => r.type === "ad");
   const written = slots.filter((r) => r.description.trim()).length;
 
@@ -48,6 +53,8 @@ export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Dat
     `Audience: ${file.audience === "children" ? "children's content" : "general"}`,
     `Speaking rate used for timing: ${AD_TIMING.CHARS_PER_SECOND} characters per second`,
     `Descriptions written: ${written} of ${slots.length} slots`,
+    `Times in the SRT files and the transcript count from ${basisNote(file, basis)}.`,
+    "The WebVTT file and the script JSON always count from the video's first frame.",
     "",
     "Files:",
     `  ${base}.ad.srt          description track only (for voicing or a description subtitle track)`,
@@ -61,10 +68,10 @@ export function buildProjectZip(file: File, rows: ScriptSegment[], now = new Dat
 
   const zip = buildZip(
     [
-      { name: `${base}.ad.srt`, data: buildSrt(rows, "ad") },
+      { name: `${base}.ad.srt`, data: buildSrt(rows, "ad", at) },
       { name: `${base}.descriptions.vtt`, data: buildWebVttDescriptions(rows) },
-      { name: `${base}.full.srt`, data: buildSrt(rows, "full") },
-      { name: `${base}.transcript.txt`, data: buildDescriptiveTranscript(rows, file.filename) },
+      { name: `${base}.full.srt`, data: buildSrt(rows, "full", at) },
+      { name: `${base}.transcript.txt`, data: buildDescriptiveTranscript(rows, file.filename, at) },
       {
         name: `${base}.script.json`,
         data: JSON.stringify({ ...buildScriptJson(file, rows), exportedAt: now.toISOString(), rows }, null, 2),

@@ -123,14 +123,15 @@ export function formatSrtTime(totalMs: number): string {
 }
 
 /**
- * Build an SRT file from the saved script.
+ * Build an SRT file from the saved script. `at` turns a time in the video
+ * into the time written (see exportClock in shared/timecode.ts).
  * - "ad": only the written audio descriptions (the description track).
  * - "full": dialogue and descriptions together, in time order. Description
  *   cues start with "[AD] "; dialogue cues start with the speaker's name
  *   when it is known.
  * Empty description slots are always left out.
  */
-export function buildSrt(rows: ScriptSegment[], mode: "ad" | "full"): string {
+export function buildSrt(rows: ScriptSegment[], mode: "ad" | "full", at: (ms: number) => number = (ms) => ms): string {
   const cues = [...rows]
     .sort((a, b) => a.startMs - b.startMs || a.order - b.order)
     .flatMap((r) => {
@@ -144,7 +145,7 @@ export function buildSrt(rows: ScriptSegment[], mode: "ad" | "full"): string {
       return [{ r, text: r.speaker ? `${r.speaker}: ${text}` : text }];
     });
   return cues
-    .map(({ r, text }, i) => `${i + 1}\n${formatSrtTime(r.startMs)} --> ${formatSrtTime(r.endMs)}\n${text}\n`)
+    .map(({ r, text }, i) => `${i + 1}\n${formatSrtTime(at(r.startMs))} --> ${formatSrtTime(at(r.endMs))}\n${text}\n`)
     .join("\n");
 }
 
@@ -174,11 +175,11 @@ function clock(ms: number): string {
  * order, for reviewers and clients who don't use subtitle tools. Description
  * text is copied exactly as written; empty slots are left out.
  */
-export function buildDescriptiveTranscript(rows: ScriptSegment[], title: string): string {
+export function buildDescriptiveTranscript(rows: ScriptSegment[], title: string, at: (ms: number) => number = (ms) => ms): string {
   const lines = [...rows]
     .sort((a, b) => a.startMs - b.startMs || a.order - b.order)
     .flatMap((r) => {
-      const when = `[${clock(r.startMs)} - ${clock(r.endMs)}]`;
+      const when = `[${clock(at(r.startMs))} - ${clock(at(r.endMs))}]`;
       if (r.type === "ad") {
         const text = r.description.trim();
         return text ? [`${when}  AUDIO DESCRIPTION: ${text}`] : [];

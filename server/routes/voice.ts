@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { asTimeBasis } from "@shared/timecode";
 import { getOrCreateScript } from "../services/script-store";
 import { getEngine, renderLine } from "../services/tts";
 import { storage } from "../storage";
@@ -133,7 +134,7 @@ voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
     const rows = await getOrCreateScript(fileId);
     if (!file || rows === null) return res.status(404).json({ error: "File not found" });
     const lines = await collectVoLines(req, rows, req.query.missing !== "skip");
-    const { name, zip } = buildVoPackage(file, lines, programEnd(file, rows));
+    const { name, zip } = buildVoPackage(file, lines, programEnd(file, rows), new Date(), asTimeBasis(req.query.basis));
     res.set({ "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
     res.send(zip);
   } catch (error) {
