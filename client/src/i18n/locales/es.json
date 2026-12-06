@@ -1149,6 +1149,5 @@
  "The video's own sound": "El sonido propio del video",
  "The video's sound with the audio description": "El sonido del video con la audiodescripción",
  "The audio description alone": "Solo la audiodescripción",
- "Sound": "Sonido",
- "The AD track is older than the script: rebuild it in the editor to hear the latest lines.": "La pista de AD es anterior al guion: vuelve a crearla en el editor para escuchar las últimas líneas."
+ "Sound": "Sonido"
 }

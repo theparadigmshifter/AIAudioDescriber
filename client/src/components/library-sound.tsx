@@ -17,7 +17,7 @@ import { soundGains, type SoundMode } from "./stem-player-math";
 const MAX_DRIFT_S = 0.15;
 const STORE = "narratecue-library-sound";
 
-interface AdInfo { built: boolean; builtAt?: string; current?: boolean; cues?: { startMs: number; endMs: number }[] }
+interface AdInfo { built: boolean; builtAt?: string; cues?: { startMs: number; endMs: number }[] }
 
 export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: RefObject<HTMLVideoElement> }) {
   const info = useQuery<AdInfo>({ queryKey: [`/api/script/${fileId}/ad-track/info`], staleTime: 60_000, retry: false });
@@ -92,7 +92,6 @@ export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: R
           </button>
         ))}
       </div>
-      {ad.current === false && <p className="mt-1 text-xs text-gray-600">{tx("The AD track is older than the script: rebuild it in the editor to hear the latest lines.")}</p>}
       <audio ref={audio} src={`/api/script/${fileId}/ad-track.wav?v=${encodeURIComponent(ad.builtAt ?? "")}`} preload="none" />
     </div>
   );
