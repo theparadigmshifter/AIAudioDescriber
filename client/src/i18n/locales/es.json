@@ -1142,5 +1142,12 @@
  "This project has your script. Upload another to replace it.": "Este proyecto ya tiene tu guion. Sube otro para reemplazarlo.",
  "Script added for {{filename}}: upload another to replace it": "Guion agregado a {{filename}}: sube otro para reemplazarlo",
  "Script added": "Guion agregado",
- "Loading take {{n}}…": "Cargando la toma {{n}}…"
+ "Loading take {{n}}…": "Cargando la toma {{n}}…",
+ "Original": "Original",
+ "+AD": "+AD",
+ "AD only": "Solo AD",
+ "The video's own sound": "El sonido propio del video",
+ "The video's sound with the audio description": "El sonido del video con la audiodescripción",
+ "The audio description alone": "Solo la audiodescripción",
+ "Sound": "Sonido"
 }

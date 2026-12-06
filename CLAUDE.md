@@ -76,6 +76,9 @@ AI audio description platform. See docs/migration-brief.md for full context.
   not whole files.
 - While building, run the related tests; run the full suite once before
   the PR (CI runs it again).
+- Connectors (owner, Dec 6, 2026): before starting, list which connectors
+  the task needs. If any are turned off, tell the owner which ones to switch
+  on in Settings → Connectors and wait. Don't use workarounds.
 
 ## Balancing credits: hand off what you can
 - Anything that can be handed to an agent to balance Claude usage is welcome:

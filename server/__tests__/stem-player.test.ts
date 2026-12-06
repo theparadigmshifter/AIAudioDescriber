@@ -94,3 +94,14 @@ describe("editor video subtitles", () => {
     expect(captionAt(lines, 6, "all", { "2": "Mara lights it." })).toEqual({ kind: "ad", text: "[Mara lights it.]" });
   });
 });
+
+describe("Library sound choice", () => {
+  const { soundGains } = require("../../client/src/components/stem-player-math");
+  const cues = [{ startMs: 10_000, endMs: 12_000 }];
+  it("original: video only", () => expect(soundGains("original", 11_000, cues)).toEqual({ video: 1, ad: 0 }));
+  it("AD only: voice-over only", () => expect(soundGains("ad_only", 11_000, cues)).toEqual({ video: 0, ad: 1 }));
+  it("+AD: the original dips under a line and is full between lines", () => {
+    expect(soundGains("with_ad", 11_000, cues)).toEqual({ video: DUCK_GAIN, ad: 1 });
+    expect(soundGains("with_ad", 30_000, cues)).toEqual({ video: 1, ad: 1 });
+  });
+});

@@ -26,3 +26,13 @@ export function duckAt(ms: number, cues: { startMs: number; endMs: number }[]): 
   }
   return g;
 }
+
+/** Library sound choice: the original, the original with AD, or the AD alone. */
+export type SoundMode = "original" | "with_ad" | "ad_only";
+
+/** Volumes for the video's own sound and the AD voice-over at a moment (the original dips under each line with AD). */
+export function soundGains(mode: SoundMode, ms: number, cues: { startMs: number; endMs: number }[]): { video: number; ad: number } {
+  if (mode === "original") return { video: 1, ad: 0 };
+  if (mode === "ad_only") return { video: 0, ad: 1 };
+  return { video: duckAt(ms, cues), ad: 1 };
+}

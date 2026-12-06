@@ -315,6 +315,17 @@ async function run() {
     if (homeWider > 1) throw new Error(`On a phone the home page is wider than the screen (by ${homeWider} px)`);
     await page.screenshot({ path: path.join(OUT, "feature-phone-home-header.png"), clip: { x: 0, y: 0, width: 390, height: 120 } });
     await feature(page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }), "phone-library-card.png");
+    // Sound choice on the card once the AD track is built (owner, Dec 6, 2026): Original / +AD / AD only.
+    const tosCard = page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first();
+    if (await tosCard.locator("video").count()) {
+      await tosCard.getByTestId("library-sound").waitFor({ timeout: 30_000 });
+      await tosCard.getByTestId("library-sound-ad_only").click();
+      if (!(await tosCard.locator("video").evaluate((v) => v.muted))) throw new Error("AD only should mute the video's own sound");
+      await tosCard.getByTestId("library-sound-original").click();
+      if (await tosCard.locator("video").evaluate((v) => v.muted)) throw new Error("Original should play the video's own sound");
+      await tosCard.getByTestId("library-sound-with_ad").click();
+      await feature(tosCard.getByTestId("library-sound").locator("xpath=.."), "library-sound-choice.png");
+    } else log("no video preview on the card here: sound choice not checked");
     // Cast, then Auto, then the editor, in that order on the card.
     const order = await page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first().evaluate((card) =>
       ["Cast for", "Auto for", "Open editor for"].map((n) => [...card.querySelectorAll("button")].findIndex((b) => (b.getAttribute("aria-label") || "").startsWith(n))));
