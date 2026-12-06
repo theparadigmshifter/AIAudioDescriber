@@ -87,15 +87,19 @@ async function placeClip(film: DemoFilm, fileName: string): Promise<string> {
   return `local/${fileName}`;
 }
 
+export const isDemoId = (v: unknown): v is DemoFilm["id"] => DEMO_FILMS.some((f) => f.id === v);
+
 /**
- * Adds the demo projects this person doesn't have yet. Answers the projects
- * added (ids and titles); none when they already have all three.
+ * Adds the demo projects this person doesn't have yet: only the films in
+ * `only` when given (the Library's picker sends the one the person chose,
+ * owner, Dec 6, 2026), else all of them. Answers the projects added (ids and
+ * titles); none when they already have them.
  */
-export async function addDemoProjects(viewer: { userId: number | null; owner: boolean }, now = Date.now()): Promise<Array<{ id: number; title: string }>> {
+export async function addDemoProjects(viewer: { userId: number | null; owner: boolean }, only?: DemoFilm["id"][], now = Date.now()): Promise<Array<{ id: number; title: string }>> {
   const all = await storage.getFiles();
   const mine = all.filter((f) => (f.ownerId ?? null) === viewer.userId);
   const have = new Set(mine.map((f) => demoOf(f)?.demo).filter(Boolean));
-  const missing = DEMO_FILMS.filter((f) => !have.has(f.id));
+  const missing = DEMO_FILMS.filter((f) => !have.has(f.id) && (!only || only.includes(f.id)));
   if (!missing.length) return [];
   const need = missing.reduce((n, f) => n + f.bytes, 0);
   if (storageUsedBy(all, viewer) + need > STORAGE_ALLOWANCE_BYTES) {
