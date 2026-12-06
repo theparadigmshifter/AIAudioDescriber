@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileAudio, Loader2, VideoOff } from "lucide-react";
 
 import { t as tx } from "@/i18n";
+import { LibrarySound } from "./library-sound";
 /**
  * A Library card's video, with the browser's own play controls. The private
  * (presigned) link is asked for only once the card scrolls into view, and the
@@ -13,6 +14,7 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
   const [visible, setVisible] = useState(false);
   const [url, setUrl] = useState<string | null | undefined>(undefined); // undefined: not asked yet; null: no video
   const [failed, setFailed] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const el = box.current;
@@ -38,7 +40,9 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
     return () => { gone = true; };
   }, [visible, fileId]);
 
+  const playable = !failed && typeof url === "string" && !isAudio;
   return (
+    <div>
     <div ref={box} className="relative aspect-video w-full overflow-hidden bg-brand-night">
       {failed || url === null ? (
         <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70">
@@ -57,6 +61,7 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
         </div>
       ) : (
         <video
+          ref={video}
           src={`${url}#t=0.001`}
           controls
           preload="metadata"
@@ -66,6 +71,8 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
           onError={() => setFailed(true)}
         />
       )}
+    </div>
+    {playable && <LibrarySound fileId={fileId} videoRef={video} />}
     </div>
   );
 }

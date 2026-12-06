@@ -1217,6 +1217,7 @@ In this order (the first two block real review work on a phone):
 4. **Both / Dialogue / AD is unclear.** Those buttons only choose which lines the list shows; they don't change what you hear, so the owner expected them to switch the sound. Fix: label them "Show:" and put a clear sound choice by the player.
 5. **"AD only" in the player's track menu,** next to Off, Dialogue and Dialogue + AD (descriptions as captions without the dialogue).
 6. **Header shows the brand colour bar again** (it disappears after the first screen on some loads): small check.
+7. **Library sound choice (owner, Dec 6, 2026; built in PR 63):** Original / +AD / AD ONLY buttons under a Library card's video once its AD track is built; the choice is remembered per project. +AD dips the original under each line; AD only mutes it. On iPhones, +AD plays the original at full volume (iOS ignores a video's volume; mute still works). A note shows when the AD track is older than the script. **Later:** play the mastered "described audio" mix when it's built (true ducking on iPhones too), a compressed AD track (P2), and keep AD tracks in S3 so a server restart doesn't hide the buttons until the track is rebuilt.
 
 ### Screen sizes and mobile (planned Dec 5, 2026)
 - **Step 1 (done):** a drag bar between the script and the video (remembered per browser, double-click resets, arrow keys work). The toolbar toggles moved into a Settings menu, the SRT and JSON exports into a More exports menu, and line buttons wrap instead of being cut off.
