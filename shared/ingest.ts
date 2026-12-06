@@ -53,10 +53,10 @@ export function classify(f: DroppedFile): Classified {
   if (ext === "fountain") return { role: "screenplay", why: "fountain" };
   if (TEXT_EXT.includes(ext)) {
     const head = f.head ?? "";
-    if (ext === "vtt" || /^﻿?WEBVTT/.test(head)) return { role: "unknown", why: "vtt" };
+    const isVtt = ext === "vtt" || /^\uFEFF?WEBVTT/.test(head);
     const cues = parseTimedScript(head).length;
     if (cues > 0) {
-      return { role: "captions", why: /-->/.test(head) ? "srt" : "premiere", cues };
+      return { role: "captions", why: isVtt ? "vtt" : /-->/.test(head) ? "srt" : "premiere", cues };
     }
     return { role: "unknown", why: "noTimecodes" };
   }

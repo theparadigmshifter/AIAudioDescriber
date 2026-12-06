@@ -53,6 +53,9 @@ interface Item {
 
 const HEAD_BYTES = 64 * 1024;
 const MAX_MINUTES = MAX_MEDIA_SECONDS / 60;
+/** Attachments: kept with the project, not read (yet). Same limit as the server's. */
+const MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024;
+const isAttachment = (it: { found: { role: string } }) => it.found.role === "screenplay" || it.found.role === "unknown";
 
 function reasonText(r: ClassifyReason, cues?: number): string {
   switch (r) {
@@ -63,9 +66,9 @@ function reasonText(r: ClassifyReason, cues?: number): string {
     case "fountain": return tx("Screenplay (Fountain)");
     case "srt": return tx("SRT captions, {{n}}+ timed lines", { n: cues ?? 0 });
     case "premiere": return tx("Premiere transcript, {{n}}+ timed lines", { n: cues ?? 0 });
-    case "vtt": return tx("WebVTT isn't read yet: use SRT or a Premiere text export");
-    case "noTimecodes": return tx("Text without timecodes: it can't be placed on the video");
-    default: return tx("Not a file NarrateCue reads");
+    case "vtt": return tx("WebVTT captions, {{n}}+ timed lines", { n: cues ?? 0 });
+    case "noTimecodes": return tx("Text without timecodes: kept with the project as an attachment");
+    default: return tx("Not read by NarrateCue yet: kept with the project as an attachment");
   }
 }
 
@@ -125,6 +128,12 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
     const names = vids.map((v) => v.file.name);
     const taken = new Set<number>();
     return list.map((it) => {
+      if (isAttachment(it)) {
+        if (it.skip) return it;
+        const keep = it.video !== null && it.video < vids.length && it.matchWhy === undefined;
+        const m = keep ? { video: it.video, why: undefined } : matchToVideo(it.file.name, names);
+        return { ...it, video: m.video, matchWhy: m.why as MatchReason | undefined };
+      }
       if (it.found.role !== "captions") return it;
       const keepChoice = it.video !== null && it.video < vids.length && it.matchWhy === undefined;
       const m = keepChoice ? { video: it.video, why: undefined } : matchToVideo(it.file.name, names);
@@ -154,7 +163,11 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
           } catch (e) { item.skip = item.blocked = true; item.message = friendlyError(e); }
         }
       }
-      if (found.role === "screenplay" || found.role === "unknown") item.skip = item.blocked = true;
+      // Files the app doesn't read are kept with the project (owner, Dec 6, 2026).
+      if ((found.role === "screenplay" || found.role === "unknown") && file.size > MAX_ATTACHMENT_BYTES) {
+        item.skip = item.blocked = true;
+        item.message = tx("Too large to keep with the project (200 MB at most)");
+      }
       added.push(item);
     }
     setItems((prev) => {
@@ -179,7 +192,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
   const ready = videos.filter((v) => v.status === "ready");
   /** Every video is uploaded (or failed) and nothing is left to send. */
   const finished = !busy && ready.length === 0 && videos.some((v) => v.status === "done");
-  const unassigned = items.filter((i) => i.found.role === "captions" && !i.skip && i.video === null);
+  const unassigned = items.filter((i) => (i.found.role === "captions" || isAttachment(i)) && !i.skip && i.video === null);
 
   const start = async () => {
     setBusy(true);
@@ -198,18 +211,34 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
         if (v.startTimecode.trim()) form.append("startTimecode", v.startTimecode.trim());
         if (v.frameRate) form.append("frameRate", v.frameRate);
         const out = await send(form, (pct) => update(v.key, { progress: pct }));
-        // Transcription runs in the background; a waiting script places itself when it finishes.
-        await fetch(`/api/files/${out.id}/transcribe`, { method: "POST" }).catch(() => undefined);
+        // Captions that came with the video are its transcript: no paid
+        // transcription then (owner, Dec 6, 2026). Without captions, it transcribes in the background.
+        if (!captions) await fetch(`/api/files/${out.id}/transcribe`, { method: "POST" }).catch(() => undefined);
         const placed = !!captions && !out.scriptPending;
         if (placed) castReady.push(out.id);
         update(v.key, {
           status: "done", progress: 100, fileId: out.id, castReady: placed,
-          message: placed ? tx("In your library. Its captions are placed, so the cast is ready to check.") : tx("In your library. Transcription is running."),
+          message: placed ? tx("In your library. Its captions are its transcript (no paid transcription), so the cast is ready to check.")
+            : captions ? tx("In your library. Its captions need the video's start timecode: use Finish script import on its card.")
+            : tx("In your library. Transcription is running."),
         });
         if (captions) {
           update(captions.key, out.scriptPending
-            ? { status: "waiting", message: tx("Will be placed by matching its words once the transcript is ready.") }
+            ? { status: "waiting", message: tx("Waiting for the start timecode (Finish script import on the video's card).") }
             : { status: "done", message: tx("Applied.") });
+        }
+        // Files kept with the project.
+        for (const a of items.filter((i) => isAttachment(i) && !i.skip && i.video === vi)) {
+          update(a.key, { status: "uploading" });
+          try {
+            const af = new FormData();
+            af.append("file", a.file);
+            const r = await fetch(`/api/files/${out.id}/attachments`, { method: "POST", body: af, credentials: "include" });
+            if (!r.ok) throw new Error(String((await r.json().catch(() => ({}))).error ?? r.status));
+            update(a.key, { status: "done", message: tx("Kept with the project.") });
+          } catch (e) {
+            update(a.key, { status: "error", message: friendlyError(e) });
+          }
         }
         ok++;
       } catch (e) {
@@ -223,7 +252,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
     queryClient.invalidateQueries({ queryKey: ["/api/files"] });
     queryClient.invalidateQueries({ queryKey: ["/api/storage/usage"] });
     if (ok) {
-      toast({ title: tx("Added to your library"), description: tx("{{n}} video(s) uploaded. Transcription is running; captions that wait are placed when it finishes.", { n: ok }) });
+      toast({ title: tx("Added to your library"), description: tx("{{n}} video(s) uploaded. Each one says what happens next.", { n: ok }) });
       setAnnounce(tx("{{n}} video(s) uploaded.", { n: ok }));
     }
     // One video with its captions placed: go straight to checking its cast.
@@ -329,8 +358,22 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                             </div>
                           )}
 
-                          {it.found.role === "screenplay" && (
-                            <p className="mt-1 text-xs text-gray-500">{tx("Screenplays will help the AI describe scenes soon. Not uploaded for now.")}</p>
+                          {isAttachment(it) && !it.skip && (
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-700">
+                              <label className="flex items-center gap-1">
+                                {tx("Keep with")}
+                                <select
+                                  className="rounded border border-gray-300 px-1 py-0.5"
+                                  value={it.video ?? ""}
+                                  disabled={busy || it.status !== "ready"}
+                                  onChange={(e) => update(it.key, { video: e.target.value === "" ? null : Number(e.target.value), matchWhy: undefined }, true)}
+                                >
+                                  <option value="">{tx("Choose a video")}</option>
+                                  {videos.map((v, i) => <option key={v.key} value={i}>{v.file.name}</option>)}
+                                </select>
+                              </label>
+                              {it.found.role === "screenplay" && <span className="text-gray-500">{tx("Screenplays will help the AI describe scenes soon.")}</span>}
+                            </div>
                           )}
 
                           {isMedia && !it.skip && it.status === "ready" && (
@@ -409,7 +452,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                 {ready.length === 0 && !busy && videos.every((v) => v.status !== "ready") && items.every((i) => i.status === "ready") && (
                   <span className="text-sm text-gray-600">{tx("Add a video to upload.")}</span>
                 )}
-                {unassigned.length > 0 && <span className="text-sm text-amber-700">{tx("Choose which video each caption file goes with.")}</span>}
+                {unassigned.length > 0 && <span className="text-sm text-amber-700">{tx("Choose which video each file goes with.")}</span>}
               </div>
               )}
             </section>

@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { deleteFile as deleteS3File, testS3Connection } from "./services/s3";
+import { removeAllAttachments } from "./services/attachments";
 import { testOpenAIConnection } from "./services/openai";
 import { errorHandler } from "./middleware/error-handler";
 import { requestLogger } from "./middleware/request-logger";
@@ -50,11 +51,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Get all files
   // A waiting script's text can be megabytes: the list only says one is waiting (name, error, suggestion).
+  // Attachments are listed without their storage keys (downloads go through the app).
   const withoutScriptText = (m: unknown) => {
-    if (!m || typeof m !== "object" || !("pendingScript" in m)) return m;
-    const { pendingScript, ...rest } = m as Record<string, unknown> & { pendingScript: Record<string, unknown> };
-    const { text: _text, ...about } = pendingScript ?? {};
-    return { ...rest, pendingScript: about };
+    if (!m || typeof m !== "object") return m;
+    const out = { ...(m as Record<string, unknown>) };
+    if (out.pendingScript && typeof out.pendingScript === "object") {
+      const { text: _text, ...about } = out.pendingScript as Record<string, unknown>;
+      out.pendingScript = about;
+    }
+    if (Array.isArray(out.attachments)) {
+      out.attachments = (out.attachments as Array<Record<string, unknown>>).map(({ key: _key, ...a }) => a);
+    }
+    return out;
   };
   app.get("/api/files", async (req, res) => {
     try {
@@ -103,6 +111,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Delete from S3
       await deleteS3File(file.s3Key);
+      await removeAllAttachments(file);
 
       // Delete from storage
       await storage.deleteFile(id);

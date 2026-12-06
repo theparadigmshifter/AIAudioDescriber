@@ -87,6 +87,25 @@ async function run() {
     await page.locator("input").first().fill("studio-owner");
     await Promise.all([page.waitForResponse((r) => r.url().includes("/api/auth/login")), page.keyboard.press("Enter")]);
 
+    log("one drop: video + WebVTT captions + a PDF");
+    const dropDir = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-drop-"));
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+      "-t", "20", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(dropDir, "drop-test.mp4")]);
+    fs.writeFileSync(path.join(dropDir, "drop-test.vtt"), "WEBVTT\n\n00:01.000 --> 00:03.000\n<v Ana>Are you coming?\n\n00:08.000 --> 00:10.000\n<v Ben>In a minute.\n\n00:14.000 --> 00:16.000\n<v Ana>We're late.\n");
+    fs.writeFileSync(path.join(dropDir, "drop-test notes.pdf"), "%PDF-1.4 notes");
+    const transcribeCalls = [];
+    page.on("request", (r) => { if (/\/api\/files\/\d+\/transcribe/.test(r.url())) transcribeCalls.push(r.url()); });
+    await page.locator("input[type=file]").first().setInputFiles(["drop-test.mp4", "drop-test.vtt", "drop-test notes.pdf"].map((n) => path.join(dropDir, n)));
+    await page.getByText(/WebVTT captions/).waitFor({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Add to library" }).click();
+    await page.getByText(/Its captions are its transcript/).waitFor({ timeout: 60_000 });
+    await page.getByText("Kept with the project.").waitFor({ timeout: 60_000 });
+    await shot(page, "0-one-drop.png");
+    if (transcribeCalls.length) throw new Error("Captions came with the video, yet it was sent for paid transcription");
+    await page.keyboard.press("Escape"); // the cast window opens by itself for one ready video
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Escape");
+
     log("adding demo projects");
     await page.getByRole("button", { name: /demo projects/i }).first().click();
     await page.getByRole("button", { name: "Auto for Tears of Steel (demo)" }).waitFor({ timeout: 60_000 });
