@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { t as tx } from "@/i18n";
 import { activeJob, cancelJob, followJob, JobStartError, startJob, useAlive } from "@/lib/jobs";
 import { useReadiness } from "@/components/cast-and-approvals";
+import { QualitySwitch } from "@/components/quality-switch";
 import type { AutoInput, AutoResult, JobView } from "@shared/jobs";
 
 interface Estimate {
@@ -186,6 +187,10 @@ export function AutoDialog({ auto }: { auto: AutoRun }) {
           </div>
         ) : (
           <div className="space-y-3 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="font-medium">{tx("AI quality:")}</span>
+              <QualitySwitch fileId={auto.fileId} />
+            </div>
             <ul className="list-disc pl-5 space-y-1">
               <li>{tx("Gaps to draft: {{n}}", { n: e.toDraft })}</li>
               <li>{tx("Lines that already have words: {{n}} (kept as they are)", { n: e.withWords })}</li>

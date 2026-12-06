@@ -125,12 +125,24 @@ async function run() {
     await page.getByRole("button", { name: "Save and approve" }).click();
 
     log("starting Auto");
+    await page.getByRole("button", { name: "Start Auto" }).waitFor({ timeout: 60_000 });
+    await feature(page.getByRole("dialog"), "auto-quality-in-window.png");
     await page.getByRole("button", { name: "Start Auto" }).click({ timeout: 60_000 });
     await page.getByText(/^Drafting \d+ of \d+$/).waitFor({ timeout: 60_000 });
     await shot(page, "3-progress.png");
     await page.getByText("Your AD version is ready.").waitFor({ timeout: 300_000 });
     await page.waitForTimeout(2000);
     await shot(page, "4-done.png");
+    // Close-up: the Fast / Best switch beside Auto in the toolbar.
+    try {
+      const a = await page.getByRole("button", { name: "Auto", exact: true }).first().boundingBox();
+      const q = await page.getByRole("radiogroup", { name: "AI quality for drafts" }).first().boundingBox();
+      if (a && q) {
+        const x = Math.max(0, Math.min(a.x, q.x) - 12), y = Math.max(0, Math.min(a.y, q.y) - 12);
+        await page.screenshot({ path: path.join(OUT, "feature-quality-beside-auto.png"),
+          clip: { x, y, width: Math.max(a.x + a.width, q.x + q.width) - x + 12, height: Math.max(a.y + a.height, q.y + q.height) - y + 12 } });
+      }
+    } catch (e) { log("no close-up", "quality-beside-auto", e.message); }
 
     const master = await page.evaluate(() => localStorage.getItem("narratecue-stems-master"));
     if (master !== "ad") throw new Error(`The player should be on With AD, but it is on "${master}"`);
