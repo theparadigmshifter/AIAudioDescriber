@@ -22,6 +22,8 @@ export interface AdTrackInfo {
   cues: { startMs: number; endMs: number }[];
   peaks: number[];
   peaksPerSecond: number;
+  /** The script's audio fingerprint when it was built (a Final download needs it to match). */
+  audioKey?: string;
 }
 
 const wavPath = (fileId: number) => path.join(DIR, `ad-${fileId}.wav`);
@@ -41,11 +43,11 @@ export function peaksOf(samples: Int16Array, sampleRate: number, perSecond = PEA
   return out;
 }
 
-export function saveAdTrack(fileId: number, wav: Buffer, cues: AdTrackInfo["cues"], now = new Date()): AdTrackInfo {
+export function saveAdTrack(fileId: number, wav: Buffer, cues: AdTrackInfo["cues"], now = new Date(), audioKey?: string): AdTrackInfo {
   const { samples, sampleRate } = readPcm16Mono(wav);
   const info: AdTrackInfo = {
     built: true, builtAt: now.toISOString(), durationMs: Math.round((samples.length / sampleRate) * 1000),
-    cues, peaks: peaksOf(samples, sampleRate), peaksPerSecond: PEAKS_PER_SECOND,
+    cues, peaks: peaksOf(samples, sampleRate), peaksPerSecond: PEAKS_PER_SECOND, audioKey,
   };
   fs.mkdirSync(DIR, { recursive: true });
   fs.writeFileSync(wavPath(fileId), wav);

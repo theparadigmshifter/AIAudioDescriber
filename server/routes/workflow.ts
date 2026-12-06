@@ -13,6 +13,8 @@ import { DraftError, DraftStageError, draftEmptySlots, draftForSlot } from "../s
 import { AiBusyError, AiLimitError, MAX_DRAFT_BATCH, checkAiAllowance, guardDescriber, onceAtATime, type AiKind } from "../services/ai-guard";
 import { viewerOf } from "../auth/project-access";
 import type { Request, Response } from "express";
+import { checkFacts, gateFailure, getFinalCheck, wantsFinal } from "../services/final-check";
+import { draftName, finalCheck } from "@shared/final-check";
 
 export function createWorkflowRoutes(storage: IStorage) {
   const router = Router();
@@ -244,6 +246,11 @@ export function createWorkflowRoutes(storage: IStorage) {
       if (!file || rows === null) {
         return res.status(404).json({ error: 'File not found' });
       }
+      // ?final=1: only when the final check passes (the browser names the file).
+      if (wantsFinal(req.query.final)) {
+        const blocked = gateFailure(finalCheck(rows, await checkFacts(fileId, rows)), 'text');
+        if (blocked) return res.status(409).json(blocked);
+      }
 
       if (format === 'vtt') {
         res.json({ content: buildWebVttDescriptions(rows) });
@@ -260,6 +267,18 @@ export function createWorkflowRoutes(storage: IStorage) {
     }
   });
 
+  // The final export check: what still stands between this project and a Final export.
+  router.get('/script/:fileId/final-check', async (req, res) => {
+    try {
+      const got = await getFinalCheck(parseInt(req.params.fileId));
+      if (!got) return res.status(404).json({ error: 'File not found' });
+      res.json(got.check);
+    } catch (error) {
+      console.error('[FINAL CHECK] Error:', error);
+      res.status(500).json({ error: 'Could not check the project' });
+    }
+  });
+
   // "Download project": both SRTs, a readable transcript and the script JSON
   // in one zip. Built on request from the saved script; nothing is stored.
   router.get('/script/:fileId/package', async (req, res) => {
@@ -270,7 +289,14 @@ export function createWorkflowRoutes(storage: IStorage) {
       if (!file || rows === null) {
         return res.status(404).json({ error: 'File not found' });
       }
-      const { name, zip } = buildProjectZip(file, rows, new Date(), asTimeBasis(req.query.basis));
+      const final = wantsFinal(req.query.final);
+      if (final) {
+        const blocked = gateFailure(finalCheck(rows, await checkFacts(fileId, rows)), 'text');
+        if (blocked) return res.status(409).json(blocked);
+      }
+      const built = buildProjectZip(file, rows, new Date(), asTimeBasis(req.query.basis));
+      const { zip } = built;
+      const name = final ? built.name : draftName(built.name);
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
       res.send(zip);

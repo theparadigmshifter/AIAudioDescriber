@@ -10,6 +10,7 @@ import { storage } from "../storage";
 import { getOrCreateScript } from "./script-store";
 import { placeLines, type VoLine } from "./vo-package";
 import { saveAdTrack, type AdTrackInfo } from "./ad-track";
+import { audioFingerprint } from "./final-check";
 
 export interface LineHooks {
   /** Called after each line, with how many are done of how many. */
@@ -61,5 +62,5 @@ export async function buildAdTrack(fileId: number, userId: number | null, hooks:
   const track = placeLines(lines.map((l) => ({ startMs: l.row.startMs, wav: l.wav! })), programEnd(file, rows));
   if (!track) throw new TrackError("No description line has words yet.");
   const cues = lines.map((l) => ({ startMs: l.row.startMs, endMs: l.row.startMs + (l.durationMs ?? 0) }));
-  return saveAdTrack(fileId, track.wav, cues);
+  return saveAdTrack(fileId, track.wav, cues, new Date(), audioFingerprint(rows));
 }
