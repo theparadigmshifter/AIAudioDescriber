@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { getQueryFn, ME_KEY, queryClient } from "@/lib/queryClient";
 
 import { t as tx } from "@/i18n";
+import { AiSpending } from "@/components/ai-spending";
 type Person = { id: number; username: string; isOwner: boolean };
 type Me = { username: string; isOwner?: boolean } | null;
 /** A password the server just made: shown once, here only. */
@@ -235,6 +236,8 @@ export default function Testers() {
                 )}
               </CardContent>
             </Card>
+
+            <AiSpending />
 
             <YourPassword />
           </>

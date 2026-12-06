@@ -3,8 +3,9 @@
  * but kept across restarts. Times stay in integer milliseconds; description
  * text is stored exactly as written.
  */
-import { and, asc, count, desc, eq, getTableColumns, isNull, type Table } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, gte, isNull, type Table } from "drizzle-orm";
 import {
+  aiUsage, type AiUsage, type InsertAiUsage,
   files, processingConfigs, pronunciations, scriptSegments, segmentComments, users, voiceTakes,
   type InsertVoiceTake, type SegmentComment, type PronunciationRow, type VoiceTake,
   type File, type InsertFile, type InsertProcessingConfig, type InsertScriptSegment, type InsertUser,
@@ -180,5 +181,14 @@ export class DbStorage implements IStorage {
     const rows = await this.db().select({ segmentId: segmentComments.segmentId, n: count() }).from(segmentComments)
       .where(and(eq(segmentComments.fileId, fileId), isNull(segmentComments.resolvedAt))).groupBy(segmentComments.segmentId);
     return Object.fromEntries(rows.map((r) => [r.segmentId, Number(r.n)]));
+  }
+
+  // AI spending ledger
+  async recordAiUsage(row: InsertAiUsage): Promise<AiUsage> {
+    const [saved] = await this.db().insert(aiUsage).values(row).returning();
+    return saved;
+  }
+  async listAiUsageSince(since: Date): Promise<AiUsage[]> {
+    return this.db().select().from(aiUsage).where(gte(aiUsage.createdAt, since)).orderBy(asc(aiUsage.id));
   }
 }

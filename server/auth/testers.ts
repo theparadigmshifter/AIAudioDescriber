@@ -7,9 +7,17 @@
 import type { Express } from "express";
 import type { IStorage } from "../storage";
 import { endSessionsOf, isOwner, requireOwner } from "./index";
+import { usageSummary } from "../services/ai-guard";
 import { generatePassword, hashPassword, usernameProblem } from "./passwords";
 
 export function registerTesterRoutes(app: Express, storage: IStorage) {
+  // The AI spending ledger: today's and the last 30 days' spending, with names.
+  app.get("/api/ai-usage", requireOwner, async (_req, res) => {
+    const summary = await usageSummary(storage);
+    const names = Object.fromEntries((await storage.listUsers()).map((u) => [String(u.id), u.username]));
+    res.json({ ...summary, userNames: names });
+  });
+
   app.get("/api/testers", requireOwner, async (_req, res) => {
     const all = await storage.listUsers();
     res.json(all.map((u) => ({ id: u.id, username: u.username, isOwner: isOwner(u.username) })));

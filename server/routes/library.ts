@@ -9,6 +9,7 @@ import { MAX_MEDIA_SECONDS, STORAGE_ALLOWANCE_BYTES, storageUsedBy } from "@shar
 import { probeDurationSec } from "../services/duration";
 import { viewerOf } from "../auth/project-access";
 import { transcribeMedia } from "../services/transcription";
+import { AiLimitError, checkAiAllowance, recordTranscription } from "../services/ai-guard";
 import { importTimedScript, type ImportOptions } from "../services/script-import";
 
 import { forgetStems } from "../services/ad-track";
@@ -35,6 +36,9 @@ export async function runTranscription(storage: IStorage, id: number, transcribe
       processingProgress: 100,
       metadata: { ...rest, transcribedWith: outcome.engine, language: outcome.language ?? null, transcribedAt: new Date().toISOString() },
     });
+    const durationSec = (metadata as { duration?: unknown }).duration;
+    await recordTranscription({ storage, userId: file.ownerId ?? null, owner: false, fileId: id, kind: "transcribe" },
+      outcome.engine, typeof durationSec === "number" ? Math.round(durationSec * 1000) : null);
     console.log(`[transcribe] project ${id}: ${outcome.lines.length} lines (${outcome.engine}, ${outcome.language ?? "language unknown"})`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -216,6 +220,14 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       const stale = Date.now() - new Date(file.updatedAt).getTime() > 50 * 60 * 1000;
       if (file.status === "transcribing" && !stale) {
         return res.status(409).json({ error: "Transcription is already running for this project." });
+      }
+
+      const viewer = viewerOf(req);
+      try {
+        await checkAiAllowance({ storage, userId: viewer?.userId ?? null, owner: !!viewer?.owner, fileId: id, kind: "transcribe" });
+      } catch (e) {
+        if (e instanceof AiLimitError) return res.status(e.status).json({ error: e.message, limit: true });
+        throw e;
       }
 
       await storage.updateFile(id, { status: "transcribing", processingProgress: 5 });

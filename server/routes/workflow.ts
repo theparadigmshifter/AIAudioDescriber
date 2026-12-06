@@ -9,9 +9,29 @@ import { approve, getReadiness } from "../services/readiness";
 import { AI_MODELS } from "../config/ai-models";
 import { getOrCreateScript, saveSegmentEdit, LockedLineError } from "../services/script-store";
 import { DraftError, DraftStageError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
+import { AiBusyError, AiLimitError, MAX_DRAFT_BATCH, checkAiAllowance, guardDescriber, onceAtATime, type AiKind } from "../services/ai-guard";
+import { viewerOf } from "../auth/project-access";
+import type { Request, Response } from "express";
 
 export function createWorkflowRoutes(storage: IStorage) {
   const router = Router();
+
+  /** The AI describer for this request: checks the daily limits and records every call. */
+  /** Checked up front too, so a refusal comes before any frames are cut. */
+  const aiFor = async (req: Request, fileId: number, kind: AiKind) => {
+    const viewer = viewerOf(req);
+    const ctx = { storage, userId: viewer?.userId ?? null, owner: !!viewer?.owner, fileId, kind };
+    await checkAiAllowance(ctx);
+    return guardDescriber(ctx);
+  };
+  /** Answers a spending-limit (429) or already-running (409) refusal; false if the error is something else. */
+  const answeredAiRefusal = (error: unknown, res: Response) => {
+    if (error instanceof AiLimitError || error instanceof AiBusyError) {
+      res.status(error.status).json({ error: error.message, limit: error instanceof AiLimitError });
+      return true;
+    }
+    return false;
+  };
 
   // Who the programme is for: "general" or "children" (per project).
   router.put('/files/:fileId/audience', async (req, res) => {
@@ -94,12 +114,17 @@ export function createWorkflowRoutes(storage: IStorage) {
   router.post('/script/:fileId/segments/:segmentId/shorten', async (req, res) => {
     try {
       const charsToCut = Number(req.body?.charsToCut);
-      const result = await suggestShorter(parseInt(req.params.fileId), parseInt(req.params.segmentId), {
-        text: typeof req.body?.text === 'string' ? req.body.text : undefined,
-        charsToCut: Number.isFinite(charsToCut) && charsToCut > 0 ? charsToCut : undefined,
-      });
+      const fileId = parseInt(req.params.fileId), segmentId = parseInt(req.params.segmentId);
+      const describer = await aiFor(req, fileId, 'shorten');
+      const result = await onceAtATime(`shorten:${fileId}:${segmentId}`, 'A shorter version of this line is already on its way.', () =>
+        suggestShorter(fileId, segmentId, {
+          text: typeof req.body?.text === 'string' ? req.body.text : undefined,
+          charsToCut: Number.isFinite(charsToCut) && charsToCut > 0 ? charsToCut : undefined,
+          describer,
+        }));
       res.json({ success: true, ...result });
     } catch (error) {
+      if (answeredAiRefusal(error, res)) return;
       const status = error instanceof DraftError ? error.status : 500;
       res.status(status).json({ error: error instanceof Error ? error.message : 'Could not suggest a shorter version' });
     }
@@ -114,7 +139,12 @@ export function createWorkflowRoutes(storage: IStorage) {
       if (ids !== undefined && (!Array.isArray(ids) || !ids.every((n: unknown) => Number.isInteger(n)))) {
         return res.status(400).json({ error: 'segmentIds must be a list of segment numbers' });
       }
-      const result = await draftEmptySlots(fileId, {}, ids);
+      if (ids !== undefined && ids.length > MAX_DRAFT_BATCH) {
+        return res.status(400).json({ error: `Send at most ${MAX_DRAFT_BATCH} segment numbers per request (segmentIds).` });
+      }
+      const describer = await aiFor(req, fileId, 'draft');
+      const result = await onceAtATime(`draft-batch:${fileId}`, 'Drafting is already running for this project.', () =>
+        draftEmptySlots(fileId, { describer }, ids));
       res.json({
         success: true,
         message: `Drafted ${result.drafted} descriptions` +
@@ -123,6 +153,7 @@ export function createWorkflowRoutes(storage: IStorage) {
         ...result,
       });
     } catch (error) {
+      if (answeredAiRefusal(error, res)) return;
       if (error instanceof DraftError) return res.status(error.status).json({ error: error.message, blockers: error.blockers });
       console.error('[AD GENERATION] Error:', error);
       res.status(500).json({ error: 'Failed to generate descriptions' });
@@ -132,9 +163,13 @@ export function createWorkflowRoutes(storage: IStorage) {
   // A draft for one description slot. Returned for the writer to accept; not saved.
   router.post('/script/:fileId/segments/:segmentId/draft', async (req, res) => {
     try {
-      const draft = await draftForSlot(parseInt(req.params.fileId), parseInt(req.params.segmentId));
+      const fileId = parseInt(req.params.fileId), segmentId = parseInt(req.params.segmentId);
+      const describer = await aiFor(req, fileId, 'draft');
+      const draft = await onceAtATime(`draft:${fileId}:${segmentId}`, 'A draft for this line is already on its way.', () =>
+        draftForSlot(fileId, segmentId, { describer }));
       res.json({ success: true, draft });
     } catch (error) {
+      if (answeredAiRefusal(error, res)) return;
       if (error instanceof DraftError) return res.status(error.status).json({ error: error.message, blockers: error.blockers });
       if (error instanceof DraftStageError) {
         // The real error goes to the log; the reply carries only the fixed reason (kept when errors are hidden).

@@ -578,7 +578,7 @@ export default function EnhancedScriptEditorV2() {
           const out = await res.json().catch(() => ({}));
           if (!res.ok) {
             // Not ready (cast or script approval) stops everything; anything else is this slot only.
-            if (res.status === 409) throw Object.assign(new Error(out.blockers?.join(' ') || out.error || 'AI drafting is locked'), { stopAll: true });
+            if (res.status === 409 || res.status === 429) throw Object.assign(new Error(out.blockers?.join(' ') || out.error || 'AI drafting is locked'), { stopAll: true });
             errors.push(friendlyError(out.error || `The server answered ${res.status}`));
           } else {
             drafted += out.drafted ?? 0;
