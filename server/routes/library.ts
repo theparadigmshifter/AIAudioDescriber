@@ -6,7 +6,7 @@ import fs from "fs";
 import type { IStorage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
 import { transcribeMedia } from "../services/transcription";
-import { importTimedScript } from "../services/script-import";
+import { importTimedScript, type ImportOptions } from "../services/script-import";
 
 import { forgetStems } from "../services/ad-track";
 /**
@@ -14,7 +14,7 @@ import { forgetStems } from "../services/ad-track";
  * library polls the project's status. The transcript is the engine's words,
  * unchanged. Failures are kept as a plain message in metadata.transcribeError.
  */
-export async function runTranscription(storage: IStorage, id: number, transcribe = transcribeMedia): Promise<void> {
+export async function runTranscription(storage: IStorage, id: number, transcribe = transcribeMedia, scriptOpts: Pick<ImportOptions, "clock"> = {}): Promise<void> {
   const file = await storage.getFile(id);
   if (!file) return;
   const metadata = (file.metadata && typeof file.metadata === "object" ? file.metadata : {}) as Record<string, unknown>;
@@ -37,7 +37,49 @@ export async function runTranscription(storage: IStorage, id: number, transcribe
     const message = error instanceof Error ? error.message : String(error);
     console.error(`[transcribe] project ${id} failed:`, message);
     await storage.updateFile(id, { status: "failed", processingProgress: 0, metadata: { ...metadata, transcribeError: message } });
+    return;
   }
+  // A script that came with the video can now be placed by matching its words.
+  // Its own failure never undoes the transcript: it just keeps waiting, with the reason.
+  if (pendingScriptOf({ metadata })) {
+    try {
+      const applied = await applyPendingScript(storage, id, undefined, scriptOpts);
+      console.log(`[transcribe] project ${id}: waiting script ${applied?.ok ? "applied" : "still needs a start timecode"}`);
+    } catch (e) {
+      console.error(`[transcribe] project ${id}: waiting script failed:`, e instanceof Error ? e.message : e);
+    }
+  }
+}
+
+/**
+ * A timed script that arrived with the video but couldn't be placed yet (no
+ * start timecode, nothing to match its words against). It waits in
+ * metadata.pendingScript and is tried again once the video's own transcript
+ * exists; if it still can't be placed, the Library asks for the start.
+ */
+export interface PendingScript { text: string; name: string; startTimecode?: string; error?: string; suggestedStartTimecode?: string }
+
+export function pendingScriptOf(file: { metadata: unknown }): PendingScript | null {
+  const meta = (file.metadata && typeof file.metadata === "object" ? file.metadata : {}) as Record<string, unknown>;
+  const p = meta.pendingScript as PendingScript | undefined;
+  return p && typeof p.text === "string" ? p : null;
+}
+
+export async function applyPendingScript(storage: IStorage, id: number, startTimecode?: string, opts: Pick<ImportOptions, "clock"> = {}) {
+  const file = await storage.getFile(id);
+  const pending = file ? pendingScriptOf(file) : null;
+  if (!file || !pending) return null;
+  const tc = startTimecode?.trim() || pending.startTimecode;
+  const imported = await importTimedScript(id, pending.text, { ...opts, startTimecode: tc });
+  const now = (await storage.getFile(id))!;
+  const meta = { ...((now.metadata as Record<string, unknown>) ?? {}) };
+  if (imported.ok) {
+    delete meta.pendingScript;
+  } else {
+    meta.pendingScript = { ...pending, startTimecode: tc, error: imported.error, suggestedStartTimecode: imported.suggestedStartTimecode };
+  }
+  await storage.updateFile(id, { metadata: meta });
+  return imported;
 }
 
 interface MulterRequest extends Request {
@@ -95,7 +137,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
         transcript: null,
         speakerSegments: null,
         thumbnailMap: null,
-        hasCustomTranscript: !!scriptFile,
+        hasCustomTranscript: false, // set by the script import, if it succeeds
         metadata: { 
           hasScriptFile: !!scriptFile,
           scriptFileName: scriptFile ? safeFileName(scriptFile.originalname, "script") : undefined,
@@ -105,15 +147,23 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       const validatedData = insertFileSchema.parse(fileData);
       const savedFile = await storage.createFile({ ...validatedData, ownerId: req.session?.userId ?? null });
 
-      // A script sent with the upload: placed by its own timecodes.
-      let scriptWarning: string | undefined;
+      // A script sent with the upload: placed now if its timecodes fit (the
+      // video's own start timecode, or one the user typed); otherwise it waits
+      // for the transcript and is placed by matching its words.
+      let scriptPending = false;
       if (scriptFile && script?.ok) {
         discardUpload(scriptFile);
-        const imported = await importTimedScript(savedFile.id, script.text);
-        if (!imported.ok) scriptWarning = `The video was uploaded, but its script wasn't applied: ${imported.error} Once transcription finishes, use "Upload Script" on the project: the app can then match the script's words to the video and place it by itself.`;
+        const startTimecode = typeof req.body?.startTimecode === "string" && req.body.startTimecode.trim() ? req.body.startTimecode.trim() : undefined;
+        const imported = await importTimedScript(savedFile.id, script.text, { startTimecode });
+        if (!imported.ok) {
+          scriptPending = true;
+          const now = (await storage.getFile(savedFile.id))!;
+          const pending: PendingScript = { text: script.text, name: safeFileName(scriptFile.originalname, "script"), startTimecode, error: imported.error };
+          await storage.updateFile(savedFile.id, { metadata: { ...((now.metadata as Record<string, unknown>) ?? {}), pendingScript: pending } });
+        }
       }
 
-      res.json({ ...((await storage.getFile(savedFile.id)) ?? savedFile), scriptWarning });
+      res.json({ ...((await storage.getFile(savedFile.id)) ?? savedFile), scriptPending });
     } catch (error) {
       console.error("Library upload error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
@@ -152,6 +202,31 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
 
   // Speakers are named and merged in the editor's Cast window (the old pause-based
   // guesser overwrote Amazon Transcribe's speakers, so it was retired).
+
+  // Place a waiting script (from a multi-file upload), optionally with a typed start timecode.
+  app.post("/api/files/:id/pending-script", express.json(), async (req: Request, res: Response) => {
+    const id = parseInt(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid project id" });
+    const file = await storage.getFile(id);
+    if (!file) return res.status(404).json({ error: "File not found" });
+    if (!pendingScriptOf(file)) return res.status(404).json({ error: "This project has no script waiting." });
+    const startTimecode = typeof req.body?.startTimecode === "string" ? req.body.startTimecode : undefined;
+    const imported = await applyPendingScript(storage, id, startTimecode);
+    if (!imported) return res.status(404).json({ error: "This project has no script waiting." });
+    if (!imported.ok) return res.status(imported.status).json({ error: imported.error, needsStartTimecode: imported.needsStartTimecode ?? false, suggestedStartTimecode: imported.suggestedStartTimecode });
+    res.json(imported);
+  });
+
+  // Drop a waiting script without applying it.
+  app.delete("/api/files/:id/pending-script", async (req: Request, res: Response) => {
+    const id = parseInt(req.params.id);
+    const file = Number.isInteger(id) ? await storage.getFile(id) : undefined;
+    if (!file) return res.status(404).json({ error: "File not found" });
+    const meta = { ...((file.metadata as Record<string, unknown>) ?? {}) };
+    delete meta.pendingScript;
+    await storage.updateFile(id, { metadata: meta });
+    res.json({ ok: true });
+  });
 
   // Upload corrected script (Step 4)
   app.post("/api/files/:id/upload-script", upload.single('scriptFile'), async (req: MulterRequest, res: Response) => {

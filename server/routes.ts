@@ -138,6 +138,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all files
+  // A waiting script's text can be megabytes: the list only says one is waiting (name, error, suggestion).
+  const withoutScriptText = (m: unknown) => {
+    if (!m || typeof m !== "object" || !("pendingScript" in m)) return m;
+    const { pendingScript, ...rest } = m as Record<string, unknown> & { pendingScript: Record<string, unknown> };
+    const { text: _text, ...about } = pendingScript ?? {};
+    return { ...rest, pendingScript: about };
+  };
   app.get("/api/files", async (req, res) => {
     try {
       const viewer = viewerOf(req);
@@ -148,6 +155,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const names = viewer.owner ? new Map((await storage.listUsers()).map((u) => [u.id, u.username])) : null;
       res.json(files.map((f) => ({
         ...f,
+        metadata: withoutScriptText(f.metadata),
         media: mediaStatus(f),
         ...(names ? { ownerName: (f.ownerId != null && names.get(f.ownerId)) || ownerName() } : {}),
       })));
