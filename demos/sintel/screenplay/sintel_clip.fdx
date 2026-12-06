@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<FinalDraft DocumentType="Script" Template="No" Version="5">
+  <Content>
+    <Paragraph Type="Transition">
+      <Text>FADE IN:</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="1">
+      <Text>EXT. MOUNTAIN PASS - BLIZZARD - DAY</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Snow whips across a white slope. SINTEL (late teens, short red hair, fur-trimmed coat, a sword on her back) lies face down, then is turned over: her eyes are half closed, her lips blue.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="2">
+      <Text>EXT. MOUNTAINSIDE - DAY</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A tiny figure is carried up toward a lone hut with a warm, glowing window, set into the rock.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>SUPER: "SINTEL"</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="3">
+      <Text>INT. SHAMAN'S HUT - NIGHT</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Firelight. A bowl of hot broth steams in old hands. Sintel wakes on a straw bed. Her coat and sword lie beside her.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>An old SHAMAN (white-bearded, wrapped in furs) turns her sword over in his hands.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SHAMAN</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>This blade has a dark past.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>He runs a thumb along the edge.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SHAMAN (CONT'D)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>It has shed much innocent blood.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Sintel sits up and takes the bowl. She drinks.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SHAMAN (CONT'D)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>You're a fool for traveling alone, so completely unprepared. You're lucky your blood's still flowing.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Thank you.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SHAMAN</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>So... What brings you to the land of the gatekeepers?</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>I'm searching for someone.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SHAMAN</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Someone very dear? A kindred spirit?</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Sintel looks into the fire.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>A dragon.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SHAMAN</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>A dangerous quest for a lone hunter.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>I've been alone for as long as I can remember.</Text>
+    </Paragraph>
+    <Paragraph Type="Transition">
+      <Text>DISSOLVE TO:</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="4">
+      <Text>EXT. CITY OF ROOFTOPS - DAY - FLASHBACK</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A vast, sun-baked city of stone houses climbs a hill to a great stepped tower.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="5">
+      <Text>EXT. ROOFTOP - DAY - FLASHBACK</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Younger Sintel, barefoot, crouches on the clay tiles. Beside her on the roof: a BABY DRAGON with a broken wing, small as a cat, scaly and brown. It hisses at her.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>She holds out a scrap of food. The dragon creeps closer and takes it. She smiles.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="6">
+      <Text>INT. SINTEL'S SHELTER - NIGHT - FLASHBACK</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A nest of rags under a roof. Sintel binds the dragon's wing with a strip of cloth.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>We're almost done. Shhh... Hey, sit still.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>She tucks it in beside her.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL (CONT'D)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Good night, Scales.</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="7">
+      <Text>EXT. ROOFTOPS - DAY - FLASHBACK</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Sintel and Scales chase a bird across the beams and laundry lines. Scales flaps its healed wings and lifts off a plank.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Get him, Scales! Come on!</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="8">
+      <Text>EXT. HIGH STAIRS - DAY - FLASHBACK</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Sintel runs up long stone steps past traders' stalls. The dragon glides above her head.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Scales?</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading" Number="9">
+      <Text>EXT. CLIFF EDGE ABOVE THE CITY - SUNSET - FLASHBACK</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Pink evening sky. Sintel throws a stick off a ruined wall; Scales flies out over the rooftops to catch it.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Yeah! Come on!</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Suddenly a huge shadow. A full-grown DRAGON swoops down out of the sun, seizes Scales in its claws and climbs away.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>Sintel's face: shock.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>SINTEL</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>Scales!</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>The big dragon shrinks into the haze over the empty plain.</Text>
+    </Paragraph>
+    <Paragraph Type="Transition">
+      <Text>CUT TO:</Text>
+    </Paragraph>
+  </Content>
+  <TitlePage>
+    <Content>
+      <Paragraph Alignment="Center" Type="Action"><Text>SINTEL (excerpt, film 01:00-06:00)</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>Test screenplay transcribed from the film</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>Sintel (2010), Blender Foundation, durian.blender.org. Film licensed CC BY 3.0.</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>Written for AIAudioDescriber ingest testing. NOT the original shooting script. Dialogue as heard in the film (the film's English subtitle track); scene headings and action written by us from the picture. Times in this excerpt start at 0:00 = film 01:00.</Text></Paragraph>
+      <Paragraph Alignment="Center" Type="Action"><Text>December 6, 2026</Text></Paragraph>
+    </Content>
+  </TitlePage>
+</FinalDraft>
