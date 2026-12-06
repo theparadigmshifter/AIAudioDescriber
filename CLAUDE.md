@@ -31,7 +31,15 @@ AI audio description platform. See docs/migration-brief.md for full context.
   `docs/i18n/es-review.html`.
 
 ## Code workflow
-- Work on the session branch; open PRs into `main`; the owner merges.
+- Work on the session branch; open PRs into `main`.
+- Merging (owner decided Dec 6, 2026: "auto-merge my PRs"): Claude merges its
+  own PR once every CI check (`check`, `browser`) is green on the PR's current
+  head and it has no conflict. A merge releases to the live app, so Claude
+  does NOT merge, and waits for the owner, when the PR holds a decision that
+  is the owner's (money, pricing, security or data rules, structural
+  changes, anything marked "decision" in the PR) or the owner asked to look
+  first. (GitHub's own auto-merge needs branch protection, which a private
+  repository on the free plan doesn't have.)
 - After a merge, merge `origin/main` into the branch: no rebase, no force-push.
 - Tests: `TEST_DATABASE_URL=postgres://aiad@localhost:55432/aiad_test npx jest`.
   Type errors: zero (`npx tsc --noEmit` must pass; CI checks it). Owner decided Dec 6, 2026.
