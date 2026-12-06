@@ -1132,5 +1132,6 @@
  "This uses paid AI, counted in today's AI allowance. The cost of this model isn't on file, so no estimate can be shown.": "Esto usa IA de pago y cuenta en el límite de IA de hoy. No tenemos el precio de este modelo, así que no se puede mostrar un estimado.",
  "This uses paid AI: {{cost}} for {{n}} lines, counted in today's AI allowance.": "Esto usa IA de pago: {{cost}} por {{n}} líneas, y cuenta en el límite de IA de hoy.",
  "about US${{n}}": "unos US${{n}}",
- "{{n}} could not be scored; you can run it again.": "{{n}} no se pudieron puntuar; puedes volver a hacerla."
+ "{{n}} could not be scored; you can run it again.": "{{n}} no se pudieron puntuar; puedes volver a hacerla.",
+ "Review": "Revisión"
 }

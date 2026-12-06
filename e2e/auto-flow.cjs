@@ -222,7 +222,20 @@ async function run() {
       await page.getByRole("button", { name: "Next line to review" }).click();
       await page.waitForFunction(() => /To review: \d+ of \d+/.test(document.querySelector("[data-testid=review-counter]")?.textContent ?? ""), null, { timeout: 10_000 });
       log("navigator:", await counter.innerText());
-      await feature(page.getByRole("group", { name: "Lines to review" }).locator("xpath=.."), "review-tools.png");
+      await feature(page.getByRole("toolbar", { name: "Review" }), "review-row.png");
+      // The panels fill the screen below the two-row header, without running off the bottom.
+      const fits = async () => page.evaluate(() => {
+        const g = document.querySelector("[data-panel-group]");
+        return g ? (window.scrollTo(0, 0), Math.round(g.getBoundingClientRect().bottom) - window.innerHeight) : 999;
+      });
+      await page.waitForTimeout(500);
+      if (Math.abs(await fits()) > 2) {
+        const why = await page.evaluate(() => {
+          const g = document.querySelector("[data-panel-group]"), h = document.querySelector(".sticky.top-0.z-50");
+          return { group: g.getBoundingClientRect().toJSON(), header: h.getBoundingClientRect().toJSON(), style: g.getAttribute("style"), scrollY: window.scrollY, inner: window.innerHeight, docH: document.documentElement.scrollHeight };
+        });
+        throw new Error(`The editor panels don't fit the screen (off by ${await fits()} px): ${JSON.stringify(why)}`);
+      }
       // View filter: AD only hides dialogue; Dialogue only hides AD; Both shows all.
       const filter = page.getByRole("radiogroup", { name: "Show lines" });
       await filter.getByRole("radio", { name: "AD", exact: true }).click();
@@ -261,13 +274,20 @@ async function run() {
     // The video plays in the page on phones, never full screen.
     if (!(await page.locator("video").first().evaluate((v) => v.playsInline))) throw new Error("The editor's video isn't set to play inline");
     // The editor on a phone: video on top, lines below.
+    let phoneOff = 0;
     try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(1000);
       await page.screenshot({ path: path.join(OUT, "feature-phone-editor.png") });
+      phoneOff = await page.evaluate(() => {
+        const g = document.querySelector("[data-panel-group]");
+        return g ? (window.scrollTo(0, 0), Math.round(g.getBoundingClientRect().bottom) - window.innerHeight) : 999;
+      });
+      log("phone: panels off by", phoneOff, "px");
       await page.setViewportSize({ width: 1400, height: 950 });
       await page.waitForTimeout(500);
     } catch (e) { log("no close-up", "phone-editor", e.message); }
+    if (Math.abs(phoneOff) > 2) throw new Error(`On a phone the editor panels don't fit the screen (off by ${phoneOff} px)`);
 
     log("PASSED");
   } catch (e) {

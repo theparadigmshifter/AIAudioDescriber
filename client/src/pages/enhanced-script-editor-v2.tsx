@@ -2,7 +2,7 @@ import { StemPlayer } from "@/components/stem-player";
 import { useAutoGate } from "@/components/auto-run";
 import { AiReview, AiScoreChip, ApproveAll, linesToReview, ReviewNavigator, ScoreChip, shows, stepToReview, useApproveLevel, useViewFilter, ViewFilterSwitch } from "@/components/review-tools";
 import { QualitySwitch } from "@/components/quality-switch";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { friendlyError } from "@shared/friendly-error";
 import { useParams, Link, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -153,6 +153,22 @@ function EditorScreen() {
   // Auto runs from the Library (owner, Dec 6, 2026): the editor opens once every line is voiced.
   const [, navigate] = useLocation();
   const [viewFilter, setViewFilter] = useViewFilter();
+  // Where the panels start (the header has two rows, and the review row wraps on a phone), so they fill the rest of the screen.
+  const [headerHeight, setHeaderHeight] = useState(100);
+  const headerObserver = useRef<ResizeObserver | null>(null);
+  const headerRef = useCallback((el: HTMLDivElement | null) => {
+    headerObserver.current?.disconnect();
+    if (!el) return;
+    // Where the panels start on the page: the header plus anything above it (the app may show a thin bar on top).
+    const update = () => {
+      const next = el.nextElementSibling;
+      const top = next ? next.getBoundingClientRect().top + window.scrollY : el.getBoundingClientRect().bottom + window.scrollY;
+      setHeaderHeight(Math.ceil(top));
+    };
+    update();
+    headerObserver.current = new ResizeObserver(update);
+    headerObserver.current.observe(el);
+  }, []);
   const [approveLevel, setApproveLevel] = useApproveLevel();
   const [showNetflixCompliance, setShowNetflixCompliance] = useState(false);
   /** Short gaps the writer chose to open (they are folded by default). */
@@ -908,7 +924,7 @@ function EditorScreen() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Clean Header */}
-      <div className="sticky top-0 z-50 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200 dark:border-gray-700 shadow-sm">
+      <div ref={headerRef} className="sticky top-0 z-50 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200 dark:border-gray-700 shadow-sm">
         <div className="max-w-full px-6">
           <div className="flex items-center justify-between h-14">
             <div className="flex items-center space-x-4 min-w-0 shrink">
@@ -936,10 +952,6 @@ function EditorScreen() {
                 {tx("Auto")}
               </Button>
               <QualitySwitch fileId={Number(fileId)} disabled={drafting} />
-              <ApproveAll fileId={Number(fileId)} segments={scriptData.segments} level={approveLevel} setLevel={setApproveLevel} />
-              <AiReview fileId={Number(fileId)} />
-              <ReviewNavigator pending={linesToReview(scriptData.segments)} cursorId={reviewCursor} onStep={(d) => stepReview(d)} />
-              <ViewFilterSwitch value={viewFilter} onChange={setViewFilter} />
 
               <Button
                 variant="outline"
@@ -1113,6 +1125,14 @@ function EditorScreen() {
               </Button>
             </ToolbarScroller>
           </div>
+          {/* Review tools on their own row (owner, Dec 6, 2026: the top bar was full). One line; on a phone it swipes sideways, so the video keeps its room. */}
+          <div role="toolbar" aria-label={tx("Review")} className="flex items-center gap-2 overflow-x-auto border-t border-gray-100 py-1.5 [scrollbar-width:thin] dark:border-gray-800">
+            <span className="mr-1 shrink-0 text-xs font-semibold uppercase tracking-wide text-gray-500">{tx("Review")}</span>
+            <ReviewNavigator pending={linesToReview(scriptData.segments)} cursorId={reviewCursor} onStep={(d) => stepReview(d)} />
+            <ViewFilterSwitch value={viewFilter} onChange={setViewFilter} />
+            <ApproveAll fileId={Number(fileId)} segments={scriptData.segments} level={approveLevel} setLevel={setApproveLevel} />
+            <AiReview fileId={Number(fileId)} />
+          </div>
         </div>
       </div>
 
@@ -1124,7 +1144,8 @@ function EditorScreen() {
         key={narrow ? "phone" : "wide"}
         direction={narrow ? "vertical" : "horizontal"}
         autoSaveId={narrow ? "narratecue-editor-layout-phone" : "narratecue-editor-layout"}
-        className={narrow ? "!h-[calc(100dvh-3.5rem)] !flex-col-reverse" : "!h-[calc(100vh-3.5rem)]"}
+        className={narrow ? "!flex-col-reverse" : undefined}
+        style={{ height: `calc(${narrow ? "100dvh" : "100vh"} - ${headerHeight}px)` }}
       >
         <ResizablePanel id="script" order={1} defaultSize={EDITOR_LAYOUT.scriptPct} minSize={40} className="flex flex-col overflow-hidden">
           {/* Script Content */}
