@@ -1472,6 +1472,18 @@ Separate from translating descriptions: this is the app's own buttons and messag
 - **Who translates:** an AI first draft, then a fluent person checks it before release. The owner reviews Spanish.
 - **Owner's decisions:** which languages after Spanish; whether the marketing home page and the app share one switch.
 
+## One rules engine, two products (owner: explore, Dec 7, 2026; build after Update 86)
+
+Half exists: AD rules (`shared/timing.ts`, `retime.ts`, `final-check.ts`) and subtitle shaping to Netflix English
+(`shared/subtitle-spec.ts`, used by the subtitle download). Shot cuts come from the moments detector. Netflix per-locale
+limits (60+ languages) are in `docs/marketing/2026-12-06-021-netflix-localization-delivery-research.md`, Appendix 2.
+
+- S1 One core: shared Rule / Issue / Profile / report shape for AD and subtitle checks. No visible change.
+- S2 Languages as data: es-419, es-ES, fr, pt-BR, ... with separate subtitle and SDH reading speeds.
+- S3 Shot-change rule from detected cuts (verify Netflix's exact frame windows first).
+- S4 "Check a subtitle file": upload SRT/VTT + video, QC report and a fixed copy (timing and line breaks only, words untouched).
+- Could become the shared localization core (subtitles, dubbing); moving it into code shared with other projects needs the owner's yes.
+
 ## Tidy-up and file naming (owner asked, Dec 7, 2026)
 
 Naming rule for internal files (Drive, Colab, renders, decks): `nc_<area>_<topic>_<yyyy-mm-dd>[_v2][_PRIVATE].<ext>`,
