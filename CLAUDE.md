@@ -128,6 +128,14 @@ into the repo).
   (or "$0") next to every option offered.
 - In each PR, note which of the owner's other projects it could help; pull
   nothing into shared code across projects without the owner's yes.
+- Suite direction (owner, Dec 7, 2026): NarrateCue first, then a shared
+  localization core, subtitles/translation, dubbing, and a localization DAW.
+  Flag what in a PR could become shared (e.g. the delivery-rules engine).
+- Report exactly what was run and what wasn't (tests, browser check, live
+  checks); never say tested or deployed without evidence.
+- Evidence over projections: pitch numbers show their formula and best, base
+  and conservative cases.
+- When unsure, ask first (owner confirmed Dec 7, 2026; see "Planning every PR").
 - The office Mac is not used for this project; heavy AI work goes to free
   Colab or a rented graphics card, cost estimate first.
 - Long replies after a long run (owner, Dec 7, 2026): group them into

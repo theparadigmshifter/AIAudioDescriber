@@ -1244,6 +1244,12 @@ Goal: revenue for development with almost no owner time, by making NarrateCue it
 - Step 2 (later): Qwen3-TTS (Apache 2.0) on a free Google Colab graphics card if step 1's likeness is weak. Not on the office Mac; the owner's PC graphics card (RX 580) isn't supported.
 - Spanish voice-overs in the app need Spanish pronunciation added to the Kokoro engine (its own PR).
 
+### Suite direction (owner, Dec 7, 2026)
+NarrateCue is the first product of a connected suite: NarrateCue → shared localization core (delivery-rules engine, timecode, glossaries, audio QC) → subtitles and translation → dubbing → a localization DAW (web + desktop). Products share real foundations, not one giant app; each PR notes what could become shared.
+
+### Planned: synthetic voice labelled in final files (owner, Dec 7, 2026; small)
+Final audio and video files say "synthetic voice" (and the voice used) in their metadata, so AI-made narration is identifiable downstream; working downloads stay named DRAFT. Fits the Final export and Publish pack.
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
