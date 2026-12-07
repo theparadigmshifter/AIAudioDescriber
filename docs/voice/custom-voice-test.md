@@ -44,3 +44,19 @@
 > La lluvia corre por la ventana. Maya guarda el mapa en el bolsillo y sale por la puerta de atrás. Un auto sube por un camino angosto hacia un viejo cementerio. Dos figuras salen de las sombras, despacio. Las luces parpadean y se apagan. Ella toma el teléfono; no hay línea. Amanece. La luz del sol cae sobre una mesa de cocina vacía. En la pantalla: «Capítulo uno, mil novecientos sesenta y ocho».
 
 Tips (all): record the consent sentence as its own file first, then each tone as its own 15–30 s file; same distance from the phone the whole time, no music or fan noise, normal narrating pace, one take is fine.
+
+## The three tones: how to hit them (one 15–30 s file each, in English and in Spanish)
+
+**1. Neutral AD narrator (everyday work).** Picture a quiet museum guide whispering to one person: calm, even, clear. Medium pace, a little slower than conversation; pitch stays in the middle; no smiling in the voice, no drama; every word clean, especially the ends of words. Leave a short beat between sentences.
+- EN: "A woman in a red coat crosses the empty square. She stops at a fountain and looks back. A door opens behind her. A man steps out, holding an umbrella. Rain begins to fall."
+- ES: "Una mujer de abrigo rojo cruza la plaza vacía. Se detiene junto a una fuente y mira hacia atrás. Detrás de ella se abre una puerta. Sale un hombre con un paraguas. Empieza a llover."
+
+**2. Warm host (podcast intros and outros).** Picture welcoming a friend into your home. Smile while you talk (it shows in the voice); a little brighter and more relaxed; natural ups and downs; slightly closer to the phone.
+- EN: "Welcome back to Described Classics. Grab a blanket and get comfortable. Tonight we're watching a film that scared audiences for generations, and we'll describe every moment along the way."
+- ES: "Bienvenidos de nuevo a Clásicos Descritos. Ponte cómodo y busca una manta. Hoy vemos una película que asustó a generaciones, y te vamos a describir cada momento."
+
+**3. Expressive storyteller (horror classics).** Picture telling a ghost story at a campfire. Lower and slower; softer, almost confidential; real pauses before the scary part; lean into a word now and then, but don't shout or put on a character voice.
+- EN: "The house is silent. Too silent. Somewhere upstairs, a floorboard creaks. She holds her breath. The handle turns… slowly. And the door swings open, into darkness."
+- ES: "La casa está en silencio. Demasiado silencio. Arriba, cruje una tabla del piso. Ella contiene la respiración. La manija gira… despacio. Y la puerta se abre hacia la oscuridad."
+
+Consent file (its own recording, once per language): the consent sentence from the scripts above.
