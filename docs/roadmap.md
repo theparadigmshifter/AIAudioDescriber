@@ -112,13 +112,13 @@ An outside read-only audit of `main` (revision 745e10d, Dec 6) rated the app a s
 **Next up (Dec 6, owner's priority):**
 - **Project timecode and frame rate (built Dec 6: read from the file on upload and for older projects, set from the Library card, the editor's Settings or the upload form; timecode counter with Copy, Go to and frame steps; exports at project timecode or from zero).** Set on upload or from the Library card (filled in from the file when it records them): start timecode (e.g. 10:35:53:04) and frame rate (23.976, 24, 25, 29.97 DF/NDF, 30, 50, 59.94, 60). Times stay stored in ms from the first frame; timecode is only display and export, so changing it never moves a line.
   - **Editor shows timecode by default** (owner decided), with a switch back to minutes:seconds. Its look and shortcuts come from the DAW/NLE/caption-tool research (agent task 019, reviewed by Claude).
-  - **From the research (docs/marketing/2026-12-06-019-editor-timecode-ui.md), built with it (A):** large editable counter under the video (rate and DF/NDF shown, Go to time, Copy, elapsed switch); previous/next frame buttons; In/Out/Duration on AD rows with set-at-playhead and ±1 frame nudges; fit text with numbers ("Fits · 0.4 s spare"); export preview (basis, rate, first cue); timecode entry rules (DF semicolons and skipped labels, "23.976 (also called 23.98)", `1000` = 00:00:10:00).
+  - **From the research (docs/marketing/2026-12-06-019-narratecue-editor-conventions.md), built with it (A):** large editable counter under the video (rate and DF/NDF shown, Go to time, Copy, elapsed switch); previous/next frame buttons; In/Out/Duration on AD rows with set-at-playhead and ±1 frame nudges; fit text with numbers ("Fits · 0.4 s spare"); export preview (basis, rate, first cue); timecode entry rules (DF semicolons and skipped labels, "23.976 (also called 23.98)", `1000` = 00:00:10:00).
   - **Built Dec 6 (PR 3):** In, Out and Duration on description lines (click the time on a line), ±1 frame nudges, Set at playhead, and the fit note beside each line ("Fits · 1.9 s spare", "About 0.4 s too long", "Runs into dialogue by 0.2 s"; estimated from the speaking rate). **Described audio for YouTube** (More exports): the video's own sound with the descriptions mixed in by the mix engine, full length, −14 LUFS, as WAV or MP3, made as a background job, with the YouTube Studio steps. Also **AD voice-over only** as one full-length WAV.
   - **Then (B):** keyboard and screen-reader pass ("Read current position", Next timing issue); Play in context with loop; Standard and Picture Editing shortcut presets (J/K/L, I/O; single-letter keys off by default, WCAG 2.1.4); named markers. **Later (C):** linked waveform timeline, snapping, Stamp and Advance for captioners, optional WPM, sub-frame audio view.
   - **Exports: the user chooses** "at project timecode" or "starting at zero" (owner decided) for SRT, the transcript and the VO package; WebVTT always from zero (owner decided Dec 6).
   - Script/SRT import uses the saved start timecode instead of asking each time.
 - **Script import fix S0 (built Dec 6):** a script that runs past the clip's end is placed, with the extra lines left out and counted; at 23.976/29.97 non-drop, a typed start timecode is read the way the transcript's words agree with.
-- **One-drop upload (owner's request, Dec 6; research: docs/marketing/2026-12-06-020-media-ingest.md):** drop the video and its supporting files together; the app sorts out each file's role, matches it to the video, lines it up and opens a ready editor. The user only fixes what the app wasn't sure about.
+- **One-drop upload (owner's request, Dec 6; research: docs/marketing/2026-12-06-020-narratecue-one-drop-ingest.md):** drop the video and its supporting files together; the app sorts out each file's role, matches it to the video, lines it up and opens a ready editor. The user only fixes what the app wasn't sure about.
   - **P1a (after project timecode):** one drop or picker for several files (keyboard and screen-reader friendly). Roles are read from content (MP4/MOV, SRT, Premiere text). A "files found" checklist shows each file, its role, the video it matches and why (same name, words match, timecode), with inline fixes: change role, type a start timecode. Captions apply by themselves once the video's transcript is ready, with the evidence shown. Unrecognised files are kept as attachments or rejected with a reason.
     **Built (Dec 6, 2026).** Owner decisions: captions that come with a video are its transcript, so there is no paid transcription for it ("Transcribe instead" on the card if wanted); captions that need a start timecode wait on the card's "Finish script import". Files the app doesn't read (screenplays, PDFs, notes) are kept with the project as attachments (200 MB each, 20 per project, counted in the 5 GB, private downloads, deleted with the project). WebVTT is read too (speakers from `<v Name>`). The browser check in CI drops a video, a VTT and a PDF together.
   - **P1b:** resumable uploads straight to private S3 in parts (Uppy + S3 multipart, MIT): pause/resume, survives a dropped connection; reselect the file if the tab was closed. Virus scan on the server before processing.
@@ -1007,7 +1007,7 @@ and drafts it, Claude reviews, the owner publishes.
 
 ### Business playbooks: the employer pitch, and going solo (planned Dec 5, 2026)
 
-**Context.** The owner works at the caption company and will present NarrateCue to its leadership with deck v3 (`docs/marketing/deck/narratecue-partner-deck-v3.pdf`). The private client-list analysis is used **only** for that pitch. ROI model: `docs/marketing/2026-12-05-014-narratecue-roi-projection.md` (agent draft, reviewed). Nothing here is legal advice.
+**Context.** The owner works at the caption company and will present NarrateCue to its leadership with deck v3 (`docs/marketing/deck/narratecue-partner-deck-v3.pdf`). The private client-list analysis is used **only** for that pitch. ROI model: the private ROI model (Drive, Sales) (agent draft, reviewed). Nothing here is legal advice.
 
 #### Step 0, before either playbook: protect the ownership question
 1. **Read your employment paperwork** (offer letter, handbook, any "inventions" or "confidentiality" agreement). Look for clauses that give the company what you create. Some reach work done on your own time if it relates to the company's business.
@@ -1085,7 +1085,7 @@ and drafts it, Claude reviews, the owner publishes.
 #### Reused by both playbooks
 The deck (generic, no company name or logo), the ROI model and the pilot plan. A version of the deck that doesn't mention a localization team is a small edit for Playbook B.
 
-### Spec profiles beyond Netflix (planned Dec 5, 2026; research: docs/marketing/2026-12-05-018-ad-style-specs.md)
+### Spec profiles beyond Netflix (planned Dec 5, 2026; research: docs/marketing/2026-12-05-018-task-18-ad-style-specs.md)
 - **Three switches per project instead of one style:** *writing guide* (what to describe and how), *playback* (fit the gaps, pause the video for extended description, or a separate introduction) and *delivery* (what the client receives). The project saves the source and version of each, plus any client overrides.
 - **Build first:** *Web & public sector* (WCAG 2.1 AA, for the ADA Title II clients) and *Education* (DCMP Description Key: diagrams, demonstrations, learner age). Both work with today's script and WebVTT exports.
 - **Later, one destination at a time, each checked against a real delivery brief before it is labelled ready:** Prime Video, UK broadcast (Ofcom plus ITV/BBC/Channel 4 delivery), PBS Distribution / Canada (AMI, CRTC).
@@ -1317,6 +1317,47 @@ Goal: revenue for development with almost no owner time, by making NarrateCue it
 ### Suite direction (owner, Dec 7, 2026)
 NarrateCue is the first product of a connected suite: NarrateCue → shared localization core (delivery-rules engine, timecode, glossaries, audio QC) → subtitles and translation → dubbing → a localization DAW (web + desktop). Products share real foundations, not one giant app; each PR notes what could become shared.
 
+### Beat the field: one connected chain, built in modules (planned Dec 7, 2026, owner's request)
+**Angle (owner):** fully automated rivals (e.g. Seen Aloud, LEXI AD by Ai-Media, Subly) take **one finished video** and return a description. NarrateCue takes **what a client actually sends** (several files, odd frame rates, a Premiere timeline) and returns **every master they need**. Studio vendors (3Play Media) already post finished work back to video platforms (Kaltura, Brightcove, Wistia): that's parity we need, not an edge.
+
+**Rule: modular, and everything is connected.** Each module does one job and reads and writes the same project record (assets, timeline in ms, timecode and frame rate, spec profile, jobs). Modules never call around it, so any new module (subtitles, dubbing, the DAW) plugs into all the others for free. Each module is also reachable through the API, so a Premiere panel, the employer's website or a platform connector are just other front doors.
+
+```
+Ingest ─▶ Project record ◀─▶ Rules engine (spec profiles, QC)
+             │   ▲
+             ▼   │
+   Writer ─▶ Voice ─▶ Mix ─▶ Conform (frame rates, versions)
+                                │
+        Exports ◀───────────────┼──────────▶ API + webhooks
+           │                    │                 │
+   Edit-suite bridge     Platform post-back   Employer site, panels
+```
+
+| # | Module | What it does | Beats / matches | League categories it lifts | Builds on |
+|---|---|---|---|---|---|
+| E1 | **Ingest engine** | One drop of a client's whole package: videos, captions, scripts, Premiere transcripts, EDL/XML. Roles found by content, versions matched by timecode and words, problems shown with a fix to approve. | Beats single-file tools | Files, Review | One-drop P1a/P1b, Intelligent ingest, Cloud storage connections |
+| E2 | **Conform engine** | Reads the real frame rate (23.976, 24, 25, 29.97 DF/NDF, 50, 59.94); converts AD timing between them (pulldown, PAL 4% speed-up with pitch-corrected voice); one script → every territory master; warns when a cut changed. | Beats everyone listed | Files, Rules | Project timecode (built), Cut and version register, sync research (033) |
+| E3 | **Edit-suite bridge** | OTIO and EDL marker exports first (no plugin), then a Premiere Pro panel (UXP: send in/out and timecode, bring back markers and the AD voice-over track), then Resolve. | Beats self-serve tools; editors stay in their tool | Files, Review | Edit-suite plugins section, E4 |
+| E4 | **API + webhooks** | Per-client keys, create project, private upload, status, deliverables, "job done" notices, audit log. | Matches studio vendors | Security, Proof | Employer integration Phase 1 |
+| E5 | **Platform post-back** | Finished AD published back to YouTube, Vimeo, Kaltura, Brightcove, Wistia (as an extra audio track, a described version or a WebVTT description track, per platform). | Matches 3Play | Files | E4, Publish pack |
+| E6 | **Rules engine** (shared core) | Spec profiles, delivery QC, loudness, naming, Final export check: one engine for AD, subtitles and dubbing. | Beats everyone listed | Rules, Security | Localization suite, Spec profiles |
+| E7 | **Voice and language** | Spanish AD voice, custom voice, extended AD (pause the picture), voice labelled synthetic. | Closes our biggest gap | Voice, Lang | Custom voice, Phase 3 |
+| E8 | **Trust layer** | Security step T0/T1, VPAT for the editor, blind and low-vision listener panel. | Needed to sell to studios and schools | Security, Proof | TPN readiness, Accessible editor |
+
+**Order (Claude's suggestion; owner decides):** E1 one-drop P1b plus frame-rate detection → E3 OTIO/EDL exports (cheap, visible) → E4 API keys and webhooks (unlocks the panel, the employer's website and post-back) → E2 conform to other frame rates → E3 Premiere panel → E5 post-back → E7 and E8 alongside. Each step adds a league-table snapshot on the replies page.
+**Rough effort:** E1–E4 about 6–8 PRs; E2 conform 2–3 PRs; the Premiere panel 2–3 PRs. Estimates until scoped.
+**Shared-core candidates:** E1, E2, E4 and E6 serve subtitles, dubbing and the DAW unchanged.
+**Watch list:** LEXI AD (Ai-Media), fully automated, claims drafting up to 75% faster than manual (ai-media.tv one-pager, 2026). Add to the league table once scored.
+
+### Colab Pro jobs: heavy media and AI work off Claude and off paid APIs (owner, Dec 7, 2026; owner chose all four)
+The owner has Colab Pro. Claude writes ready-to-run notebooks (saved in the private Drive folder "Claude Chat docs"); the owner opens one, picks a GPU (L4 preferred, T4 fine) and presses play; results come back as a zip for Claude to assemble. Research stays with the Gemini/OpenAI agents. Notebooks can't be tested here (no graphics card), so each ships with a troubleshooting section, and the first run is a test.
+- **C1 Voice studio:** Qwen3-TTS (Apache 2.0) clone from a 10-15 s clip and its exact words; English and Spanish; batch narration of any script (pitch, marketing, AD lines) into a zip. Built Dec 7 for the pitch video (`NarrateCue-Qwen3-voice v2`); lesson: the T4 image's PyAV breaks faster-whisper, so reference words are set by hand or with the transformers Whisper pipeline.
+- **C2 Voice changer test:** Seed-VC (zero-shot, 1-30 s reference; license to confirm, one mirror says GPL-3.0) and later fine-tuning Qwen on more recordings for a closer likeness. Only voices whose owner agreed.
+- **C3 Described Classics drafts:** an open vision model (Qwen-VL family) drafts AD from frames in the dialogue gaps, and Whisper large transcribes; output is a timed script the app imports, so the person still reviews every line. Public-domain and demo media only, never client or tester media. Aim: per-film API cost toward $0.
+- **C4 Film restoration:** upscale and clean old public-domain films (Real-ESRGAN family) and separate music from dialogue (Demucs) for cleaner AD mixes. Long runs (an hour or more per film).
+- **Two voice tiers (owner, Dec 7, 2026):** Kokoro stays the in-app voice for drafts and playback (fast, on the server's processor). Qwen3-TTS is the "best" voice for final AD, not in the app yet: it needs a graphics card (about 15 min for 5 min of audio on a free T4). Plan: V1 "Render final voice on Colab": the app exports the approved AD lines as a script, the Voice studio notebook renders them, and the zip is imported back as each line's newest take (same take system as today; text never changed). V2 later: a rented GPU worker (cost estimate first) so it runs from a button. Licence check on any cloned voice before paid use.
+- **Rules:** the owner's voice files stay in the owner's Colab session and private Drive; no keys in notebooks; Colab Pro has no background execution, so the browser tab stays open while a job runs.
+
 ### Planned: synthetic voice labelled in final files (owner, Dec 7, 2026; small)
 Final audio and video files say "synthetic voice" (and the voice used) in their metadata, so AI-made narration is identifiable downstream; working downloads stay named DRAFT. Fits the Final export and Publish pack.
 
@@ -1430,6 +1471,24 @@ Separate from translating descriptions: this is the app's own buttons and messag
 - **L2:** dates, numbers and durations shown in the chosen language's format; a check that every string has a translation; longer languages tested so the layout doesn't break.
 - **Who translates:** an AI first draft, then a fluent person checks it before release. The owner reviews Spanish.
 - **Owner's decisions:** which languages after Spanish; whether the marketing home page and the app share one switch.
+
+## Tidy-up and file naming (owner asked, Dec 7, 2026)
+
+Naming rule for internal files (Drive, Colab, renders, decks): `nc_<area>_<topic>_<yyyy-mm-dd>[_v2][_PRIVATE].<ext>`,
+lowercase, hyphens, no spaces. Areas: sales, legal, colab, voice, demo, specs, marketing, ops, archive.
+Code keeps its own conventions; repo docs use `docs/<area>/<yyyy-mm-dd>-<topic>.md`.
+
+Drive layout under "AI Audio Describer": Sales, Legal (private), Colab, Voice (private), Demo, Specs,
+Claude Chat docs (only what Claude reads), Archive (the Replit-era copy stays whole: it is 2025 evidence).
+The file-by-file checklist is the private Drive doc "NarrateCue tidy-up checklist (PRIVATE)" (names stay out of the repo).
+The Drive connector can't move or trash files it didn't create, so the owner does the Drive moves; Claude does the repo.
+
+- T0 (urgent, owner, $0): deactivate the old Replit-era AWS key whose file is in `attached_assets/` (done when the key is inactive).
+- T1 (done, Update 85; Claude, one PR, owner's yes: structural): remove `attached_assets/` and `replit.md`; dedupe `docs/marketing/`
+  (task file + result pairs), move research into `docs/research/`; move employer, raise and partnership docs out of the
+  repo into private Drive; one git-ignored `scratch/` folder; add the naming rule to the runbook and CLAUDE.md.
+- T2 (owner, ~15 min): Drive moves and deletions from the checklist.
+- T3 (ongoing): new files follow the rule; Colab zips land in Drive "Colab".
 
 ## Things to verify before relying on them
 

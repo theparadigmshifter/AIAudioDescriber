@@ -30,6 +30,17 @@ AI audio description platform. See docs/migration-brief.md for full context.
   goes in; every simulated number is labelled SIMULATED or projected in any
   pitch or doc.
 
+## Files and naming (owner, Dec 7, 2026)
+- Internal files (Drive, Colab, renders, decks, videos):
+  `nc_<area>_<topic>_<yyyy-mm-dd>[_v2][_PRIVATE].<ext>`, lowercase, hyphens.
+  Areas: sales, legal, colab, voice, demo, specs, marketing, ops, archive.
+- Drive "AI Audio Describer": Sales, Legal and Voice (private), Colab, Demo,
+  Specs, Claude Chat docs (only what Claude reads), Archive (the Replit-era
+  copy stays whole: it is 2025 evidence). Plan: `docs/roadmap.md` (Tidy-up);
+  checklist: private Drive doc "NarrateCue tidy-up checklist (PRIVATE)".
+- Claude's work files: session scratch, never committed. Never commit key or
+  credential files (an old AWS key CSV was found in `attached_assets/`, Dec 7).
+
 ## App texts and languages
 - Every on-screen text goes through `tx("English text")` (from `@/i18n`), and
   needs a Spanish entry in `client/src/i18n/locales/es.json`. The test
@@ -126,6 +137,14 @@ AI audio description platform. See docs/migration-brief.md for full context.
 - Slack posts appear under the owner's name: start them with "🤖 Claude:".
 
 ## Voice-overs
+- Two voice tiers (owner, Dec 7, 2026): Kokoro (in the app) for drafts, so the
+  Library and editor play fast; Qwen3-TTS is the "best" final voice, not in the
+  app yet (later: a rented GPU worker, no copy-paste for users).
+- Dev renders with Qwen (owner, Dec 7, 2026): Claude gives ONE paste-and-run
+  Colab cell; the owner runs it in Colab Pro and saves the zip in Drive "AI
+  Audio Describer/Colab"; Claude downloads it from there (Drive connector:
+  downloads up to 10 MB, uploads about 7.5 MB; bigger files go through chat).
+  No automation of this loop unless the owner asks.
 - Spoken scripts follow docs/marketing/vo-style.md (e.g. say-it spelling
   "Narrate Cue", acronyms as "A.D.A.").
 
@@ -154,13 +173,19 @@ into the repo).
   Colab or a rented graphics card, cost estimate first.
 - Long replies (owner, Dec 7, 2026; the owner reads on a phone and loses the
   thread when a reply scrolls far). The Claude app shows `<details>` as raw
-  text (owner's screenshot, Dec 7, 2026), so: chat holds only the OPEN cards
-  (`> **👉 YOUR NEXT STEP**` first, then anything urgent, 3 lines max each)
-  and the five-line report. Everything else (done, details, sources, trivia
-  last) goes as CLOSED tap-to-open cards on the private artifact page
-  "Claude replies" (50b7ed44-2f1d-4e54-82d2-e802e42cd22d), republished with
-  the newest reply; link it at the bottom of the reply. Short replies: chat
-  only. Ask the owner's decisions as clickable choices (AskUserQuestion).
+  text, so long replies go on the private artifact page "Claude replies"
+  (50b7ed44-2f1d-4e54-82d2-e802e42cd22d), republished with the newest reply:
+  the five-line report, done, details, sources, trivia last. Chat holds only
+  (owner, Dec 7, 2026): `> **👉 YOUR NEXT STEP**` (1-2 lines), a warning only
+  if urgent, and "📄 Cards updated" with the page link. No report or detail in
+  chat. Short replies, live back-and-forth and quick choices stay in chat:
+  whatever is faster and keeps the flow (owner, Dec 7, 2026). Ask the owner's decisions as clickable
+  choices (AskUserQuestion).
+- League table (owner, Dec 7, 2026): after each major update, add a
+  standings snapshot (db collection `standings` on the "Claude replies"
+  page) so NarrateCue's rank vs competitors moves up or down; scores are
+  estimates, projections labelled projected. Scores stay on that private
+  page, not in the repo.
 - New tech, tools, APIs, coding or media tools: do a brief web search first
   for "things we both might not know", and fold the findings into the answer.
 - For tools not already connected, prefer free tiers, free or open-source

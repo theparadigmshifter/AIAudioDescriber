@@ -1,3 +1,40 @@
+## Agent's summary and Claude's review note
+
+<!-- OpenAI marketing agent, session sess_03dfea537b856b25806b14134f93d88194a81513663d49b0ba. Not yet reviewed by Claude. -->
+
+[Download the complete Task 7 report](/workspace/outputs/task-7-latam-spanish.md). It covers platform delivery rules, US buyers and FCC requirements, speaking rates, synthetic voices and pricing, and a writer checklist for each profile. Sources were checked December 5, 2026.
+
+**Make Spanish – Latin America (`es-419`) the default. Offer Spanish – US (`es-US`) as a second writing profile** for projects that need US measurements, local terms, and natural pronunciation of English names. Let the writer match the program’s Spanish audio and confirm the final delivery tag with the buyer.
+
+### Most important takeaways
+
+1. **Latin American Spanish AD is already in use.** Netflix and Apple TV list it on individual titles. A public rule requiring `es-419` for every Latin American Spanish AD delivery was **not found**. [Netflix title example](https://www.netflix.com/title/82695127), [Apple TV title example](https://tv.apple.com/us/show/disclaimer/umc.cmc.1cbgkx1fenkjtrha0n1a6fkc3).
+2. **`es-US` is a valid media tag.** Google’s partner metadata and the digital cinema registry accept it. A major buyer requirement or a separate FCC quota for Spanish AD was **not found**. [Google partner metadata](https://support.google.com/moviestvpartners/answer/10026150?hl=en), [digital cinema registry](https://www.isdcf.com/registry/languages/), [FCC rule](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-C/part-79/subpart-A/section-79.3).
+3. **Use the rendered voice to check timing.** The report proposes 150 words per minute as an early draft warning. A verified regional AD speed standard and a reliable English-to-`es-419` AD expansion percentage were **not found**. The shortlisted voices still need a listening test. [Mexican narration study summary](https://www.redalyc.org/pdf/332/33267121002.pdf#page=5), [Netflix Spanish AD guide](https://partnerhelp.netflixstudios.com/hc/en-us/articles/20171705877267-Gu%C3%ADa-de-estilo-para-audio-descriptivo-v2-5).
+4. **Start with a timed-script pilot for an accessibility or localization studio.** NarrateCue can deliver writer-approved scripts today. Finished mixed audio and buyer approval of synthetic narration are the main gaps for a complete delivery.
+
+### Open questions for the founder
+
+- Should the first pilot serve a localization studio, an education distributor, or a US Spanish broadcaster?
+- Do testers primarily need to write Spanish AD from scratch or adapt an existing English script?
+- Can the first paid pilot hand off the approved script to the buyer’s narrator and mixer?
+
+### Suggested next tasks
+
+1. Prepare two short samples from cleared material. Include tight dialogue gaps, US measurements, an ambiguous date, and bilingual names.
+2. Audition voices for both profiles with Spanish-speaking blind and low-vision reviewers. Measure how often writers need to shorten cues after hearing them.
+3. Confirm the pilot buyer’s preferred language tag, voice policy, and required audio files before promising delivery.
+
+---
+
+## Agent's summary and Claude's review note
+
+<!-- OpenAI marketing agent, session sess_07baa6ee1eca57bb806b140faeeb20819689bba163d35f319d. Not yet reviewed by Claude. -->
+
+The specs show an important difference. A service can offer Latin American Spanish audio description and still set delivery requirements title by title. I’ll keep those separate in the report, along with subtitle reading limits and spoken narration rates.
+
+---
+
 # Task 7. Spanish audio description for Latin America and the United States
 
 **Make Spanish – Latin America (es-419) the default. Offer Spanish – US (es-US) as a second writing profile.** Both should let writers match the program’s Spanish audio and approve each line. Give US projects defaults for US units, names and bilingual pronunciation. Keep the script language, voice locale and final delivery label separate. Start by selling the timed, writer-approved script workflow to accessibility and localization teams. A finished, mixed track and buyer approval of synthetic narration are separate steps.
