@@ -162,6 +162,11 @@ into the repo).
   chat. Short replies, live back-and-forth and quick choices stay in chat:
   whatever is faster and keeps the flow (owner, Dec 7, 2026). Ask the owner's decisions as clickable
   choices (AskUserQuestion).
+- League table (owner, Dec 7, 2026): after each major update, add a
+  standings snapshot (db collection `standings` on the "Claude replies"
+  page) so NarrateCue's rank vs competitors moves up or down; scores are
+  estimates, projections labelled projected. Scores stay on that private
+  page, not in the repo.
 - New tech, tools, APIs, coding or media tools: do a brief web search first
   for "things we both might not know", and fold the findings into the answer.
 - For tools not already connected, prefer free tiers, free or open-source
