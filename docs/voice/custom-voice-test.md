@@ -18,7 +18,7 @@
    - Consent record kept with it (who, when, the recording's consent sentence, what it may be used for); deleting the record deletes the voice.
    - Cache key includes the pack's fingerprint, so changing the pack never reuses old renders.
    - Same rules as today: text never changed; speed-up limits; spoken scripts follow vo-style.md.
-6. **If the likeness is weak:** phase two with Qwen3-TTS on a rented graphics card or the owner's Mac (cost estimate first).
+6. **Step 2 (roadmap, later; owner, Dec 7, 2026):** if the likeness is weak, Qwen3-TTS on a free Google Colab graphics card (a ready-to-run notebook; the owner uploads the recordings). Not on the office Mac (owner: it isn't used for this project), not on the owner's PC (its Radeon RX 580 isn't supported by these tools).
 
 ## Two languages (owner, Dec 7, 2026: record English and Spanish)
 - **The Kokoro model speaks Spanish** (it has Latin-American-friendly Spanish voices), but **the package our app uses (`kokoro-js`) only speaks English.** Spanish voice-overs in the app would need the Spanish pronunciation step added (the Python or ONNX version of Kokoro does it); that's its own PR, after this test.

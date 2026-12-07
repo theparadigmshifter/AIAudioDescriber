@@ -1239,6 +1239,11 @@ Goal: revenue for development with almost no owner time, by making NarrateCue it
 - **Guardrails:** only reviewed, good AD under the NarrateCue name; no trailers or modern clips; no testers' or clients' media, ever.
 - **Owner decisions (Dec 7, 2026):** first title *Night of the Living Dead* (1968), after the public-domain check (incl. its library music); voice stays Kokoro (ElevenLabs still undecided); domain email later, so startup-credit applications wait.
 
+### Custom voice (owner's own voice, EN + ES) (planned Dec 7, 2026; plan: docs/voice/custom-voice-test.md)
+- Step 1 (now): Kokoro community voice tuner, run in a sandbox on the server's processor; owner records English and Spanish; test only, not used in the app or demos until the owner decides.
+- Step 2 (later): Qwen3-TTS (Apache 2.0) on a free Google Colab graphics card if step 1's likeness is weak. Not on the office Mac; the owner's PC graphics card (RX 580) isn't supported.
+- Spanish voice-overs in the app need Spanish pronunciation added to the Kokoro engine (its own PR).
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
