@@ -1035,6 +1035,12 @@ and drafts it, Claude reviews, the owner publishes.
      - **What the company gets for it:** a fixed low price for 12–24 months, first say on features, the owner's mixing on request, and a reference customer story. The licence stays **non-exclusive**.
      - **Why it lowers their risk:** no large fixed cost; they pay in step with sales; they can stop at the end of the term.
      - **Before offering it:** the lawyer confirms ownership (Step 0) and how to handle selling to your own employer (conflict-of-interest disclosure, written approval). Add one deck slide ("Pay as it earns") with the three numbers once chosen.
+   - **Option "2-year developer contract" (owner's angle, Dec 7, 2026; lead with ownership):** the owner keeps NarrateCue and everything built on its pipeline. The company gets:
+     - **A 2-year contract** in which the owner is the platform's developer and customer-support contact, and builds further tools for them on the same pipeline (subtitles, translation, dubbing, the localization DAW).
+     - **A non-exclusive licence** (or the "pay as it earns" access above) at a fixed price for the term, plus first say on features.
+     - **An ownership clause in the contract:** the company acknowledges the owner owns the platform and pre-existing work (listed), and gets a licence. Tools built for them during the term stay the owner's; their own deliverables are theirs.
+     - **Why it sells:** one person who knows their workflow builds and supports it, so they avoid hiring a team or buying several tools. They pay in step with use, with a clear end date.
+     - **Before offering it:** the lawyer weighs the facts that could weaken the ownership claim (private lawyer timeline) and drafts the acknowledgement clause. The conflict-of-interest disclosure comes before the pitch. Prices are in private Drive, not here.
    - **Last resort: sale of the software,** only with a lawyer, at a price that reflects the upside, ideally with a royalty.
    - Legal preparation: `docs/marketing/2026-12-05-015-*` (agent "lawyer" briefing, reviewed).
 4. **Must-haves in any deal:** you keep the software (or are paid for it); the license is **non-exclusive**, so you can sell outside their client base; a clear end date and exit terms; who owns client deliverables; data and media handling; written in a contract, not a handshake.
