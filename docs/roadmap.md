@@ -1537,6 +1537,14 @@ limits (60+ languages) are in `docs/marketing/2026-12-06-021-netflix-localizatio
   - Later: 708 (digital) captions embedded in the video file, and MCC files.
   - Shared-core candidate: the SCC reader and writer belong in the subtitle core.
 
+## Way down the road: a development hub (owner's idea, Dec 7, 2026)
+
+The private "Claude replies" page grows into one hub for managing development across all the owner's projects:
+every project listed with a link to its own replies page, each one's roadmap, "You are here" and Go now visible
+in the same layout, plus a combined "waiting on you" list. Step 1 (done): a portable blueprint,
+`docs/ops/replies-hub-blueprint.md`, the owner gives to Claude in another project to build the same page.
+Later: one hub page that reads each project's summary. No shared code between projects without the owner's yes.
+
 ## Tidy-up and file naming (owner asked, Dec 7, 2026)
 
 Naming rule for internal files (Drive, Colab, renders, decks): `nc_<area>_<topic>_<yyyy-mm-dd>[_v2][_PRIVATE].<ext>`,
