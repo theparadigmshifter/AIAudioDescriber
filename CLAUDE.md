@@ -152,10 +152,14 @@ into the repo).
 - When unsure, ask first (owner confirmed Dec 7, 2026; see "Planning every PR").
 - The office Mac is not used for this project; heavy AI work goes to free
   Colab or a rented graphics card, cost estimate first.
-- Long replies after a long run (owner, Dec 7, 2026): group them into
-  collapsible sections (Done / Pending from you / Needs attention), short
-  lines with ✅ / ⏳ / ⚠️, and ask the owner's decisions as clickable choices
-  (AskUserQuestion) instead of in the text.
+- Long replies (owner, Dec 7, 2026; the owner reads on a phone and loses the
+  thread when a reply scrolls far): any reply longer than a short screen goes
+  in collapsible boxes (`<details><summary>Title</summary> ... </details>`).
+  Order: first "Important / what you need to do" OPEN (`<details open>`),
+  then the rest CLOSED by default: Done, Details, Sources, and Trivia (the
+  fun fact always goes last, in its own closed box). Short lines with
+  ✅ / ⏳ / ⚠️. The five-line report stays visible below the boxes. Ask the
+  owner's decisions as clickable choices (AskUserQuestion), not in the text.
 - New tech, tools, APIs, coding or media tools: do a brief web search first
   for "things we both might not know", and fold the findings into the answer.
 - For tools not already connected, prefer free tiers, free or open-source
