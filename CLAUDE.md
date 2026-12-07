@@ -21,6 +21,14 @@ AI audio description platform. See docs/migration-brief.md for full context.
 - The AWS user `aiaudiodescriber-app` is deliberately limited: don't widen it.
 - Brand: CaptionLabs colours only; never the CaptionLabs name or logo in the
   app or decks.
+- Client names, contacts and rates, and people's names, never go in the repo,
+  the app or an AI agent (private Drive docs only).
+- Owner's voice recordings and voice packs (owner, Dec 7, 2026): private Drive
+  folder and session scratch only; never the repo, the app, demos or an AI
+  agent until the owner decides. Plan: `docs/voice/custom-voice-test.md`.
+- Simulations (launch war-game, Gemini free tier): only a public-safe brief
+  goes in; every simulated number is labelled SIMULATED or projected in any
+  pitch or doc.
 
 ## App texts and languages
 - Every on-screen text goes through `tx("English text")` (from `@/i18n`), and
@@ -109,9 +117,19 @@ AI audio description platform. See docs/migration-brief.md for full context.
 
 ## Owner
 Not a coder. Explain in plain language, flag decisions that are mine,
-and propose before making structural changes.
+and propose before making structural changes. Fuller working-style notes:
+the private Google Doc "NarrateCue: owner working style" in the Drive folder
+"Claude Chat docs" (read it at the start of a long session; never copy it
+into the repo).
 
 ## Working style (from the owner)
+- Reports (owner, Dec 7, 2026): five short lines: what changed · estimated
+  cost · what's next · what needs the owner's call · risk. Put a price
+  (or "$0") next to every option offered.
+- In each PR, note which of the owner's other projects it could help; pull
+  nothing into shared code across projects without the owner's yes.
+- The office Mac is not used for this project; heavy AI work goes to free
+  Colab or a rented graphics card, cost estimate first.
 - Long replies after a long run (owner, Dec 7, 2026): group them into
   collapsible sections (Done / Pending from you / Needs attention), short
   lines with ✅ / ⏳ / ⚠️, and ask the owner's decisions as clickable choices
