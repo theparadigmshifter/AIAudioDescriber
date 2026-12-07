@@ -186,6 +186,10 @@ into the repo).
   page) so NarrateCue's rank vs competitors moves up or down; scores are
   estimates, projections labelled projected. Scores stay on that private
   page, not in the repo.
+- Main roadmap on the replies page (owner, Dec 7, 2026): tab "Roadmap" (db
+  collections `roadmap` and `roadmapmeta/latest`). After each merge, mark
+  the item done with its Update number, set "You are here", and move the
+  next item up. "Go now" from that tab is the owner's go for that item.
 - New tech, tools, APIs, coding or media tools: do a brief web search first
   for "things we both might not know", and fold the findings into the answer.
 - For tools not already connected, prefer free tiers, free or open-source
