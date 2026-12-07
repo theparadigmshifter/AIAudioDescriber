@@ -1515,7 +1515,7 @@ limits (60+ languages) are in `docs/marketing/2026-12-06-021-netflix-localizatio
 - S3 Shot-change rule from detected cuts (verify Netflix's exact frame windows first).
 - S4 "Check a subtitle file": upload SRT/VTT + video, QC report and a fixed copy (timing and line breaks only, words untouched).
 - Could become the shared localization core (subtitles, dubbing); moving it into code shared with other projects needs the owner's yes.
-- **S5 Broadcast closed captions: SCC (CEA-608), English and Spanish** (owner, Dec 7, 2026: the employer exports many SCC files for broadcast, on both the English and the Spanish side). Nothing is built yet. Plan:
+- **S5 Broadcast closed captions: SCC (CEA-608), English and Spanish** (owner, Dec 7, 2026: the employer exports many SCC files for broadcast, on both the English and the Spanish side). Nothing is built yet. **Order (owner chose, Dec 7, 2026): build right after S1**, before S2–S4. Plan:
   - **Export SCC** from any project's captions: pop-on by default (roll-up and paint-on later), 29.97 drop-frame timecode, a channel per language as the broadcaster's spec says (commonly CC1 English, CC3 Spanish). Also offer an **SCC of the AD text** for broadcasters that ask for it.
   - **A "Broadcast CC (608)" profile** in the rules engine: 32 characters a row, up to 4 rows (2 for most pop-on), row placement that avoids lower-third graphics, speaker IDs, ♪ for music and [brackets] for sounds, and the FCC caption-quality points (accurate, in sync, complete, well placed).
   - **608 timing gotcha:** 608 sends only 2 characters per video frame, so a pop-on caption has to be loaded before it shows. Captions too close together don't fit. The writer computes the load time and the check flags captions that can't be sent in time.
