@@ -31,6 +31,8 @@ COPY --chown=node:node --from=build /app/dist ./dist
 COPY --chown=node:node migrations ./migrations
 # Demo projects' subtitles (text only; the clips are in the private bucket).
 COPY --chown=node:node demos ./demos
+# The speech detector's model (Silero VAD, MIT, 2 MB) for caption drift checks.
+COPY --chown=node:node server/assets ./server/assets
 # Working folders; the real copies of media live in the private S3 bucket.
 RUN mkdir -p uploads thumbnails && chown node:node uploads thumbnails
 USER node

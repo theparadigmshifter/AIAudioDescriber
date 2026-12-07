@@ -163,7 +163,7 @@ export function LibraryView() {
       if (!response.ok) {
         throw Object.assign(new Error(out.error || 'Upload failed'), { needsStartTimecode: !!out.needsStartTimecode, suggested: out.suggestedStartTimecode as string | undefined, fileId, scriptFile });
       }
-      return out as { lines: number; speakers: string[]; offsetMs: number; offsetFrom: string; startTimecode: string | null; carriedDescriptions: number; leftOut?: { before: number; after: number } };
+      return out as { lines: number; speakers: string[]; offsetMs: number; offsetFrom: string; startTimecode: string | null; carriedDescriptions: number; leftOut?: { before: number; after: number }; drift?: { captionsFps: string; videoFps: string } | null };
     },
     onSuccess: (out) => {
       // A short summary: counts, a few names, where the video starts. The cast dialog has the full list.
@@ -175,6 +175,7 @@ export function LibraryView() {
         out.leftOut?.after ? tx("{{n}} line(s) after the video's end were left out.", { n: out.leftOut.after }) : '',
         out.leftOut?.before ? tx("{{n}} line(s) before the video's first frame were left out.", { n: out.leftOut.before }) : '',
         out.carriedDescriptions ? tx("{{n}} written description(s) kept.", { n: out.carriedDescriptions }) : '',
+        out.drift ? tx("Caption times adjusted from {{from}} to {{to}} fps (see the card to undo).", { from: out.drift.captionsFps, to: out.drift.videoFps }) : '',
         tx("Next: check the cast and approve it."),
       ].filter(Boolean);
       toast({ title: tx("Script applied"), description: parts.join(' ') });
@@ -195,6 +196,21 @@ export function LibraryView() {
         variant: "destructive",
       });
     },
+  });
+
+  // A caption drift fix: undo it (the script's own times come back) or keep it (the notice goes).
+  const driftFixMutation = useMutation({
+    mutationFn: async ({ fileId, action }: { fileId: number; action: 'undo' | 'keep' }) => {
+      const response = await fetch(`/api/files/${fileId}/drift-fix/${action}`, { method: 'POST' });
+      const out = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(out.error || 'Request failed');
+      return action;
+    },
+    onSuccess: (action) => {
+      if (action === 'undo') toast({ title: tx("Timing fix undone"), description: tx("The lines are back at the times in the caption file.") });
+      queryClient.invalidateQueries({ queryKey: ['/api/files'] });
+    },
+    onError: (error: Error) => toast({ title: tx("Couldn't change the timing"), description: friendlyError(error), variant: "destructive" }),
   });
 
   const handleUploadScript = (fileId: number) => {
@@ -402,6 +418,26 @@ export function LibraryView() {
                       {tx("Transcribe instead")}
                     </Button>
                   )}
+                </div>
+              )}
+
+              {/* Captions timed for another frame rate were moved onto the speech (owner, Dec 7, 2026: fix, say so, offer Undo). */}
+              {(file.metadata as any)?.driftFix && !(file.metadata as any).driftFix.kept && (
+                <div className="rounded-md border border-sky-200 bg-sky-50 p-2 text-xs text-sky-900" role="status">
+                  <p>
+                    {tx("Caption times adjusted: the captions were timed for {{from}} fps and this video runs at {{to}} fps, so they drifted further off line by line. All lines were moved onto the speech; the words weren't changed.", { from: (file.metadata as any).driftFix.captionsFps, to: (file.metadata as any).driftFix.videoFps })}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" className="h-7" disabled={driftFixMutation.isPending}
+                      onClick={() => driftFixMutation.mutate({ fileId: file.id, action: 'keep' })}>
+                      {tx("Keep")}
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-7" disabled={driftFixMutation.isPending}
+                      onClick={() => driftFixMutation.mutate({ fileId: file.id, action: 'undo' })}
+                      aria-label={tx("Undo the timing fix for {{filename}}", { filename: file.filename })}>
+                      {tx("Undo")}
+                    </Button>
+                  </div>
                 </div>
               )}
 

@@ -885,6 +885,12 @@ gives captions and subtitles almost for free.
     without touching dialogue. Costs CPU time (minutes per programme);
     try on the golden set first. *From the transcriber's audio
     enhancement.*
+    **Owner's idea (Dec 7, 2026):** also feed the dialogue stem to the
+    caption drift check (Update 86) when the speech detector hears too
+    little (music under the dialogue). Update 86 ships the light step
+    first: Silero VAD (a 2 MB speech detector, about 3 s per 5 minutes)
+    with ffmpeg's silence finder as fallback. Test the stem on Tears of
+    Steel, the demo where both detectors hear least.
 45. **new** **Transcript clean-up suggestions** (punctuation, casing,
     filler words) shown as suggestions the writer accepts, **never
     applied silently** (CLAUDE.md rule). *From the transcriber's GPT

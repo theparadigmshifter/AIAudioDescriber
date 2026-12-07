@@ -199,6 +199,61 @@ describe("importing a script into a project", () => {
   });
 });
 
+describe("captions timed for another frame rate (drift)", () => {
+  // Speech in a 24 fps film; the SRT was made for its 25 fps (PAL) version, so
+  // every caption time is 24/25 of the film's and the lines slide early.
+  const heard = Array.from({ length: 40 }, (_, i) => 3000 + i * 7000 + (i % 3) * 1300);
+  const srtTime = (ms: number) => {
+    const h = Math.floor(ms / 3_600_000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`;
+  };
+  const SRT = heard.map((t, i) => {
+    const at = Math.round((t * 24) / 25);
+    return `${i + 1}\n${srtTime(at)} --> ${srtTime(at + 1500)}\nLine ${i + 1}.\n`;
+  }).join("\n");
+  const film = async () => {
+    const f = await storage.createFile({
+      filename: "pal.mp4", originalName: "pal.mp4", fileName: "pal.mp4", size: 1, mimeType: "video/mp4",
+      s3Key: null, s3Url: null, status: "uploaded", processingProgress: 100, metadata: { duration: 300 },
+    } as any);
+    await getOrCreateScript(f.id);
+    return f.id;
+  };
+  const clock24 = async () => ({ fps: 24, startTimecode: null, durationMs: 300000 });
+  const speech = async () => ({ onsets: heard, source: "speech-detector" as const });
+
+  it("moves every line onto the speech, keeps the words, and keeps the script for Undo", async () => {
+    const id = await film();
+    const out = await importTimedScript(id, SRT, { clock: clock24, speech });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.drift).toMatchObject({ ratioId: "25>24", captionsFps: "25", videoFps: "24", matched: 40 });
+    const f = (await storage.getFile(id))!;
+    const lines = f.transcript as Array<{ start: number; text: string }>;
+    lines.forEach((l, i) => {
+      expect(Math.abs(l.start * 1000 - heard[i])).toBeLessThanOrEqual(300);
+      expect(l.text).toBe(`Line ${i + 1}.`);
+    });
+    expect((f.metadata as any).driftFix).toMatchObject({ ratioId: "25>24", content: SRT });
+  });
+
+  it("Undo (no drift check) puts the script's own times back and clears the fix", async () => {
+    const id = await film();
+    await importTimedScript(id, SRT, { clock: clock24, speech });
+    const out = await importTimedScript(id, SRT, { clock: clock24, speech, driftCheck: false });
+    expect(out.ok && out.drift).toBe(null);
+    const f = (await storage.getFile(id))!;
+    expect((f.transcript as Array<{ start: number }>)[1].start * 1000).toBe(Math.round((heard[1] * 24) / 25));
+    expect((f.metadata as any).driftFix).toBe(null);
+  });
+
+  it("changes nothing when the speech can't be heard", async () => {
+    const id = await film();
+    const out = await importTimedScript(id, SRT, { clock: clock24, speech: async () => null });
+    expect(out.ok && out.drift).toBe(null);
+  });
+});
+
 describe("finding where the video starts from its words", () => {
   const rate = { fps: 30000 / 1001 };
 

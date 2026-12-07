@@ -79,7 +79,7 @@ export function pendingScriptOf(file: { metadata: unknown }): PendingScript | nu
   return p && typeof p.text === "string" ? p : null;
 }
 
-export async function applyPendingScript(storage: IStorage, id: number, startTimecode?: string, opts: Pick<ImportOptions, "clock"> = {}) {
+export async function applyPendingScript(storage: IStorage, id: number, startTimecode?: string, opts: Pick<ImportOptions, "clock" | "speech"> = {}) {
   const file = await storage.getFile(id);
   const pending = file ? pendingScriptOf(file) : null;
   if (!file || !pending) return null;
@@ -336,6 +336,34 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
     if (!imported) return res.status(404).json({ error: "This project has no script waiting." });
     if (!imported.ok) return res.status(imported.status).json({ error: imported.error, needsStartTimecode: imported.needsStartTimecode ?? false, suggestedStartTimecode: imported.suggestedStartTimecode });
     res.json(imported);
+  });
+
+  // Undo a caption drift fix: import the same script again with its own times.
+  app.post("/api/files/:id/drift-fix/undo", async (req: Request, res: Response) => {
+    const id = parseInt(req.params.id);
+    const file = Number.isInteger(id) ? await storage.getFile(id) : undefined;
+    if (!file) return res.status(404).json({ error: "File not found" });
+    const fix = ((file.metadata ?? {}) as Record<string, unknown>).driftFix as { content?: unknown; startTimecode?: unknown } | null | undefined;
+    if (!fix || typeof fix.content !== "string") return res.status(404).json({ error: "There's no timing fix to undo." });
+    const imported = await importTimedScript(id, fix.content, {
+      startTimecode: typeof fix.startTimecode === "string" ? fix.startTimecode : undefined,
+      driftCheck: false,
+    });
+    if (!imported.ok) return res.status(imported.status).json({ error: imported.error });
+    res.json(imported);
+  });
+
+  // Keep a caption drift fix: the notice goes away (the stored script copy too).
+  app.post("/api/files/:id/drift-fix/keep", async (req: Request, res: Response) => {
+    const id = parseInt(req.params.id);
+    const file = Number.isInteger(id) ? await storage.getFile(id) : undefined;
+    if (!file) return res.status(404).json({ error: "File not found" });
+    const meta = { ...((file.metadata ?? {}) as Record<string, unknown>) };
+    const fix = meta.driftFix as Record<string, unknown> | null | undefined;
+    if (!fix) return res.status(404).json({ error: "There's no timing fix to keep." });
+    const { content: _content, ...rest } = fix;
+    await storage.updateFile(id, { metadata: { ...meta, driftFix: { ...rest, kept: true } } });
+    res.json({ ok: true });
   });
 
   // Set the project's start timecode and frame rate (display and export only; no line moves).
