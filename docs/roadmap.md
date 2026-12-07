@@ -1258,6 +1258,37 @@ Goal: money for development from things we can build in days, that cost little t
 
 **Source:** [Federal Register, Apr 20, 2026: Title II compliance dates extended](https://www.federalregister.gov/documents/2026/04/20/2026-07663/extension-of-compliance-dates-for-nondiscrimination-on-the-basis-of-disability-accessibility-of-web); [ada.gov Title II web rule](https://www.ada.gov/title-ii-web-rule/); [EDUCAUSE: deadlines extended to 2027–2028](https://er.educause.edu/articles/2026/6/doj-and-hhs-extend-web-accessibility-deadlines-to-2027-2028).
 
+### Employer integration: if the 2-year contract is signed (planned Dec 7, 2026, owner's request; conditional)
+**Built only after a signed contract and written permission.** Nothing touches the employer's systems, data or website before then. The platform and everything built on its pipeline stay the owner's. The employer's data, clients and deliverables stay theirs. The contract says who owns integration code, and the licence is non-exclusive (see the employer pitch).
+
+- **What they use today (to confirm with the owner):**
+  - A **Master Services Agreement (MSA)** with each client.
+  - A **self-built web platform** (clients, orders, billing). Its hosting service is to be confirmed: the owner recalls something like "pages" or "workers", possibly Cloudflare Pages or Workers.
+- **Phase 0, discovery (1–2 weeks, read-only, with their IT's permission):**
+  - Map their site's data: clients, orders, rates, invoices, users.
+  - List the MSA terms the work must follow: deliverable specs, turnaround, data handling, confidentiality, acceptance.
+  - A short report: what to connect first, and the risks.
+- **Phase 1, NarrateCue API (2–3 PRs):**
+  - A versioned API their site can call: create a project, upload media (presigned, private), check status, download deliverables.
+  - **Webhooks** when a job is done.
+  - Per-client API keys with their own limits, plus an audit log.
+  - Their website then orders AD without anyone retyping it.
+- **Phase 2, MSA terms in the pipeline (2 PRs):**
+  - Each client account carries its MSA terms as **project defaults**: spec profile, deliverables, turnaround, data retention, and whether AI may be used on its media. The final check enforces them.
+  - Orders link to the MSA version they were accepted under.
+  - Billing data **exported** to their system (usage per order, per minute). NarrateCue doesn't replace their billing in this phase.
+- **Phase 3, one place to run it all (larger; scope with the owner):**
+  - Clients, orders and billing synced into NarrateCue, or NarrateCue embedded in their site with sign-in from it.
+  - The localization suite inside: subtitles, translation, dubbing.
+  - A CMS for their site, sales and marketing tools (CRM, outreach, demo films), and AI agents for drafting, review and QC.
+  - Analysis and improvement of their website: speed, accessibility (their own WCAG compliance), conversion.
+- **Rules:**
+  - Their client data never goes into the repo, demos or outside AI agents unless the contract allows it.
+  - Security to TPN standards (see TPN readiness).
+  - Their IT keeps the keys.
+- **Shared-core candidates:** the API, webhooks, MSA-terms engine and billing export serve every future studio customer, not only this one.
+- **Rough effort:** Phase 0–2 about 4–6 weeks of Claude-built PRs. Phase 3 is scoped after Phase 2. These are estimates: the real cost depends on their site.
+
 ### TPN readiness: content-security certification for studio work (owner's request, Dec 6, 2026; research: docs/marketing/2026-12-06-025-tpn-readiness.md)
 Goal: make NarrateCue something a studio or streamer's vendor team can approve for pre-release media, through the Trusted Partner Network (MPA): register as a service provider offering software as a service, with an **application + cloud** assessment against the MPA Content Security Best Practices v5.3.2 and its AI supplement. Shields: **Blue** = self-assessment (free and private; public with paid membership), **Silver** = accredited assessor, valid two years, **Gold** = every finding fixed and verified. Membership $250/year (self-employed) or $1,000/year (up to $2M revenue); assessor and pen test quoted separately.
 - **T0 (weeks 1–2, software + notes):** MFA for admin, shorter presigned links, a per-project **"no AI upload"** switch (no drafting, Whisper or AI review calls; imported scripts, manual writing and the in-app voice still work), a content-flow map from upload to deletion, the vendor list.
