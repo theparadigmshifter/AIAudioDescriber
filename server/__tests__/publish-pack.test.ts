@@ -88,15 +88,20 @@ test("makes the film with AD and the podcast with intro, chapters and outro", as
     expect(steps[steps.length - 1]).toEqual([3, 3]);
     expect(info.chapters.map((c) => c.title)).toEqual(["Intro", "Maya pockets the map.", "Outro"]);
 
-    const film = JSON.parse(probe(packFile(fileId, "film")!, "-show_streams -show_format"));
+    const film = JSON.parse(probe((await packFile(fileId, "film"))!, "-show_streams -show_format"));
     expect(film.streams.map((s: any) => s.codec_name)).toEqual(["h264", "aac"]);
     expect(Number(film.format.duration)).toBeGreaterThan(7.5);
 
-    const pod = JSON.parse(probe(packFile(fileId, "podcast")!, "-show_chapters -show_format"));
+    const pod = JSON.parse(probe((await packFile(fileId, "podcast"))!, "-show_chapters -show_format"));
     expect(pod.format.format_name).toBe("mp3");
     expect(pod.chapters.map((c: any) => c.tags.title)).toEqual(["Intro", "Maya pockets the map.", "Outro"]);
     expect(Number(pod.format.duration)).toBeGreaterThan(8 + 1.6); // film + two pauses (+ voice)
-    expect(publishPackInfo(fileId)).toEqual(info);
+    expect(await publishPackInfo(fileId)).toEqual(info);
+
+    // After a release (empty disk), the pack comes back from the kept copy.
+    fs.rmSync(cacheDir("narratecue-pack"), { recursive: true, force: true });
+    expect(await publishPackInfo(fileId)).toEqual(info);
+    expect(fs.statSync((await packFile(fileId, "film"))!).size).toBe(info.filmBytes);
 
     // Downloads follow the final check: this test project is not finalized.
     const dl = await request(app).get(`/api/script/${fileId}/publish-pack/film`);

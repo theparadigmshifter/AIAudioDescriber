@@ -26,6 +26,7 @@ import { applyPronunciations } from "@shared/pronunciation";
 import { programEnd, StoppedError, TrackError, type LineHooks } from "./vo-lines";
 import { filmChapters, ffMetadata, type Chapter } from "@shared/podcast-chapters";
 import { cacheDir } from "./cache-dir";
+import { keep, keepJson, keptJson, restore, type KeptName } from "./kept-files";
 
 const DIR = cacheDir("narratecue-pack");
 const dirOf = (fileId: number) => path.join(DIR, String(fileId));
@@ -36,10 +37,14 @@ export const PACK_PAUSE_MS = 800;
 export const PACK_TEXT_MAX = 600;
 
 export type PackPart = "film" | "podcast";
-export const packFile = (fileId: number, part: PackPart): string | null => {
-  const p = path.join(dirOf(fileId), part === "film" ? "film.mp4" : "podcast.mp3");
-  return fs.existsSync(p) ? p : null;
-};
+const partPath = (fileId: number, part: PackPart) => path.join(dirOf(fileId), part === "film" ? "film.mp4" : "podcast.mp3");
+export const packKeptName = (part: PackPart): KeptName => (part === "film" ? "pack-film.mp4" : "pack-podcast.mp3");
+
+/** A pack file on disk, brought back from the kept copy when needed. */
+export async function packFile(fileId: number, part: PackPart): Promise<string | null> {
+  const p = partPath(fileId, part);
+  return (await restore(fileId, packKeptName(part), p)) ? p : null;
+}
 
 export interface PublishPackInfo {
   built: true;
@@ -56,8 +61,14 @@ export interface PublishPackInfo {
   outro: boolean;
 }
 
-export function publishPackInfo(fileId: number): PublishPackInfo | null {
-  try { return JSON.parse(fs.readFileSync(infoPath(fileId), "utf8")); } catch { return null; }
+/** The pack's record: the disk copy, else the kept one (after a release). */
+export async function publishPackInfo(fileId: number): Promise<PublishPackInfo | null> {
+  try { return JSON.parse(fs.readFileSync(infoPath(fileId), "utf8")); } catch { /* look in the kept copy */ }
+  const kept = await keptJson<PublishPackInfo>(fileId, "pack.json");
+  if (!kept) return null;
+  fs.mkdirSync(dirOf(fileId), { recursive: true });
+  fs.writeFileSync(infoPath(fileId), JSON.stringify(kept));
+  return kept;
 }
 
 export interface PackInput { title?: string; intro?: string; outro?: string }
@@ -132,11 +143,11 @@ export async function buildPublishPack(fileId: number, userId: number | null, in
 
   // 1. The described mix, as the script is now.
   const audioKey = audioFingerprint(rows);
-  if (describedAudioInfo(fileId)?.audioKey !== audioKey || !describedFile(fileId, "wav")) {
+  if ((await describedAudioInfo(fileId))?.audioKey !== audioKey || !(await describedFile(fileId, "wav"))) {
     await buildDescribedAudio(fileId, userId, { shouldStop: hooks.shouldStop, onLine: (d, t) => hooks.onLine?.(d, t + 3) }, now);
     rows = (await getOrCreateScript(fileId)) ?? rows;
   }
-  const mix = describedFile(fileId, "wav");
+  const mix = await describedFile(fileId, "wav");
   if (!mix) throw new TrackError("The described audio could not be made.");
   const step = async (n: number) => {
     if (hooks.shouldStop?.()) throw new StoppedError("Stopped");
@@ -190,6 +201,14 @@ export async function buildPublishPack(fileId: number, userId: number | null, in
     chapters, intro: !!intro, outro: !!outro,
   };
   fs.writeFileSync(infoPath(fileId), JSON.stringify(info));
+  // Kept past a release (the record last: it says both files are kept). A
+  // failure only means the pack is made again after the next release.
+  try {
+    for (const part of ["film", "podcast"] as const) await keep(fileId, packKeptName(part), partPath(fileId, part));
+    await keepJson(fileId, "pack.json", info, infoPath(fileId));
+  } catch (e) {
+    console.error("[publish-pack] could not keep the pack:", e instanceof Error ? e.message : e);
+  }
   await step(3);
   return info;
 }

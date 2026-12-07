@@ -18,12 +18,28 @@ export function saveBlob(blob: Blob, name: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Fetches a download and saves it under the server's name; answers that name. */
+/**
+ * Fetches a download and saves it under the server's name; answers that name.
+ * A finished file kept in S3 comes as {link, name} (asked with link=1): the
+ * browser then downloads it straight from the private link, without holding
+ * a whole film in the page's memory.
+ */
 export async function downloadFrom(url: string, fallbackName: string): Promise<string> {
-  const res = await fetch(url, { credentials: "include" });
+  const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}link=1`, { credentials: "include" });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new DownloadError(String(body.error ?? `The server answered ${res.status}`), res.status, body);
+  }
+  if ((res.headers.get("Content-Type") || "").includes("application/json")) {
+    const body = await res.json().catch(() => ({}));
+    if (typeof body.link === "string") {
+      const a = document.createElement("a");
+      a.href = body.link;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return typeof body.name === "string" ? body.name : fallbackName;
+    }
   }
   const blob = await res.blob();
   const header = res.headers.get("Content-Disposition") || "";

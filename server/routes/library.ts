@@ -410,7 +410,7 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
 
       // Delete the media: the working copy and the S3 copy
       await removeMedia(file);
-      forgetStems(file.id);
+      await forgetStems(file.id).catch((e) => console.error("[File Delete] Stems:", e));
 
       // Delete its thumbnails: working copies and S3 copies
       if (file.thumbnailMap) await removeThumbnails(Object.values(file.thumbnailMap as Record<string, string>));

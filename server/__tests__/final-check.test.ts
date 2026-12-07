@@ -136,11 +136,11 @@ describe("final exports", () => {
     wav.write("RIFF", 0); wav.writeUInt32LE(36 + 9600, 4); wav.write("WAVE", 8); wav.write("fmt ", 12); wav.writeUInt32LE(16, 16);
     wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(24000, 24); wav.writeUInt32LE(48000, 28); wav.writeUInt16LE(2, 32);
     wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(9600, 40);
-    saveAdTrack(fileId, wav, [], new Date(), "stale");
+    await saveAdTrack(fileId, wav, [], new Date(), "stale");
     const stale = await request(app).get(`/api/script/${fileId}/ad-track.wav?download=1&final=1`);
     expect(stale.status).toBe(409);
     expect(stale.body.stale).toBe(true);
-    saveAdTrack(fileId, wav, [], new Date(), audioFingerprint((await getOrCreateScript(fileId))!));
+    await saveAdTrack(fileId, wav, [], new Date(), audioFingerprint((await getOrCreateScript(fileId))!));
     const ok = await request(app).get(`/api/script/${fileId}/ad-track.wav?download=1&final=1`);
     expect(ok.status).toBe(200);
     expect(ok.headers["content-disposition"]).toMatch(/My Film - AD voice-over only\.wav/);

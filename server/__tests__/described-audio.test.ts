@@ -50,10 +50,10 @@ test("mixes the programme with the descriptions at the web level, full length, a
     expect(info.loudness.lufs).toBeGreaterThan(-15.5);
     expect(info.loudness.lufs).toBeLessThan(-12.5);
     expect(steps[steps.length - 1][0]).toBe(steps[steps.length - 1][1]); // ends at 100%
-    const wav = describedFile(fileId, "wav")!, mp3 = describedFile(fileId, "mp3")!;
+    const wav = (await describedFile(fileId, "wav"))!, mp3 = (await describedFile(fileId, "mp3"))!;
     expect(probe(wav)).toMatch(/channels=2[\s\S]*duration=8\.0/);
     expect(probe(mp3)).toMatch(/codec_name=mp3/);
-    expect(describedAudioInfo(fileId)).toEqual(info);
+    expect(await describedAudioInfo(fileId)).toEqual(info);
 
     const dl = await request(app).get(`/api/script/${fileId}/described-audio.mp3`);
     expect(dl.status).toBe(200);

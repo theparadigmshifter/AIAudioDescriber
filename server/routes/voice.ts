@@ -18,7 +18,9 @@ import { AD_TIMING } from "@shared/constants";
 import { recordTake, reusableTake, takeAudio } from "../services/take-audio";
 import { draftName } from "@shared/final-check";
 import { storedMoments } from "../services/moments";
-import { packFile, packInput, publishPackInfo } from "../services/publish-pack";
+import { packFile, packInput, packKeptName, publishPackInfo } from "../services/publish-pack";
+import { keptLink, type KeptName } from "../services/kept-files";
+import type { Response } from "express";
 import { isActiveJob } from "@shared/jobs";
 import { mediaStatus } from "@shared/media-retention";
 import { audioFingerprint, finalizedKey, gateFailure, getFinalCheck, wantsFinal, withFinalized } from "../services/final-check";
@@ -46,6 +48,23 @@ async function spokenFor(req: Request, text: string): Promise<string> {
 
 /** Listening to description lines with the free scratch voice. */
 export const voiceRouter = Router();
+
+/**
+ * Sends a finished file as a download. With a bucket, the browser gets it
+ * straight from S3 through a short-lived private link (faster on phones; the
+ * small server doesn't stream a film): a redirect for plain links, or
+ * {link, name} when the page asked with ?link=1 (fetch can't follow a
+ * redirect to another site). Without one, or when the kept copy is missing,
+ * the disk copy is sent. Checks (final gate) happen before this.
+ */
+async function sendFinished(req: Request, res: Response, fileId: number, kept: KeptName, local: () => Promise<string | null>, as: string, missing: string) {
+  res.set("Cache-Control", "no-store");
+  const link = await keptLink(fileId, kept, as).catch(() => null);
+  if (link) return req.query.link ? res.json({ link, name: as }) : res.redirect(302, link);
+  const p = await local();
+  if (!p) return res.status(404).json({ error: missing });
+  res.download(p, as);
+}
 
 // Voices the current engine offers.
 voiceRouter.get("/voices", (_req, res) => {
@@ -179,7 +198,7 @@ voiceRouter.get("/script/:fileId/vo-package", async (req, res) => {
 // writer clicks Refresh (POST), then kept; GET info says whether one exists.
 voiceRouter.get("/script/:fileId/ad-track/info", async (req, res) => {
   const fileId = parseInt(req.params.fileId);
-  const info = adTrackInfo(fileId);
+  const info = await adTrackInfo(fileId);
   const file = await storage.getFile(fileId);
   const rows = file ? await getOrCreateScript(fileId) : null;
   const key = rows ? audioFingerprint(rows) : null;
@@ -222,7 +241,7 @@ voiceRouter.post("/script/:fileId/finalize", async (req, res) => {
     if (blocked) return res.status(409).json(blocked);
     const key = audioFingerprint(got.rows);
     await storage.updateFile(fileId, { metadata: withFinalized(file.metadata, key) });
-    const building = adTrackInfo(fileId)?.audioKey !== key;
+    const building = (await adTrackInfo(fileId))?.audioKey !== key;
     if (building) await jobRunner.enqueue({ fileId, kind: "ad_track", userId: userOf(req) });
     res.json({ finalized: true, building });
   } catch (error) {
@@ -272,20 +291,21 @@ voiceRouter.post("/script/:fileId/ad-track", async (req, res) => {
 
 voiceRouter.get("/script/:fileId/ad-track.wav", async (req, res) => {
   const fileId = parseInt(req.params.fileId);
-  const p = adTrackFile(fileId);
-  if (!p) return res.status(404).json({ error: "Click Refresh to build the voice-over track" });
-  res.set("Cache-Control", "no-store");
+  const missing = "Click Refresh to build the voice-over track";
   // ?download=1 saves it as a file (the voice-over alone, full length, for an editing tool).
   if (req.query.download) {
     const final = wantsFinal(req.query.final);
     if (final) {
-      const blocked = await finalAudioBlocked(fileId, adTrackInfo(fileId)?.audioKey);
+      const blocked = await finalAudioBlocked(fileId, (await adTrackInfo(fileId))?.audioKey);
       if (blocked) return res.status(blocked.status).json(blocked.body);
     }
     const file = await storage.getFile(fileId);
     const name = downloadName(file ?? {}, "AD voice-over only", "wav");
-    return res.download(p, final ? name : draftName(name));
+    return sendFinished(req, res, fileId, "ad.wav", () => adTrackFile(fileId), final ? name : draftName(name), missing);
   }
+  const p = await adTrackFile(fileId);
+  if (!p) return res.status(404).json({ error: missing });
+  res.set("Cache-Control", "no-store");
   res.sendFile(p); // supports byte ranges, so the player can seek
 });
 
@@ -305,27 +325,35 @@ voiceRouter.post("/script/:fileId/described-audio", async (req, res) => {
 
 voiceRouter.get("/script/:fileId/described-audio/info", async (req, res) => {
   const fileId = parseInt(req.params.fileId);
-  const info = describedAudioInfo(fileId);
+  const info = await describedAudioInfo(fileId);
   if (!info) return res.json({ built: false });
   const rows = await getOrCreateScript(fileId);
   // current: made from the script as it is now (so it can be the final).
-  res.json({ ...info, current: rows !== null && info.audioKey === audioFingerprint(rows) });
+  // wav: the WAV is on this server (it isn't kept past a release; the MP3 is).
+  res.json({ ...info, current: rows !== null && info.audioKey === audioFingerprint(rows), wav: !!(await describedFile(fileId, "wav")) });
 });
 
 voiceRouter.get("/script/:fileId/described-audio.:format(wav|mp3)", async (req, res) => {
   const fileId = parseInt(req.params.fileId);
   const format = req.params.format as "wav" | "mp3";
-  const p = describedFile(fileId, format);
-  if (!p) return res.status(404).json({ error: "Make the described audio first." });
+  const info = await describedAudioInfo(fileId);
+  if (!info) return res.status(404).json({ error: "Make the described audio first." });
   const final = wantsFinal(req.query.final);
   if (final) {
-    const blocked = await finalAudioBlocked(fileId, describedAudioInfo(fileId)?.audioKey);
+    const blocked = await finalAudioBlocked(fileId, info.audioKey);
     if (blocked) return res.status(blocked.status).json(blocked.body);
   }
   const file = await storage.getFile(fileId);
-  res.set("Cache-Control", "no-store");
   const name = downloadName(file ?? {}, "described audio", format);
-  res.download(p, final ? name : draftName(name));
+  const as = final ? name : draftName(name);
+  if (format === "wav") {
+    // The WAV isn't kept past a release (lean option): made again on request.
+    const p = await describedFile(fileId, "wav");
+    if (!p) return res.status(409).json({ error: "An app update cleared the WAV copy. Make the described audio again to download it (no cost; the MP3 is still there).", code: "wav_cleared" });
+    res.set("Cache-Control", "no-store");
+    return res.download(p, as);
+  }
+  return sendFinished(req, res, fileId, "described.mp3", () => describedFile(fileId, "mp3"), as, "Make the described audio first.");
 });
 
 // Publish pack (roadmap: Described Classics, Phase 0): the film with AD (MP4)
@@ -351,7 +379,7 @@ voiceRouter.post("/script/:fileId/publish-pack", async (req, res) => {
 
 voiceRouter.get("/script/:fileId/publish-pack/info", async (req, res) => {
   const fileId = parseInt(req.params.fileId);
-  const info = publishPackInfo(fileId);
+  const info = await publishPackInfo(fileId);
   if (!info) return res.json({ built: false });
   const rows = await getOrCreateScript(fileId);
   res.json({ ...info, current: rows !== null && info.audioKey === audioFingerprint(rows) });
@@ -360,13 +388,13 @@ voiceRouter.get("/script/:fileId/publish-pack/info", async (req, res) => {
 voiceRouter.get("/script/:fileId/publish-pack/:part(film|podcast)", async (req, res) => {
   const fileId = parseInt(req.params.fileId);
   const part = req.params.part as "film" | "podcast";
-  const p = packFile(fileId, part);
-  if (!p) return res.status(404).json({ error: "Make the publish pack first." });
-  const blocked = await finalAudioBlocked(fileId, publishPackInfo(fileId)?.audioKey);
+  const info = await publishPackInfo(fileId);
+  if (!info) return res.status(404).json({ error: "Make the publish pack first." });
+  const blocked = await finalAudioBlocked(fileId, info.audioKey);
   if (blocked) return res.status(blocked.status).json(blocked.body);
   const file = await storage.getFile(fileId);
-  res.set("Cache-Control", "no-store");
-  res.download(p, part === "film" ? downloadName(file ?? {}, "with audio description", "mp4") : downloadName(file ?? {}, "audio movie", "mp3"));
+  const as = part === "film" ? downloadName(file ?? {}, "with audio description", "mp4") : downloadName(file ?? {}, "audio movie", "mp3");
+  return sendFinished(req, res, fileId, packKeptName(part), () => packFile(fileId, part), as, "Make the publish pack first.");
 });
 
 // Stem player: waveform of the programme's own audio (worked out once per video).
