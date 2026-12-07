@@ -153,13 +153,14 @@ into the repo).
 - The office Mac is not used for this project; heavy AI work goes to free
   Colab or a rented graphics card, cost estimate first.
 - Long replies (owner, Dec 7, 2026; the owner reads on a phone and loses the
-  thread when a reply scrolls far): any reply longer than a short screen goes
-  in collapsible boxes (`<details><summary>Title</summary> ... </details>`).
-  Order: first "Important / what you need to do" OPEN (`<details open>`),
-  then the rest CLOSED by default: Done, Details, Sources, and Trivia (the
-  fun fact always goes last, in its own closed box). Short lines with
-  ✅ / ⏳ / ⚠️. The five-line report stays visible below the boxes. Ask the
-  owner's decisions as clickable choices (AskUserQuestion), not in the text.
+  thread when a reply scrolls far). Chat replies are "cards" (owner chose
+  this Dec 7, 2026): first a short `> **👉 YOUR NEXT STEP**` card, then each
+  topic as its own quoted card (`> **✅ DONE**`, `> **⚠️ WATCH OUT**`,
+  `> **⏳ WAITING**` ...) with a bold title and 3 lines max. Longer material
+  (details, sources) goes in closed boxes (`<details><summary>Title</summary>
+  ... </details>`) under the cards. Trivia: one italic line, last. The
+  five-line report stays visible. Ask the owner's decisions as clickable
+  choices (AskUserQuestion), not in the text.
 - New tech, tools, APIs, coding or media tools: do a brief web search first
   for "things we both might not know", and fold the findings into the answer.
 - For tools not already connected, prefer free tiers, free or open-source
