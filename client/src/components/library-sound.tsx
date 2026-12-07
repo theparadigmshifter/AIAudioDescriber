@@ -19,10 +19,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Captions, Info, Loader2, SlidersHorizontal } from "lucide-react";
 import type { CaptionMode } from "@shared/captions";
 import { t as tx } from "@/i18n";
-import { soundGains, type SoundMode } from "./stem-player-math";
+import { soundGains, syncStep, type SoundMode } from "./stem-player-math";
 import { StemPlayer } from "./stem-player";
 
-const MAX_DRIFT_S = 0.15;
 const STORE = "narratecue-library-sound";
 /** The subtitles each sound shows (owner, Dec 7, 2026). */
 const SUBTITLES_OF: Record<SoundMode, CaptionMode> = { original: "dialogue", with_ad: "all", ad_only: "ad" };
@@ -45,6 +44,8 @@ export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number;
   // Timing readout for testing on a real device: add ?sync=1 to the address.
   const showSync = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sync") === "1";
   const corrections = useRef(0);
+  const lastJump = useRef(0);
+  const nudges = useRef(0);
   // iPhones: the voice-over may start later by itself only once a tap has unlocked it.
   useUnlockOnTap(audio);
   // +AD and AD only: finalized, and the track built from the script as it is now.
@@ -72,9 +73,19 @@ export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number;
         if (!a.paused) a.pause();
         return;
       }
-      if (Math.abs(a.currentTime - v.currentTime) > MAX_DRIFT_S) { a.currentTime = v.currentTime; corrections.current++; }
-      if (a.playbackRate !== v.playbackRate) a.playbackRate = v.playbackRate;
-      if (a.paused) a.play().catch(() => {});
+      if (a.paused) {
+        // Starting (or after a pause): line up first, then play at the picture's speed.
+        if (Math.abs(a.currentTime - v.currentTime) > 0.05) { a.currentTime = v.currentTime; lastJump.current = performance.now(); }
+        a.playbackRate = v.playbackRate;
+        a.play().catch(() => {});
+        return;
+      }
+      const step = syncStep((v.currentTime - a.currentTime) * 1000, v.playbackRate, a.playbackRate, performance.now() - lastJump.current);
+      if (step.jump) { a.currentTime = v.currentTime; lastJump.current = performance.now(); corrections.current++; }
+      if (Math.abs(a.playbackRate - step.rate) > 1e-6) {
+        if (Math.abs(a.playbackRate - v.playbackRate) < 1e-6) nudges.current++;
+        a.playbackRate = step.rate;
+      }
     };
     const loop = () => { apply(); raf = requestAnimationFrame(loop); };
     const start = () => { cancelAnimationFrame(raf); loop(); };
@@ -123,7 +134,7 @@ export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number;
   };
   return (
     <div className="px-3 pt-2">
-      {showSync && <SyncReadout videoRef={videoRef} audio={audio} corrections={corrections} />}
+      {showSync && <SyncReadout videoRef={videoRef} audio={audio} corrections={corrections} nudges={nudges} />}
       {!mixer && (
         <div role="radiogroup" aria-label={tx("Sound")} className="grid grid-cols-3 gap-1 rounded-md bg-gray-100 p-1" data-testid="library-sound">
           {options.map((o) => (
@@ -212,7 +223,7 @@ export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number;
  * narrator's, the gap between them, speeds, and how many times the narrator
  * was pulled back in step.
  */
-function SyncReadout({ videoRef, audio, corrections }: { videoRef: RefObject<HTMLVideoElement>; audio: RefObject<HTMLAudioElement>; corrections: { current: number } }) {
+function SyncReadout({ videoRef, audio, corrections, nudges }: { videoRef: RefObject<HTMLVideoElement>; audio: RefObject<HTMLAudioElement>; corrections: { current: number }; nudges: { current: number } }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 250); return () => window.clearInterval(t); }, []);
   const v = videoRef.current, a = audio.current;
@@ -220,8 +231,8 @@ function SyncReadout({ videoRef, audio, corrections }: { videoRef: RefObject<HTM
   const gap = a && !a.paused ? a.currentTime - v.currentTime : null;
   return (
     <p className="mb-2 rounded bg-gray-900 px-2 py-1 font-mono text-xs text-white tabular-nums" data-testid="sync-readout" aria-live="off">
-      {tx("Picture")} {v.currentTime.toFixed(2)}s ×{v.playbackRate} · {tx("Narrator")} {a ? `${a.currentTime.toFixed(2)}s ×${a.playbackRate}` : "–"}
-      {" · "}{tx("Off by")} {gap === null ? "–" : `${gap.toFixed(2)}s`} · {tx("Corrections")} {corrections.current}
+      {tx("Picture")} {v.currentTime.toFixed(2)}s ×{v.playbackRate} · {tx("Narrator")} {a ? `${a.currentTime.toFixed(2)}s ×${+a.playbackRate.toFixed(2)}` : "–"}
+      {" · "}{tx("Off by")} {gap === null ? "–" : `${gap.toFixed(2)}s`} · {tx("Jumps")} {corrections.current} · {tx("Nudges")} {nudges.current}
     </p>
   );
 }

@@ -36,3 +36,31 @@ export function soundGains(mode: SoundMode, ms: number, cues: { startMs: number;
   if (mode === "ad_only") return { video: 0, ad: 1 };
   return { video: duckAt(ms, cues), ad: 1 };
 }
+
+/**
+ * Keeping the narrator in step with the picture (owner's test, Dec 7, 2026:
+ * an iPhone jumped the narrator 48 times in 34 s, and each jump was a cut in
+ * the sound). Small gaps are closed by playing the narrator a little faster or
+ * slower, which can't be heard; only a big gap (a skip) jumps. After a jump the
+ * narrator gets a moment to settle before it is measured again, or a phone that
+ * reports its position late would make it jump again and again.
+ */
+export const SYNC_JUMP_MS = 750;
+/** A nudge starts past this gap and keeps going until the gap is under SYNC_DONE_MS. */
+export const SYNC_NUDGE_MS = 120;
+export const SYNC_DONE_MS = 30;
+/** How much faster or slower a nudged narrator plays. */
+export const SYNC_NUDGE = 0.04;
+export const SYNC_SETTLE_MS = 1000;
+
+/** gapMs: picture minus narrator (positive: the narrator is behind). */
+export function syncStep(gapMs: number, baseRate: number, currentRate: number, msSinceJump: number): { jump: boolean; rate: number } {
+  if (msSinceJump < SYNC_SETTLE_MS) return { jump: false, rate: baseRate };
+  const size = Math.abs(gapMs);
+  if (size > SYNC_JUMP_MS) return { jump: true, rate: baseRate };
+  const nudging = Math.abs(currentRate - baseRate) > 1e-6;
+  if (size > SYNC_NUDGE_MS || (nudging && size > SYNC_DONE_MS)) {
+    return { jump: false, rate: baseRate * (1 + Math.sign(gapMs) * SYNC_NUDGE) };
+  }
+  return { jump: false, rate: baseRate };
+}
