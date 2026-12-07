@@ -18,7 +18,7 @@ export interface DroppedFile {
   head?: string;
 }
 
-export type ClassifyReason = "video" | "audio" | "pdf" | "fdx" | "fountain" | "srt" | "premiere" | "vtt" | "noTimecodes" | "other";
+export type ClassifyReason = "video" | "audio" | "pdf" | "fdx" | "fountain" | "srt" | "premiere" | "vtt" | "scc" | "noTimecodes" | "other";
 export type MatchReason = "sameName" | "closeName" | "onlyVideo" | "noVideo" | "choose";
 
 export interface Classified {
@@ -32,7 +32,7 @@ export interface Classified {
 const VIDEO_EXT = ["mp4", "mov", "m4v", "avi"];
 const AUDIO_EXT = ["mp3", "wav", "ogg", "m4a"];
 const SCREENPLAY_EXT = ["pdf", "fdx", "fountain"];
-const TEXT_EXT = ["srt", "txt", "vtt"];
+const TEXT_EXT = ["srt", "txt", "vtt", "scc"];
 
 export function extOf(name: string): string {
   const m = name.toLowerCase().match(/\.([a-z0-9]+)$/);
@@ -56,7 +56,8 @@ export function classify(f: DroppedFile): Classified {
     const isVtt = ext === "vtt" || /^\uFEFF?WEBVTT/.test(head);
     const cues = parseTimedScript(head).length;
     if (cues > 0) {
-      return { role: "captions", why: isVtt ? "vtt" : /-->/.test(head) ? "srt" : "premiere", cues };
+      const isScc = ext === "scc" || /^\uFEFF?\s*Scenario_V1\.0/.test(head);
+      return { role: "captions", why: isVtt ? "vtt" : isScc ? "scc" : /-->/.test(head) ? "srt" : "premiere", cues };
     }
     return { role: "unknown", why: "noTimecodes" };
   }

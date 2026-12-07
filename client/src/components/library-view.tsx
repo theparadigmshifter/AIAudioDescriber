@@ -221,10 +221,10 @@ export function LibraryView() {
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file && uploadingScript) {
-      if (!file.name.endsWith('.txt') && !file.name.endsWith('.srt')) {
+      if (!/\.(txt|srt|vtt|scc)$/i.test(file.name)) {
         toast({
           title: tx("Invalid file type"),
-          description: tx("Please upload a .txt or .srt file"),
+          description: tx("Please upload a .txt, .srt, .vtt or .scc file"),
           variant: "destructive",
         });
         return;
@@ -592,7 +592,7 @@ export function LibraryView() {
       <Input
         ref={fileInputRef}
         type="file"
-        accept=".txt,.srt,.vtt"
+        accept=".txt,.srt,.vtt,.scc"
         onChange={handleFileSelect}
         className="hidden"
       />

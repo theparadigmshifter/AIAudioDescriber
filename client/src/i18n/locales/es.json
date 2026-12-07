@@ -1304,5 +1304,7 @@
  "Splitting… {{pct}}%": "Separando… {{pct}} %",
  "These downloads are named DRAFT: an automatic split can leave traces of music in the dialogue.": "Estas descargas se llaman DRAFT (borrador): una separación automática puede dejar restos de música en los diálogos.",
  "Waiting for the server (one split at a time)…": "Esperando al servidor (una separación a la vez)…",
- "You can close this window and come back. An app update restarts the split from the beginning.": "Puedes cerrar esta ventana y volver. Una actualización de la app reinicia la separación desde el principio."
+ "You can close this window and come back. An app update restarts the split from the beginning.": "Puedes cerrar esta ventana y volver. Una actualización de la app reinicia la separación desde el principio.",
+ "SCC broadcast captions, {{n}}+ timed lines": "Subtítulos de transmisión SCC, {{n}}+ líneas con tiempo",
+ "Please upload a .txt, .srt, .vtt or .scc file": "Sube un archivo .txt, .srt, .vtt o .scc"
 }
