@@ -11,6 +11,8 @@ phases:
       - REGISTRY="${REPO_URI%%/*}"
       - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
       - TAG="$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c1-12)"
+      # Shown on the home page ("Build 143 · 980ca24"): the release counter and the merge's short code.
+      - BUILD_ARGS="--build-arg BUILD_NUMBER=${CODEBUILD_BUILD_NUMBER:-} --build-arg BUILD_SHA=$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c1-7)"
   build:
     commands:
       # Reuse unchanged steps (ffmpeg, npm packages) from the last build, kept in
@@ -18,14 +20,14 @@ phases:
       # build the plain way: slower, never broken.
       - |
         if docker buildx create --name cached --driver docker-container --use >/dev/null 2>&1 \
-          && docker buildx build --pull --load \
+          && docker buildx build --pull --load $BUILD_ARGS \
             --cache-from "type=registry,ref=$REPO_URI:buildcache" \
             --cache-to "type=registry,ref=$REPO_URI:buildcache,mode=max,image-manifest=true,oci-mediatypes=true" \
             -t "$REPO_URI:$TAG" -t "$REPO_URI:latest" .; then
           echo "Built with the layer cache"
         else
           echo "Layer cache unavailable: plain build"
-          docker build --pull -t "$REPO_URI:$TAG" -t "$REPO_URI:latest" .
+          docker build --pull $BUILD_ARGS -t "$REPO_URI:$TAG" -t "$REPO_URI:latest" .
         fi
   post_build:
     commands:

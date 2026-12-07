@@ -1,7 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { appVersion, fingerprint, setAppVersionFrom } from "../services/app-version";
+import { appBuild, appVersion, fingerprint, setAppVersionFrom } from "../services/app-version";
 
 describe("build version (for the 'new version available' notice)", () => {
   it("changes exactly when the built page changes", () => {
@@ -19,5 +19,13 @@ describe("build version (for the 'new version available' notice)", () => {
     setAppVersionFrom(path.join(dir, "missing.html"));
     expect(appVersion()).toBe("dev");
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("names the release from the image's build number and code, or none outside a release", () => {
+    delete process.env.APP_BUILD_NUMBER; delete process.env.APP_BUILD_SHA;
+    expect(appBuild()).toBeNull();
+    process.env.APP_BUILD_NUMBER = "143"; process.env.APP_BUILD_SHA = "980ca24";
+    expect(appBuild()).toEqual({ number: "143", sha: "980ca24" });
+    delete process.env.APP_BUILD_NUMBER; delete process.env.APP_BUILD_SHA;
   });
 });
