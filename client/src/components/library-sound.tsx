@@ -42,6 +42,9 @@ export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number;
   const [mode, setMode] = useState<SoundMode>(() => (localStorage.getItem(`${STORE}-${fileId}`) as SoundMode) || "original");
   const [mixer, setMixer] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
+  // Timing readout for testing on a real device: add ?sync=1 to the address.
+  const showSync = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sync") === "1";
+  const corrections = useRef(0);
   // iPhones: the voice-over may start later by itself only once a tap has unlocked it.
   useUnlockOnTap(audio);
   // +AD and AD only: finalized, and the track built from the script as it is now.
@@ -69,7 +72,7 @@ export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number;
         if (!a.paused) a.pause();
         return;
       }
-      if (Math.abs(a.currentTime - v.currentTime) > MAX_DRIFT_S) a.currentTime = v.currentTime;
+      if (Math.abs(a.currentTime - v.currentTime) > MAX_DRIFT_S) { a.currentTime = v.currentTime; corrections.current++; }
       if (a.playbackRate !== v.playbackRate) a.playbackRate = v.playbackRate;
       if (a.paused) a.play().catch(() => {});
     };
@@ -120,6 +123,7 @@ export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number;
   };
   return (
     <div className="px-3 pt-2">
+      {showSync && <SyncReadout videoRef={videoRef} audio={audio} corrections={corrections} />}
       {!mixer && (
         <div role="radiogroup" aria-label={tx("Sound")} className="grid grid-cols-3 gap-1 rounded-md bg-gray-100 p-1" data-testid="library-sound">
           {options.map((o) => (
@@ -199,5 +203,25 @@ export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number;
       {ad && mixer && <StemPlayer videoRef={videoRef} fileId={fileId} library />}
       {synced && <audio ref={audio} src={`/api/script/${fileId}/ad-track.wav?v=${encodeURIComponent(ad.builtAt ?? "")}`} preload="none" />}
     </div>
+  );
+}
+
+/**
+ * Timing readout (owner's test, Dec 7, 2026: subtitles drifting from the
+ * narrator over time). Shown only with ?sync=1: the picture's time, the
+ * narrator's, the gap between them, speeds, and how many times the narrator
+ * was pulled back in step.
+ */
+function SyncReadout({ videoRef, audio, corrections }: { videoRef: RefObject<HTMLVideoElement>; audio: RefObject<HTMLAudioElement>; corrections: { current: number } }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 250); return () => window.clearInterval(t); }, []);
+  const v = videoRef.current, a = audio.current;
+  if (!v) return null;
+  const gap = a && !a.paused ? a.currentTime - v.currentTime : null;
+  return (
+    <p className="mb-2 rounded bg-gray-900 px-2 py-1 font-mono text-xs text-white tabular-nums" data-testid="sync-readout" aria-live="off">
+      {tx("Picture")} {v.currentTime.toFixed(2)}s ×{v.playbackRate} · {tx("Narrator")} {a ? `${a.currentTime.toFixed(2)}s ×${a.playbackRate}` : "–"}
+      {" · "}{tx("Off by")} {gap === null ? "–" : `${gap.toFixed(2)}s`} · {tx("Corrections")} {corrections.current}
+    </p>
   );
 }
