@@ -1349,6 +1349,14 @@ Ingest ─▶ Project record ◀─▶ Rules engine (spec profiles, QC)
 **Shared-core candidates:** E1, E2, E4 and E6 serve subtitles, dubbing and the DAW unchanged.
 **Watch list:** LEXI AD (Ai-Media), fully automated, claims drafting up to 75% faster than manual (ai-media.tv one-pager, 2026). Add to the league table once scored.
 
+### Colab Pro jobs: heavy media and AI work off Claude and off paid APIs (owner, Dec 7, 2026; owner chose all four)
+The owner has Colab Pro. Claude writes ready-to-run notebooks (saved in the private Drive folder "Claude Chat docs"); the owner opens one, picks a GPU (L4 preferred, T4 fine) and presses play; results come back as a zip for Claude to assemble. Research stays with the Gemini/OpenAI agents. Notebooks can't be tested here (no graphics card), so each ships with a troubleshooting section, and the first run is a test.
+- **C1 Voice studio:** Qwen3-TTS (Apache 2.0) clone from a 10-15 s clip and its exact words; English and Spanish; batch narration of any script (pitch, marketing, AD lines) into a zip. Built Dec 7 for the pitch video (`NarrateCue-Qwen3-voice v2`); lesson: the T4 image's PyAV breaks faster-whisper, so reference words are set by hand or with the transformers Whisper pipeline.
+- **C2 Voice changer test:** Seed-VC (zero-shot, 1-30 s reference; license to confirm, one mirror says GPL-3.0) and later fine-tuning Qwen on more recordings for a closer likeness. Only voices whose owner agreed.
+- **C3 Described Classics drafts:** an open vision model (Qwen-VL family) drafts AD from frames in the dialogue gaps, and Whisper large transcribes; output is a timed script the app imports, so the person still reviews every line. Public-domain and demo media only, never client or tester media. Aim: per-film API cost toward $0.
+- **C4 Film restoration:** upscale and clean old public-domain films (Real-ESRGAN family) and separate music from dialogue (Demucs) for cleaner AD mixes. Long runs (an hour or more per film).
+- **Rules:** the owner's voice files stay in the owner's Colab session and private Drive; no keys in notebooks; Colab Pro has no background execution, so the browser tab stays open while a job runs.
+
 ### Planned: synthetic voice labelled in final files (owner, Dec 7, 2026; small)
 Final audio and video files say "synthetic voice" (and the voice used) in their metadata, so AI-made narration is identifiable downstream; working downloads stay named DRAFT. Fits the Final export and Publish pack.
 
