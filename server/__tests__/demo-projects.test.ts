@@ -34,6 +34,13 @@ test("adds the three films with their dialogue, speakers, clock and credit", asy
   const speakers = new Set((sintel.transcript as Array<{ speaker?: string }>).map((l) => l.speaker));
   expect(Array.from(speakers).map((s) => String(s).toLowerCase()).sort()).toEqual(["shaman", "sintel"]);
   expect(demoOf((await storage.getFile(added[2].id))!)?.usOnly).toBe(true);
+  // Sintel's main title is read: a ready-made line on the title card, with empty gaps around it for drafting.
+  const rows = (await storage.getScriptSegments(added[1].id)).sort((a, b) => a.order - b.order);
+  const title = rows.find((r) => r.description === "SINTEL.")!;
+  expect([title.type, title.startMs, title.endMs]).toEqual(["ad", 32_000, 34_500]);
+  expect(rows.some((r) => r.type === "ad" && r.endMs === 32_000 && r.description === "")).toBe(true);
+  expect(rows.some((r) => r.type === "ad" && r.startMs === 34_500 && r.description === "")).toBe(true);
+  expect(rows.map((r) => r.order)).toEqual(rows.map((_, i) => i));
 
   // A second click adds nothing; another person gets their own copies.
   expect(await addDemoProjects({ userId: user.id, owner: false })).toEqual([]);

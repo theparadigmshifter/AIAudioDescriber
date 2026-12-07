@@ -94,6 +94,9 @@ Describe only what you can actually see happen in the gap. Never infer an
 action from the dialogue: if someone talks about food, do not say anyone eats
 unless a frame shows it. Say who does what only when the frames make clear
 which person it is.
+If text appears on screen in the gap (the film's main title, a credit, a sign,
+a caption), read it as written: for the main title, say the title itself
+(for example "SINTEL."), before anything else in the gap.
 Do not invent names: use a name only if the cast list below or the dialogue
 makes it clear who is on screen; otherwise describe the person briefly.
 Speaker names in the dialogue are for identification only: a name from the

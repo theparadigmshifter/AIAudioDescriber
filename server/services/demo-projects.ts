@@ -18,6 +18,8 @@ import { copyObject, objectExists, s3Configured } from "./s3";
 import { importTimedScript } from "./script-import";
 import { UPLOADS_DIR } from "./media-store";
 import { STORAGE_ALLOWANCE_BYTES, storageUsedBy } from "@shared/limits";
+import { isUsableGap } from "@shared/timing";
+import type { InsertScriptSegment, ScriptSegment } from "@shared/schema";
 
 export interface DemoFilm {
   id: "tears-of-steel" | "sintel" | "night-of-the-living-dead";
@@ -32,6 +34,11 @@ export interface DemoFilm {
   credit: string;
   /** Public domain in the US only: say so before showing it elsewhere. */
   usOnly: boolean;
+  /**
+   * The main title card, read aloud as a ready-made description line (owner,
+   * Dec 7, 2026: main titles are read). Times checked against the clip's frames.
+   */
+  titleCard?: { startMs: number; endMs: number; text: string };
 }
 
 export const DEMO_FILMS: DemoFilm[] = [
@@ -46,6 +53,8 @@ export const DEMO_FILMS: DemoFilm[] = [
     script: "sintel/stress/06_speaker-names_en.srt",
     credit: "\"Sintel\" (c) copyright Blender Foundation | durian.blender.org. Licensed under Creative Commons Attribution 3.0.",
     usOnly: false,
+    // The title fades in at about 0:31 and is fully shown from 0:32 to 0:37.
+    titleCard: { startMs: 32_000, endMs: 34_500, text: "SINTEL." },
   },
   {
     id: "night-of-the-living-dead", title: "Night of the Living Dead (demo)", clip: "night-of-the-living-dead_demo-clip_5min.mp4", bytes: 44_376_901, frameRate: "23.976",
@@ -128,7 +137,33 @@ export async function addDemoProjects(viewer: { userId: number | null; owner: bo
       clock: async () => ({ fps: Number(film.frameRate), startTimecode: "00:00:00:00", durationMs: CLIP_SECONDS * 1000 }),
     });
     if (!imported.ok) throw new Error(`Demo ${film.id}: subtitles didn't load: ${imported.error}`);
+    if (film.titleCard) await addTitleLine(saved.id, film.titleCard);
     added.push({ id: saved.id, title: film.title });
   }
   return added;
+}
+
+/**
+ * Puts the title card's line in the description gap around it: the gap is
+ * split into the part before (left empty for drafting), the title line, and
+ * the part after. Nothing changes when no empty gap holds the card's time.
+ */
+export async function addTitleLine(fileId: number, card: { startMs: number; endMs: number; text: string }): Promise<boolean> {
+  const rows = (await storage.getScriptSegments(fileId)).sort((a, b) => a.order - b.order);
+  const at = rows.findIndex((r) => r.type === "ad" && !r.description.trim() && r.startMs <= card.startMs && r.endMs >= card.endMs);
+  if (at < 0) return false;
+  const gap = rows[at];
+  const plain = (r: ScriptSegment) => {
+    const { id: _id, ...rest } = r;
+    return rest as InsertScriptSegment;
+  };
+  const parts: InsertScriptSegment[] = [];
+  const empty = (startMs: number, endMs: number) => ({ ...plain(gap), startMs, endMs, description: "" });
+  if (isUsableGap((card.startMs - gap.startMs) / 1000)) parts.push(empty(gap.startMs, card.startMs));
+  parts.push({ ...plain(gap), startMs: card.startMs, endMs: card.endMs, description: card.text });
+  if (isUsableGap((gap.endMs - card.endMs) / 1000)) parts.push(empty(card.endMs, gap.endMs));
+  const next = [...rows.slice(0, at).map(plain), ...parts, ...rows.slice(at + 1).map(plain)].map((r, order) => ({ ...r, order }));
+  await storage.deleteScriptSegments(fileId);
+  for (const r of next) await storage.createScriptSegment(r);
+  return true;
 }
