@@ -1263,7 +1263,7 @@ Goal: money for development from things we can build in days, that cost little t
 
 - **What they use today (to confirm with the owner):**
   - A **Master Services Agreement (MSA)** with each client.
-  - A **self-built web platform** (clients, orders, billing). Its hosting service is to be confirmed: the owner recalls something like "pages" or "workers", possibly Cloudflare Pages or Workers.
+  - A **self-built web platform** (clients, orders, billing). It runs on the company's own server (seen Dec 7, 2026: a private network address behind an openresty web server), not a hosted platform.
 - **Phase 0, discovery (1–2 weeks, read-only, with their IT's permission):**
   - Map their site's data: clients, orders, rates, invoices, users.
   - List the MSA terms the work must follow: deliverable specs, turnaround, data handling, confidentiality, acceptance.
