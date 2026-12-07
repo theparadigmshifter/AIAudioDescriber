@@ -1,0 +1,28 @@
+# Custom voice: test plan (owner's decision, Dec 7, 2026)
+
+**Goal:** test how a voice model is made and how it would plug into the app, and make the owner's own voice for later use. **Not used in the app or demos until the owner decides.** Kokoro stays the voice meanwhile; ElevenLabs stays on hold.
+
+## Facts checked (Dec 7, 2026)
+- Kokoro (our free voice, Apache 2.0) has no official cloning or training. A community "voice tuner" (remsky/kokoro-inno-clone-tuner, Apache 2.0, code at github.com/remsky/inno-kokoro) makes a Kokoro voice pack from a short recording; its author calls it customization, not a strong identity clone. ⚠️ Its training data lists the Emilia dataset, which is non-commercial: ask the lawyer whether a voice pack made with it can be used in a paid product.
+- The app runs Kokoro through `kokoro-js`. Its voices are raw `float32` files of `510 × 256` numbers, the same shape the tuner outputs, so a custom pack can be loaded without a new engine.
+- Stronger cloning that is free to sell with: Qwen3-TTS (Apache 2.0, needs a graphics card), Chatterbox (MIT, retired by its makers in Aug 2026). Non-commercial (not usable): F5-TTS, XTTS v2, Fish Speech.
+
+## Steps
+1. **Owner approves the tool install.** Installing the tuner pulls code from one community developer; the session's safety check stopped it until the owner says yes. It runs in a separate sandbox, never in the app or on the live server.
+2. **Dry run without a real person:** a stock Kokoro voice is the "recording"; check the pack sounds like it. Proves the pipeline.
+3. **Owner's recording (consent first):** 30–60 s, quiet room, phone voice memo is fine, reading the script below. It opens with the consent sentence. Upload to the private Drive folder; it never goes in the repo, the app or an AI agent.
+4. **Make the pack**, render the same 5 AD lines with the stock voice and the owner's pack, owner listens and scores (likeness, clarity, naturalness, 1–5).
+5. **Integration plan (written, not built):**
+   - Engine: `KokoroEngine` gets "custom voices" loaded from a private S3 key (`voices/<owner>/<name>.bin`), rendering with the stored style numbers instead of a stock voice name.
+   - Who can use it: only its owner's projects; listed as "Your voice" in the voice picker; never offered to other users.
+   - Consent record kept with it (who, when, the recording's consent sentence, what it may be used for); deleting the record deletes the voice.
+   - Cache key includes the pack's fingerprint, so changing the pack never reuses old renders.
+   - Same rules as today: text never changed; speed-up limits; spoken scripts follow vo-style.md.
+6. **If the likeness is weak:** phase two with Qwen3-TTS on a rented graphics card or the owner's Mac (cost estimate first).
+
+## Recording script (spoken; say-it rules from vo-style.md)
+> I, [your full name], agree that Narrate Cue may make a synthetic voice from this recording, for testing, and only use it where I say so.
+>
+> Rain streaks the window. Maya pockets the map and slips out the back door. A car winds up a narrow road toward an old cemetery. Two figures step out of the shadows, slowly. The lights flicker, then go dark. She grabs the phone; the line is dead. Morning. Sunlight spills across an empty kitchen table. On the screen: "Chapter one, nineteen sixty-eight."
+
+Tips: same distance from the phone the whole time, no music or fan noise, normal narrating pace, one take is fine.
