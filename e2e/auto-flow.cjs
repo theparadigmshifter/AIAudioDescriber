@@ -320,6 +320,22 @@ async function run() {
       log("snap to", label.trim(), ":", before, "->", after);
       if (after === before && !(await adCard.getByRole("alert").count())) throw new Error("Starting the line at a moment didn't move it or say why");
     }
+    // Subtitles to Netflix rules (PR 71): the dialog checks the cues and lists what still breaks the rules.
+    {
+      await page.getByRole("button", { name: "More exports" }).click();
+      await page.getByRole("menuitem", { name: /Subtitles to Netflix rules/ }).click();
+      const check = page.getByTestId("subtitle-check");
+      await check.getByText(/\d+ subtitles/).waitFor({ timeout: 20_000 });
+      await page.getByRole("button", { name: "Dialogue + AD" }).click();
+      await check.getByText(/\d+ subtitles/).waitFor({ timeout: 20_000 });
+      log("subtitles:", (await check.innerText()).split("\n")[0]);
+      await feature(page.getByRole("dialog"), "subtitles-netflix.png");
+      const dl = page.waitForEvent("download", { timeout: 15_000 });
+      await page.getByTestId("subtitle-download").click();
+      const name = (await dl).suggestedFilename();
+      if (!/Subtitles with AD - Netflix EN - DRAFT\.srt$/.test(name)) throw new Error("Unexpected subtitle file name: " + name);
+      await page.keyboard.press("Escape");
+    }
     // Finalize (owner, Dec 6, 2026): Lock all approved and Fix in the Final export window, then Finalize
     // in the top bar opens +AD and AD only in the Library. Lines Approve all left are approved here
     // through the app's own route, as a person would after reviewing them.
