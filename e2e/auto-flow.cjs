@@ -444,24 +444,23 @@ async function run() {
     const tosCard = page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first();
     if (await tosCard.locator("video").count()) {
       await tosCard.getByTestId("library-sound").waitFor({ timeout: 30_000 });
-      // Captions on the card's player (owner, Dec 6, 2026): the editor's choices, in the player's own menu.
-      const tracks = await tosCard.locator("video track").evaluateAll((ts) => ts.map((t) => t.label));
-      log("library captions:", tracks.join(", "));
-      if (tracks.join("|") !== "Dialogue|Dialogue + AD|AD only") throw new Error(`The Library player's captions are ${tracks}`);
-      const adVtt = await page.evaluate(async (src) => (await fetch(src)).text(), await tosCard.locator("video track").nth(2).getAttribute("src"));
+      // Subtitles on the card's player (owner, Dec 7, 2026): one switch under each sound; one track at a time,
+      // so the player's own menu shows just Off / Subtitles.
+      await tosCard.getByTestId("library-subtitles-original").click();
+      await tosCard.locator("video track").waitFor({ state: "attached", timeout: 10_000 });
+      const tracks = await tosCard.locator("video track").evaluateAll((ts) => ts.map((t) => t.getAttribute("src")));
+      log("library subtitles (Original):", tracks.join(", "));
+      if (tracks.length !== 1 || !/mode=dialogue/.test(tracks[0])) throw new Error(`Original's subtitles should be the dialogue: ${tracks}`);
+      await feature(tosCard.getByTestId("library-subtitles").locator("xpath=.."), "library-subtitles-switches.png");
+      const adSrc = tracks[0].replace("mode=dialogue", "mode=ad");
+      const adVtt = await page.evaluate(async (src) => (await fetch(src)).text(), adSrc);
       const firstCue = /(\d\d):(\d\d):(\d\d)\.(\d{3}) --> (\d\d):(\d\d):(\d\d)\.(\d{3})\n(\[.+\])/.exec(adVtt);
       if (!adVtt.startsWith("WEBVTT") || !firstCue) throw new Error("The AD only captions have no descriptions");
       log("library AD caption:", firstCue[0].replace("\n", " "));
-      try {
-        const at = (+firstCue[1]) * 3600 + (+firstCue[2]) * 60 + (+firstCue[3]) + (+firstCue[4]) / 1000 + 0.3;
-        await tosCard.locator("video").evaluate(async (v, t) => {
-          [...v.textTracks].forEach((tt, i) => { tt.mode = i === 2 ? "showing" : "disabled"; });
-          v.currentTime = t;
-          await new Promise((r) => setTimeout(r, 1500));
-        }, at);
-        await feature(tosCard.locator("video"), "library-captions-ad-only.png");
-        await tosCard.locator("video").evaluate((v) => { [...v.textTracks].forEach((tt) => { tt.mode = "disabled"; }); v.currentTime = 0; });
-      } catch (e) { log("no close-up", "library-captions", e.message); }
+      const longest = Math.max(...adVtt.split("\n").filter((l) => l.startsWith("[")).map((l) => l.length));
+      if (longest > 90) throw new Error(`An AD caption is ${longest} characters long: long descriptions should be split`);
+      await tosCard.getByTestId("library-subtitles-original").click();
+      await tosCard.locator("video track").waitFor({ state: "detached", timeout: 5_000 }).catch(() => { throw new Error("Subtitles off should remove the track"); });
       if (!finalized) {
         if (!(await tosCard.getByTestId("library-sound-with_ad").isDisabled())) throw new Error("+AD should be off until the project is finalized");
         await tosCard.getByTestId("library-sound-not-ready").waitFor({ timeout: 10_000 });
@@ -474,6 +473,20 @@ async function run() {
         if (!(await tosCard.locator("video").evaluate((v) => v.muted))) throw new Error("AD only should mute the video's own sound");
         await tosCard.getByTestId("library-sound-original").click();
         if (await tosCard.locator("video").evaluate((v) => v.muted)) throw new Error("Original should play the video's own sound");
+        // AD only's Subtitles switch picks AD only and shows the descriptions, split to follow the voice.
+        await tosCard.getByTestId("library-subtitles-ad_only").click();
+        const src = await tosCard.locator("video track").getAttribute("src");
+        if (!/mode=ad\b/.test(src)) throw new Error("AD only's subtitles should be the descriptions: " + src);
+        if (!(await tosCard.locator("video").evaluate((v) => v.muted))) throw new Error("AD only's Subtitles switch should pick AD only");
+        try {
+          const vtt = await page.evaluate(async (u) => (await fetch(u)).text(), src);
+          const m = /(\d\d):(\d\d):(\d\d)\.(\d{3}) -->/.exec(vtt);
+          const at = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4]) / 1000 + 0.3;
+          await tosCard.locator("video").evaluate(async (v, t) => { v.currentTime = t; await new Promise((r) => setTimeout(r, 1500)); }, at);
+          await feature(tosCard.locator("video"), "library-captions-ad-only.png");
+          await tosCard.locator("video").evaluate((v) => { v.currentTime = 0; });
+        } catch (e) { log("no close-up", "library-captions", e.message); }
+        await tosCard.getByTestId("library-subtitles-ad_only").click();
         await tosCard.getByTestId("library-sound-with_ad").click();
         await feature(tosCard.getByTestId("library-sound").locator("xpath=.."), "library-sound-choice.png");
         await tosCard.getByTestId("library-mixer-toggle").click();

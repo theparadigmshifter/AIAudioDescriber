@@ -5,7 +5,7 @@ import request from "supertest";
 import { scriptRouter } from "../routes/script";
 import { storage } from "../storage";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
-import { captionCues, cueAt, buildCaptionsVtt, adCaptionEndMs } from "@shared/captions";
+import { captionCues, cueAt, buildCaptionsVtt, adCaptionEndMs, readable } from "@shared/captions";
 
 function app() {
   const a = express();
@@ -82,5 +82,22 @@ describe("captions route", () => {
     // The editor gets the same voice length, so its captions match.
     const script = await app().get(`/api/script/${f.id}`);
     expect(script.body.segments.find((s: any) => s.id === slot.id).voiceMs).toBe(1500);
+  });
+});
+
+describe("long captions are split to follow the voice (owner, Dec 7, 2026)", () => {
+  const long = "Among jagged ice spires, a bald figure in dark furs moves through the mist. A young woman with short red hair, Sintel, looks up in alarm. A hand reaches toward her.";
+  test("a long description becomes readable pieces across its voice-over, every word kept", () => {
+    const cues = captionCues([{ startMs: 10_000, endMs: 60_000, type: "ad", description: long, voiceMs: 12_000 }], "ad");
+    expect(cues.length).toBeGreaterThan(2);
+    expect(cues[0].startMs).toBe(10_000);
+    expect(cues[cues.length - 1].endMs).toBe(22_000); // ends with the voice, not the slot
+    expect(cues.every((c) => c.text.startsWith("[") && c.text.endsWith("]") && c.text.length <= 2 + 85)).toBe(true);
+    expect(cues.map((c) => c.text.slice(1, -1)).join(" ")).toBe(long);
+    for (let i = 1; i < cues.length; i++) expect(cues[i].startMs).toBe(cues[i - 1].endMs);
+  });
+  test("short captions stay as they are", () => {
+    const c = { startMs: 0, endMs: 2000, kind: "dialogue" as const, text: "Who's there?" };
+    expect(readable([c])).toEqual([c]);
   });
 });

@@ -105,6 +105,10 @@ Not a coder. Explain in plain language, flag decisions that are mine,
 and propose before making structural changes.
 
 ## Working style (from the owner)
+- Long replies after a long run (owner, Dec 7, 2026): group them into
+  collapsible sections (Done / Pending from you / Needs attention), short
+  lines with ✅ / ⏳ / ⚠️, and ask the owner's decisions as clickable choices
+  (AskUserQuestion) instead of in the text.
 - New tech, tools, APIs, coding or media tools: do a brief web search first
   for "things we both might not know", and fold the findings into the answer.
 - For tools not already connected, prefer free tiers, free or open-source

@@ -16,20 +16,24 @@
 import { useUnlockOnTap } from "@/lib/voice-player";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Info, Loader2, SlidersHorizontal } from "lucide-react";
+import { Captions, Info, Loader2, SlidersHorizontal } from "lucide-react";
+import type { CaptionMode } from "@shared/captions";
 import { t as tx } from "@/i18n";
 import { soundGains, type SoundMode } from "./stem-player-math";
 import { StemPlayer } from "./stem-player";
 
 const MAX_DRIFT_S = 0.15;
 const STORE = "narratecue-library-sound";
+/** The subtitles each sound shows (owner, Dec 7, 2026). */
+const SUBTITLES_OF: Record<SoundMode, CaptionMode> = { original: "dialogue", with_ad: "all", ad_only: "ad" };
+type SubsOn = Partial<Record<SoundMode, boolean>>;
 
 interface AdInfo {
   built: boolean; builtAt?: string; cues?: { startMs: number; endMs: number }[];
   finalized?: boolean; ready?: boolean; building?: boolean; buildFailed?: boolean;
 }
 
-export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: RefObject<HTMLVideoElement> }) {
+export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number; videoRef: RefObject<HTMLVideoElement>; onCaptions?: (m: CaptionMode) => void }) {
   const info = useQuery<AdInfo>({
     queryKey: [`/api/script/${fileId}/ad-track/info`], staleTime: 60_000, retry: false,
     // While the track builds after Finalize, look again every few seconds.
@@ -44,7 +48,11 @@ export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: R
   const ad = info.data?.built && info.data.ready ? info.data : null;
   const synced = ad && !mixer; // the mixer plays the voice-over itself
 
+  const [subs, setSubs] = useState<SubsOn>(() => {
+    try { return JSON.parse(localStorage.getItem(`${STORE}-subs-${fileId}`) ?? "{}"); } catch { return {}; }
+  });
   useEffect(() => { localStorage.setItem(`${STORE}-${fileId}`, mode); }, [fileId, mode]);
+  useEffect(() => { localStorage.setItem(`${STORE}-subs-${fileId}`, JSON.stringify(subs)); }, [fileId, subs]);
 
   useEffect(() => {
     const v = videoRef.current, a = audio.current;
@@ -95,6 +103,12 @@ export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: R
   const failed = !!info.data?.buildFailed;
   const locked = (id: SoundMode) => id !== "original" && !ad;
   const shown: SoundMode = ad ? mode : "original";
+  useEffect(() => { onCaptions?.(subs[shown] ? SUBTITLES_OF[shown] : "off"); }, [onCaptions, subs, shown]);
+  // A Subtitles switch picks its sound too, so what is read matches what is heard.
+  const toggleSubs = (id: SoundMode) => {
+    if (shown !== id) { choose(id); setSubs((s) => ({ ...s, [id]: true })); }
+    else setSubs((s) => ({ ...s, [id]: !s[id] }));
+  };
   return (
     <div className="px-3 pt-2">
       {!mixer && (
@@ -115,6 +129,28 @@ export function LibrarySound({ fileId, videoRef }: { fileId: number; videoRef: R
               {o.label}
             </button>
           ))}
+        </div>
+      )}
+      {!mixer && (
+        <div className="mt-1 grid grid-cols-3 gap-1 px-1" data-testid="library-subtitles">
+          {options.map((o) => {
+            const on = shown === o.id && !!subs[o.id];
+            return (
+              <button
+                key={o.id}
+                type="button"
+                aria-pressed={on}
+                disabled={locked(o.id)}
+                title={locked(o.id) ? tx("The AD track isn't ready yet") : tx("Subtitles for {{sound}}", { sound: o.label })}
+                data-testid={`library-subtitles-${o.id}`}
+                onClick={() => toggleSubs(o.id)}
+                className={`inline-flex min-h-8 items-center justify-center gap-1 rounded border px-1 text-xs transition-colors ${on ? "border-brand-night bg-brand-night/10 font-semibold text-brand-night" : locked(o.id) ? "cursor-not-allowed border-transparent text-gray-300" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}
+              >
+                <Captions className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{on ? tx("Subtitles on") : tx("Subtitles off")}</span>
+              </button>
+            );
+          })}
         </div>
       )}
       {!ad && !info.isLoading && (
