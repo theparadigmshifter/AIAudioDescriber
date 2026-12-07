@@ -159,7 +159,8 @@ into the repo).
   the five-line report, done, details, sources, trivia last. Chat holds only
   (owner, Dec 7, 2026): `> **👉 YOUR NEXT STEP**` (1-2 lines), a warning only
   if urgent, and "📄 Cards updated" with the page link. No report or detail in
-  chat. Short replies: chat only. Ask the owner's decisions as clickable
+  chat. Short replies, live back-and-forth and quick choices stay in chat:
+  whatever is faster and keeps the flow (owner, Dec 7, 2026). Ask the owner's decisions as clickable
   choices (AskUserQuestion).
 - New tech, tools, APIs, coding or media tools: do a brief web search first
   for "things we both might not know", and fold the findings into the answer.
