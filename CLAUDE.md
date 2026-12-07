@@ -151,7 +151,7 @@ into the repo).
   cost · what's next · what needs the owner's call · risk. Put a price next
   to every option offered, in words ("free", "no cost to you", "about $5"),
   never a bare "$0".
-- Long replies go on the private artifact page "Claude replies"
+- Long replies go on the private artifact page "NarrateCue PM" (was "Claude replies")
   (50b7ed44-2f1d-4e54-82d2-e802e42cd22d): the five-line report, done,
   details, sources, trivia last. Chat holds only `> **👉 YOUR NEXT STEP**`
   (1-2 lines), a warning only if urgent, and "📄 Cards updated" with the
