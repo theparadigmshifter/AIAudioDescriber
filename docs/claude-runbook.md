@@ -20,6 +20,7 @@ Read the section you need; CLAUDE.md keeps only the rules. (Owner, Dec 7, 2026.)
 
 ## Owner's Google Drive folders
 - "Claude Chat docs" (`1G_IyYjmH_kerNrWEtviIyK6dQ8Q-U5wY`): the localization reference docs (client details inside stay out of the repo, app and agent).
+- "Colab" (`11ayjIcLNSZuiAF8yEcG6lpBuY8wOLkIp`, under "AI Audio Describer"): where the owner saves every zip downloaded from Colab (Qwen voice renders, etc.). Look here when the owner says a render is up; download with the Drive connector. Voice files stay private (session scratch only, never the repo).
 - "Sales" (`1_4e0ydVZ17H7iUNMGj37bSovX-x5-wxb`): sales assets on PC and Mac, private plans (funding plan, teaser decks, invitation pages).
 
 ## Owner's machines
