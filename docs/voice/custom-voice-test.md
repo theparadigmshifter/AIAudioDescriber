@@ -21,7 +21,7 @@
 6. **Step 2 (roadmap, later; owner, Dec 7, 2026):** if the likeness is weak, Qwen3-TTS on a free Google Colab graphics card (a ready-to-run notebook; the owner uploads the recordings). Not on the office Mac (owner: it isn't used for this project), not on the owner's PC (its Radeon RX 580 isn't supported by these tools).
 
 ## How the recordings are used (checked in the tuner's docs, Dec 7, 2026)
-- **No set text:** any clean speech works. The scripts below are suggestions; the owner may write or improvise his own.
+- **No set text:** any clean speech works. The scripts below are suggestions; the owner may write or improvise their own.
 - **Only the first 30 seconds count** (the tuner reads the first 30 s of a file). So: the **consent sentence goes in its own file**, and each voice sample is 15–30 s.
 - **The pack copies the delivery, not just the voice:** read dramatically and every AD line comes out dramatic. AD (Netflix guide) wants clear, calm, unobtrusive narration for most work. So record **one sample per tone** and keep them as separate packs to pick from per project: (1) neutral AD narrator, (2) warm host (podcast intros), (3) expressive or spooky storyteller (Described Classics horror). Each in English and in Spanish: 6 short samples.
 - **More samples don't train step 1:** the tuner makes a pack from one clip in one pass. Several clips help only by letting us pick the best take.
