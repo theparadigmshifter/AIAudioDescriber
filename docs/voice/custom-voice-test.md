@@ -60,3 +60,20 @@ Tips (all): record the consent sentence as its own file first, then each tone as
 - ES: "La casa está en silencio. Demasiado silencio. Arriba, cruje una tabla del piso. Ella contiene la respiración. La manija gira… despacio. Y la puerta se abre hacia la oscuridad."
 
 Consent file (its own recording, once per language): the consent sentence from the scripts above.
+
+## Results
+
+### First test (Dec 7, 2026)
+- **Inputs:** two owner recordings, one in English and one in Spanish (WAV, 48 kHz, 24-bit, mono, 50–56 s each). They are kept in the private Drive folder only. The tuner used the first 30 s of each.
+- **Renders:**
+  - One pack per recording.
+  - The same neutral AD lines in English and Spanish.
+  - Renderer: Kokoro (kokoro-onnx), on this session's computer.
+- **Owner's verdict:** clips where each pack reads its own language: **3 of 5, "in my direction"**. That matches the tool's own claim of about one-third of the speaker's identity.
+- **Setup notes:**
+  - Use the plain Hugging Face download: set `HF_HUB_DISABLE_XET=1`, because the newer download server is blocked here.
+  - Spanish renders need the Python or ONNX version of Kokoro; `kokoro-js` speaks English only.
+- **Next:**
+  1. Write the integration plan on paper (step 5).
+  2. Optional: a calm, plain 20–30 s take per tone for fairer packs.
+  3. For a close likeness, step 2 (Qwen3-TTS on Colab), when the owner chooses.
