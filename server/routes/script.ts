@@ -7,7 +7,10 @@ import { inS3 } from "../services/media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
 import { currentTakeOf, reusableTake, trackTakeOf } from "../services/take-audio";
-import { buildCaptionsVtt, captionCues, CAPTION_MODES, type CaptionMode } from "@shared/captions";
+import { buildCaptionsVtt, captionCues, CAPTION_MODES, type CaptionMode, type CaptionLine } from "@shared/captions";
+import { NETFLIX_EN, SUBTITLE_PROFILES, buildSubtitleSrt, shapeSubtitles, type Audience } from "@shared/subtitle-spec";
+import { asTimeBasis, exportClock, frameRateInfo } from "@shared/timecode";
+import type { ScriptSegment } from "@shared/schema";
 import { applyPronunciations } from "@shared/pronunciation";
 import { scoreScript } from "../services/line-score";
 
@@ -38,18 +41,54 @@ router.get("/script/:fileId/captions.vtt", async (req, res) => {
     const file = await storage.getFile(fileId);
     const rows = file ? await getOrCreateScript(fileId) : null;
     if (!file || rows === null) return res.status(404).json({ error: "File not found" });
-    const takesBySegment = new Map<number, VoiceTake[]>();
-    for (const t of await storage.listFileTakes(fileId)) {
-      takesBySegment.set(t.segmentId, [...(takesBySegment.get(t.segmentId) ?? []), t]); // newest first
-    }
-    const cues = captionCues(rows.map((r) => ({
-      startMs: r.startMs, endMs: r.endMs, type: r.type, text: r.originalText, description: r.description,
-      voiceMs: r.type === "ad" ? trackTakeOf(r, takesBySegment.get(r.id) ?? [])?.durationMs ?? null : null,
-    })), mode);
+    const cues = captionCues(await captionLines(fileId, rows), mode);
     res.type("text/vtt").set("Cache-Control", "no-store").send(buildCaptionsVtt(cues));
   } catch (error) {
     console.error("Captions error:", error);
     res.status(500).json({ error: "Could not make the captions" });
+  }
+});
+
+/** Script rows as caption lines, descriptions with the length of the voice-over the AD track plays. */
+async function captionLines(fileId: number, rows: ScriptSegment[]): Promise<CaptionLine[]> {
+  const takesBySegment = new Map<number, VoiceTake[]>();
+  for (const t of await storage.listFileTakes(fileId)) {
+    takesBySegment.set(t.segmentId, [...(takesBySegment.get(t.segmentId) ?? []), t]); // newest first
+  }
+  return rows.map((r) => ({
+    startMs: r.startMs, endMs: r.endMs, type: r.type, text: r.originalText, description: r.description,
+    voiceMs: r.type === "ad" ? trackTakeOf(r, takesBySegment.get(r.id) ?? [])?.durationMs ?? null : null,
+  }));
+}
+
+/**
+ * Subtitles shaped to a delivery spec (owner, Dec 6, 2026: Netflix English
+ * first). profile=netflix-en, mode=dialogue | all (dialogue + AD), audience=
+ * adult | children, basis=project | zero. Answers the SRT and what still
+ * breaks the spec; words are never changed, only line breaks and timing.
+ * A working export: nothing is stored.
+ */
+router.get("/script/:fileId/subtitles", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const profile = SUBTITLE_PROFILES.find((p) => p.id === String(req.query.profile ?? NETFLIX_EN.id));
+    if (!profile) return res.status(400).json({ error: `Use profile ${SUBTITLE_PROFILES.map((p) => `"${p.id}"`).join(", ")}.` });
+    const mode = String(req.query.mode ?? "dialogue") as CaptionMode;
+    if (mode !== "dialogue" && mode !== "all") return res.status(400).json({ error: 'Use mode "dialogue" or "all".' });
+    const audience: Audience = req.query.audience === "children" ? "children" : "adult";
+    const file = await storage.getFile(fileId);
+    const rows = file ? await getOrCreateScript(fileId) : null;
+    if (!file || rows === null) return res.status(404).json({ error: "File not found" });
+    const cues = captionCues(await captionLines(fileId, rows), mode);
+    const fps = frameRateInfo(file.frameRate)?.fps ?? null;
+    const { subtitles, issues } = shapeSubtitles(cues.map((c) => ({ startMs: c.startMs, endMs: c.endMs, text: c.text })), profile, { fps, audience });
+    res.set("Cache-Control", "no-store").json({
+      profile: profile.id, audience, mode, fps, count: subtitles.length, issues,
+      content: buildSubtitleSrt(subtitles, exportClock(file, asTimeBasis(req.query.basis))),
+    });
+  } catch (error) {
+    console.error("Subtitles error:", error);
+    res.status(500).json({ error: "Could not make the subtitles" });
   }
 });
 

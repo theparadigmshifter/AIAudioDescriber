@@ -65,6 +65,7 @@ import { showTime, useClockView } from "@/lib/clock";
 import { TimecodePanel } from "@/components/timecode-panel";
 import { LineTiming } from "@/components/line-timing";
 import { DescribedAudioDialog } from "@/components/described-audio-dialog";
+import { SubtitleExportDialog } from "@/components/subtitle-export-dialog";
 import { FinalExportDialog } from "@/components/final-export-dialog";
 import { FinalizeButton } from "@/components/finalize-button";
 import { loadVoice, unlockMedia, unlockVoice, playVoice } from "@/lib/voice-player";
@@ -191,6 +192,7 @@ function EditorScreen() {
   /** Description lines whose timing fields are open. */
   const [timingOpen, setTimingOpen] = useState<Set<string>>(new Set());
   const [describedOpen, setDescribedOpen] = useState(false);
+  const [subtitlesOpen, setSubtitlesOpen] = useState(false);
   const [finalOpen, setFinalOpen] = useState(false);
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
   const [drafting, setDrafting] = useState(false);
@@ -1091,6 +1093,7 @@ function EditorScreen() {
                     <DropdownMenuLabel className="text-xs font-normal text-gray-500">{tx("Working exports (named DRAFT; for delivery use Final export)")}</DropdownMenuLabel>
                     <DropdownMenuItem onSelect={() => exportScript('srt')}>{tx("SRT (descriptions only)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('srt-full')}>{tx("SRT (with dialogue)")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSubtitlesOpen(true)}>{tx("Subtitles to Netflix rules (SRT)…")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('vtt')}>{tx("WebVTT descriptions (for web players, always from zero)")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => exportScript('json')}>{tx("JSON")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={downloadVoiceOver} disabled={buildingVo}>
@@ -1102,6 +1105,7 @@ function EditorScreen() {
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <DescribedAudioDialog fileId={fileId} open={describedOpen} onOpenChange={setDescribedOpen} />
+                <SubtitleExportDialog fileId={fileId} fileName={scriptData?.fileName ?? ""} basis={basis} open={subtitlesOpen} onOpenChange={setSubtitlesOpen} />
                 <FinalExportDialog
                   fileId={fileId}
                   open={finalOpen}
