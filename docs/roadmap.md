@@ -1472,6 +1472,24 @@ Separate from translating descriptions: this is the app's own buttons and messag
 - **Who translates:** an AI first draft, then a fluent person checks it before release. The owner reviews Spanish.
 - **Owner's decisions:** which languages after Spanish; whether the marketing home page and the app share one switch.
 
+## Tidy-up and file naming (owner asked, Dec 7, 2026)
+
+Naming rule for internal files (Drive, Colab, renders, decks): `nc_<area>_<topic>_<yyyy-mm-dd>[_v2][_PRIVATE].<ext>`,
+lowercase, hyphens, no spaces. Areas: sales, legal, colab, voice, demo, specs, marketing, ops, archive.
+Code keeps its own conventions; repo docs use `docs/<area>/<yyyy-mm-dd>-<topic>.md`.
+
+Drive layout under "AI Audio Describer": Sales, Legal (private), Colab, Voice (private), Demo, Specs,
+Claude Chat docs (only what Claude reads), Archive (the Replit-era copy stays whole: it is 2025 evidence).
+The file-by-file checklist is the private Drive doc "NarrateCue tidy-up checklist (PRIVATE)" (names stay out of the repo).
+The Drive connector can't move or trash files it didn't create, so the owner does the Drive moves; Claude does the repo.
+
+- T0 (urgent, owner, $0): deactivate the old Replit-era AWS key whose file is in `attached_assets/` (done when the key is inactive).
+- T1 (Claude, one PR, owner's yes: structural): remove `attached_assets/` and `replit.md`; dedupe `docs/marketing/`
+  (task file + result pairs), move research into `docs/research/`; move employer, raise and partnership docs out of the
+  repo into private Drive; one git-ignored `scratch/` folder; add the naming rule to the runbook and CLAUDE.md.
+- T2 (owner, ~15 min): Drive moves and deletions from the checklist.
+- T3 (ongoing): new files follow the rule; Colab zips land in Drive "Colab".
+
 ## Things to verify before relying on them
 
 Several numbers above come from vendor pages or secondary sources: OpenAI
