@@ -27,6 +27,9 @@ import { programEnd, StoppedError, TrackError, type LineHooks } from "./vo-lines
 import { filmChapters, ffMetadata, type Chapter } from "@shared/podcast-chapters";
 import { cacheDir } from "./cache-dir";
 import { keep, keepJson, keptJson, restore, type KeptName } from "./kept-files";
+import { captionLines } from "./take-audio";
+import { adCaptionEndMs, captionCues } from "@shared/captions";
+import { buildShortAss, pickShorts, SHORT_HEIGHT, SHORT_WIDTH } from "@shared/shorts";
 
 const DIR = cacheDir("narratecue-pack");
 const dirOf = (fileId: number) => path.join(DIR, String(fileId));
@@ -35,10 +38,16 @@ const infoPath = (fileId: number) => path.join(dirOf(fileId), "info.json");
 export const PACK_PAUSE_MS = 800;
 /** Intro and outro limit, in characters (a short spoken paragraph). */
 export const PACK_TEXT_MAX = 600;
+/** Steps after the described mix: film, intro/outro, podcast, shorts. */
+const STEPS = 4;
 
-export type PackPart = "film" | "podcast";
-const partPath = (fileId: number, part: PackPart) => path.join(dirOf(fileId), part === "film" ? "film.mp4" : "podcast.mp3");
-export const packKeptName = (part: PackPart): KeptName => (part === "film" ? "pack-film.mp4" : "pack-podcast.mp3");
+export const SHORT_PARTS = ["short-1", "short-2", "short-3"] as const;
+export type ShortPart = (typeof SHORT_PARTS)[number];
+export type PackPart = "film" | "podcast" | ShortPart;
+const partPath = (fileId: number, part: PackPart) =>
+  path.join(dirOf(fileId), part === "film" ? "film.mp4" : part === "podcast" ? "podcast.mp3" : `${part}.mp4`);
+export const packKeptName = (part: PackPart): KeptName =>
+  part === "film" ? "pack-film.mp4" : part === "podcast" ? "pack-podcast.mp3" : (`pack-${part}.mp4` as KeptName);
 
 /** A pack file on disk, brought back from the kept copy when needed. */
 export async function packFile(fileId: number, part: PackPart): Promise<string | null> {
@@ -59,6 +68,8 @@ export interface PublishPackInfo {
   chapters: Chapter[];
   intro: boolean;
   outro: boolean;
+  /** Vertical clips (absent in packs made before Shorts). */
+  shorts?: { startMs: number; endMs: number; bytes: number }[];
 }
 
 /** The pack's record: the disk copy, else the kept one (after a release). */
@@ -136,6 +147,38 @@ export async function buildPodcast(parts: { intro: string | null; mix: string; o
 }
 
 /** Builds the pack. Progress: the described audio's steps when it must be made, then 3 steps. */
+/**
+ * One vertical short: the whole picture in the middle of a blurred copy of
+ * itself (owner's choice), 720×1280, the described mix, and the subtitles
+ * burned in. Only the picture and the mix; no chapters or tags.
+ */
+export async function renderShort(video: string, mixWav: string, clip: { startMs: number; endMs: number }, ass: string, out: string): Promise<void> {
+  const assPath = `${out}.ass`;
+  fs.writeFileSync(assPath, ass);
+  const ss = (clip.startMs / 1000).toFixed(3), t = ((clip.endMs - clip.startMs) / 1000).toFixed(3);
+  // The ass filter reads a path inside the filter text: escape what the filter syntax treats as special.
+  const assArg = assPath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+  const graph = [
+    `[0:v]split[a][b]`,
+    `[a]scale=${SHORT_WIDTH}:${SHORT_HEIGHT}:force_original_aspect_ratio=increase,crop=${SHORT_WIDTH}:${SHORT_HEIGHT},boxblur=20:2,eq=brightness=-0.12[bg]`,
+    `[b]scale=${SHORT_WIDTH}:-2[fg]`,
+    `[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,ass=${assArg}[v]`,
+  ].join(";");
+  try {
+    await ffmpeg(["-ss", ss, "-t", t, "-i", video, "-ss", ss, "-t", t, "-i", mixWav,
+      "-filter_complex", graph, "-map", "[v]", "-map", "1:a:0", "-map_chapters", "-1", "-map_metadata", "-1",
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-r", "30",
+      "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-shortest", out]);
+  } finally {
+    fs.rmSync(assPath, { force: true });
+  }
+  // FFmpeg can finish "successfully" with an empty file (e.g. no sound in range): never keep one.
+  if (!fs.existsSync(out) || fs.statSync(out).size < 10_000) {
+    fs.rmSync(out, { force: true });
+    throw new TrackError("A short came out empty. Make the publish pack again; if it repeats, tell us.");
+  }
+}
+
 export async function buildPublishPack(fileId: number, userId: number | null, input: PackInput, hooks: LineHooks = {}, now = new Date()): Promise<PublishPackInfo> {
   const opts = packInput(input);
   const file = await storage.getFile(fileId);
@@ -147,14 +190,14 @@ export async function buildPublishPack(fileId: number, userId: number | null, in
   // 1. The described mix, as the script is now.
   const audioKey = audioFingerprint(rows);
   if ((await describedAudioInfo(fileId))?.audioKey !== audioKey || !(await describedFile(fileId, "wav"))) {
-    await buildDescribedAudio(fileId, userId, { shouldStop: hooks.shouldStop, onLine: (d, t) => hooks.onLine?.(d, t + 3) }, now);
+    await buildDescribedAudio(fileId, userId, { shouldStop: hooks.shouldStop, onLine: (d, t) => hooks.onLine?.(d, t + STEPS) }, now);
     rows = (await getOrCreateScript(fileId)) ?? rows;
   }
   const mix = await describedFile(fileId, "wav");
   if (!mix) throw new TrackError("The described audio could not be made.");
   const step = async (n: number) => {
     if (hooks.shouldStop?.()) throw new StoppedError("Stopped");
-    await hooks.onLine?.(n, 3);
+    await hooks.onLine?.(n, STEPS);
   };
   await step(0);
 
@@ -196,22 +239,38 @@ export async function buildPublishPack(fileId: number, userId: number | null, in
   await buildPodcast({ intro: intro?.path ?? null, mix, outro: outro?.path ?? null, silent: [intro, outro].filter((x) => x?.silent).map((x) => x!.path) }, meta, path.join(out, "podcast.mp3"));
   for (const f of [intro?.path, outro?.path, meta]) if (f) fs.rmSync(f, { force: true });
 
+  await step(3);
+
+  // 5. Shorts: up to 3 vertical clips with the most description.
+  const lines = await captionLines(fileId, rows);
+  const cues = captionCues(lines, "all");
+  const heardAd = lines.filter((l) => l.type === "ad" && l.description?.trim()).map((l) => ({ startMs: l.startMs, endMs: adCaptionEndMs(l) }));
+  const clips = pickShorts(heardAd, storedMoments(file.metadata)?.cutsMs ?? [], filmMs);
+  const shorts: NonNullable<PublishPackInfo["shorts"]> = [];
+  for (let i = 0; i < clips.length; i++) {
+    if (hooks.shouldStop?.()) throw new StoppedError("Stopped");
+    const p = partPath(fileId, SHORT_PARTS[i]);
+    await renderShort(media, mix, clips[i], buildShortAss(cues, clips[i], title), p);
+    shorts.push({ startMs: clips[i].startMs, endMs: clips[i].endMs, bytes: fs.statSync(p).size });
+  }
+
   const info: PublishPackInfo = {
     built: true, builtAt: now.toISOString(), audioKey, pictureCopied,
     filmBytes: fs.statSync(path.join(out, "film.mp4")).size,
     podcastBytes: fs.statSync(path.join(out, "podcast.mp3")).size,
     podcastMs: chapters.length ? chapters[chapters.length - 1].endMs : filmMs,
-    chapters, intro: !!intro, outro: !!outro,
+    chapters, intro: !!intro, outro: !!outro, shorts,
   };
   fs.writeFileSync(infoPath(fileId), JSON.stringify(info));
   // Kept past a release (the record last: it says both files are kept). A
   // failure only means the pack is made again after the next release.
   try {
-    for (const part of ["film", "podcast"] as const) await keep(fileId, packKeptName(part), partPath(fileId, part));
+    const parts: PackPart[] = ["film", "podcast", ...SHORT_PARTS.slice(0, shorts.length)];
+    for (const part of parts) await keep(fileId, packKeptName(part), partPath(fileId, part));
     await keepJson(fileId, "pack.json", info, infoPath(fileId));
   } catch (e) {
     console.error("[publish-pack] could not keep the pack:", e instanceof Error ? e.message : e);
   }
-  await step(3);
+  await step(4);
   return info;
 }

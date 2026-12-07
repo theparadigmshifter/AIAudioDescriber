@@ -49,6 +49,13 @@ AI audio description platform. See docs/migration-brief.md for full context.
   first. (GitHub's own auto-merge needs branch protection, which a private
   repository on the free plan doesn't have.)
 - After a merge, merge `origin/main` into the branch: no rebase, no force-push.
+- Live version check (owner, Dec 7, 2026): the home page shows "Build N ·
+  abc1234" (next to "Connected"; at the bottom on a phone). After each
+  merge, tell the owner the 7-character code of the merge commit
+  (`git rev-parse --short=7 origin/main`) so they can see when it's live
+  (about 10 minutes). Sync problems in the players: ask for a screenshot of
+  the `?sync=1` timing readout before changing code; the test browser can't
+  hear buffered sound, so the owner's device is the evidence.
 - What's new deck (owner, Dec 6, 2026): PRs with something visible add a
   section (batched, owner Dec 6, 2026: one combined section every 2-3 small
   PRs; a big PR still gets its own), newest first, to the deck "NarrateCue: what's new, update by
@@ -101,6 +108,12 @@ AI audio description platform. See docs/migration-brief.md for full context.
   diffs Claude sends after a secrets scan); never `.env` values or data.
   It audits after every 2-3 merged PRs; Claude checks each finding before
   fixing it. Setup: `docs/claude-runbook.md` (Code auditor).
+- Fallback order (owner, Dec 7, 2026): if an OpenAI job or call fails (out
+  of credits, an error, or a job that stops without its result), try Gemini
+  (free tier, `GEMINI_API_KEY`); if that fails too, Claude does it. Tell
+  the owner which one did the work and why (e.g. "OpenAI out of credits").
+  Gemini gets the same limits as the OpenAI agent: a public-safe brief
+  only, never testers' data, client media, keys, emails or the code.
 - Anything the owner can do by hand is welcome too, especially post-production
   (mixing, rendering voice-over takes, assembling video, uploads
   to Drive). Give clear step-by-step instructions and paste-ready text.

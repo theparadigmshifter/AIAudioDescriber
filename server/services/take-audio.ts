@@ -14,6 +14,7 @@ import path from "path";
 import { randomUUID } from "crypto";
 import { applyPronunciations } from "@shared/pronunciation";
 import type { ScriptSegment, VoiceTake } from "@shared/schema";
+import type { CaptionLine } from "@shared/captions";
 import { storage } from "../storage";
 import { deleteFile, downloadToFile, s3Configured, uploadFile } from "./s3";
 import { UPLOADS_DIR } from "./media-store";
@@ -168,4 +169,16 @@ export async function voiceTakes(fileId: number, userId: number | null, rows: Sc
     await hooks.onLine?.(i + 1, ad.length);
   }
   return made;
+}
+
+/** Script rows as caption lines, descriptions with the length of the voice-over the AD track plays. */
+export async function captionLines(fileId: number, rows: ScriptSegment[]): Promise<CaptionLine[]> {
+  const takesBySegment = new Map<number, VoiceTake[]>();
+  for (const t of await storage.listFileTakes(fileId)) {
+    takesBySegment.set(t.segmentId, [...(takesBySegment.get(t.segmentId) ?? []), t]); // newest first
+  }
+  return rows.map((r) => ({
+    startMs: r.startMs, endMs: r.endMs, type: r.type, text: r.originalText, description: r.description,
+    voiceMs: r.type === "ad" ? trackTakeOf(r, takesBySegment.get(r.id) ?? [])?.durationMs ?? null : null,
+  }));
 }

@@ -1230,11 +1230,13 @@ Goal: make NarrateCue something a studio or streamer's vendor team can approve f
 - **One-person company:** separate admin and daily accounts, protected audit records, and an independent reviewer for deletions and emergency access; confirm with TPN what it accepts.
 
 ### Described Classics by NarrateCue: a content engine that funds development (planned Dec 7, 2026, owner's idea; owner chose: roadmap + Phase 0 next, brand "Described Classics by NarrateCue")
+
+**First film (owner, Dec 7, 2026): *Nosferatu* (1922)**, the unrestored Internet Archive file (`nosferatu.-1922` / `Nosferatu.1922.mp4`, no sound). Sound: our narration, the intertitles read aloud, and public-domain or CC0 music recordings (each recording's licence checked). It replaces *Night of the Living Dead*, whose music isn't cleared. Shortlist and risks: `docs/marketing/2026-12-07-032-film-shortlist.md`. Before publishing: a lawyer confirms EU and UK status, and a private test upload checks for claims.
 Goal: revenue for development with almost no owner time, by making NarrateCue its own first customer. Public-domain films get audio description (English, later Spanish) and become several products each.
 - **Why not generic trend content:** YouTube's July 2026 policy update makes mass-produced, generic or repetitive content non-monetizable, judged per channel, whatever the tool (techcrunch.com/2026/07/20/youtube-clarifies-policies-around-ai-slop-and-upsetting-videos/, tubefilter.com/2026/07/13/youtube-inauthentic-content-monetization-policy-update/). Our original, human-reviewed AD script is the added value; every upload is also a live demo of the app.
 - **One film, several products:** full film with AD on YouTube; "Audio Movies" podcast episode (film sound + AD); 3 Shorts/Reels/TikToks ("what a blind viewer hears", chosen by the moments detector); Spanish version; later licensing of the described catalog (free streaming services, schools, libraries: through licensing teams, no open submission, per vitrina.ai/blog/fast-channel-strategy-content-owners-2026); digital products from generic know-how (AD-writing templates, subtitle cheat sheets); a newsletter drafted by the OpenAI marketing agent.
 - **Weekly pipeline:** pick a title (trends and anniversaries, vidIQ) → download from the Internet Archive with a public-domain check (copyright renewal; music and restorations checked separately; keep the source record to dispute false claims) → NarrateCue Auto drafts, Kokoro voices (ElevenLabs on hold), mix → **owner approves (about 10 minutes)**: nothing publishes without a person → package → scheduled publish → weekly numbers report.
-- **Phases:** 0. **Built Dec 7, 2026 (owner chose film + podcast; Shorts moved to the next PR):** "Publish pack" on finished projects (Library card and editor More exports): film with AD (MP4, picture copied), audio movie (MP3 with an optional spoken intro and outro, chapters every ~8 minutes on scene cuts, named after the first description), YouTube chapter list to copy; copy templates in docs/marketing/2026-12-07-030-described-classics-copy.md. Original plan for 0: (film with AD, podcast MP3 with chapters, 3 auto-cut shorts; useful to every user). 1. Four manual weeks, one film a week. 2. Automated weekly run and report. 3. Spanish channel, digital products, newsletter, licensing pitch at about 50 titles.
+- **Phases:** 0. **Built Dec 7, 2026 (owner chose film + podcast; Shorts moved to the next PR):** "Publish pack" on finished projects (Library card and editor More exports): film with AD (MP4, picture copied), audio movie (MP3 with an optional spoken intro and outro, chapters every ~8 minutes on scene cuts, named after the first description), YouTube chapter list to copy. **Shorts built Dec 7, 2026 (owner chose blurred fill, 720×1280):** 3 vertical clips of 30–60 s, starting and ending on scene cuts, picked for the most description, with the described sound and burned-in subtitles (title at the top, yellow descriptions, white dialogue); none for films under 30 s. Copy templates in docs/marketing/2026-12-07-030-described-classics-copy.md. Original plan for 0: (film with AD, podcast MP3 with chapters, 3 auto-cut shorts; useful to every user). 1. Four manual weeks, one film a week. 2. Automated weekly run and report. 3. Spanish channel, digital products, newsletter, licensing pitch at about 50 titles.
 - **Honest expectations:** about $0 in the first 3–6 months (YouTube Partner Program thresholds, from memory, to verify: 1,000 subscribers plus 4,000 watch hours, or 10M Shorts views in 90 days). Early value is marketing, a demo library and pitch proof; money later from licensing and sponsors. Costs: AI drafting per film (a few dollars, estimate) and storage.
 - **Guardrails:** only reviewed, good AD under the NarrateCue name; no trailers or modern clips; no testers' or clients' media, ever.
 - **Owner decisions (Dec 7, 2026):** first title *Night of the Living Dead* (1968), after the public-domain check (incl. its library music); voice stays Kokoro (ElevenLabs still undecided); domain email later, so startup-credit applications wait.
@@ -1249,6 +1251,19 @@ NarrateCue is the first product of a connected suite: NarrateCue → shared loca
 
 ### Planned: synthetic voice labelled in final files (owner, Dec 7, 2026; small)
 Final audio and video files say "synthetic voice" (and the voice used) in their metadata, so AI-made narration is identifiable downstream; working downloads stay named DRAFT. Fits the Final export and Publish pack.
+
+### Planned later: speed and sync testing (owner, Dec 7, 2026: "playback looks good, roadmap more testing for later")
+Where it stands:
+- PR 77: a speed change briefly pauses the narrator and restarts it in step.
+- PR 78: the timing readout (`?sync=1`).
+- The owner's test after PR 78: playback looks good.
+
+What to test later:
+- **Device matrix:** Chrome, Safari and Firefox on a computer; iPhone and Android. Speeds 0.5x to 2x. Changes made mid-line. Several minutes of play at each speed. A slow connection (phone network).
+- **Each run:** watch the `?sync=1` readout. The gap should stay under 0.15 s, and the "Corrections" count should stay near zero while playing steadily.
+- **Automated check:** a browser test (`e2e`) that plays the demo at 1x, 1.5x and 2x and fails if the narrator's gap goes over 0.15 s. The test browser has no real speakers, so it can't hear buffered sound: the device matrix stays a manual check.
+- **If drift comes back:** keep the narrator in step by nudging its speed slightly (e.g. ×1.02 for a moment) instead of jumping. That's the common practice; see `docs/research/2026-12-07-033-frame-rates-sync.md`.
+- **Linked:** the ingest engine's version matching (warn → fix with approval → fail with export steps), same research doc.
 
 ### Ideas parked (worth knowing, not worth building yet)
 
