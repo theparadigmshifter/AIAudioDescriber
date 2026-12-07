@@ -1221,6 +1221,36 @@ Plan to cover some development cost (mostly AI usage, hosting, voices) without g
   6. **Then:** the SAFE (and FAST advisor agreement) reviewed by the lawyer for a fixed fee; credits and grants that require a company (many do).
   - **Delegation:** the OpenAI agent compares LLC vs C-corp costs and steps for Florida (public info only); Claude reviews it; the owner files. Fees above are from memory: confirm them on the state site before filing.
 
+### Quick income streams: small builds that pay for themselves (planned Dec 7, 2026, owner's request; owner chose to plan 1, 2, 4, 5 and 6 first: service, public-sector pack, free subtitle tools, course + classroom)
+Goal: money for development from things we can build in days, that cost little to run, and that use what NarrateCue already does. Adds to "Funding the independent run" (grants, credits, pre-sales) and "Described Classics". All money figures are **projected**, from the formula shown, not results. Prices marked *(to verify)* are from memory.
+
+| # | Idea | Build (Claude) | Run cost | Owner time | Price (to test) | Projected per month: conservative · base · best |
+|---|---|---|---|---|---|---|
+| 1 | **Done-for-you AD service:** you sell finished AD (English + Spanish) to indie filmmakers, festival entries and YouTubers; the app drafts, you review and mix | $0: a one-page offer + sample reels from the demos | AI ~$0.10–0.40 per minute *(estimate)* | High: review takes about 1–2× the film's length | $15–25 per finished minute *(human AD is often quoted higher; to verify)* | jobs × minutes × price: 2×10×$15 = **$300** · 4×15×$20 = **$1,200** · 8×20×$25 = **$4,000** |
+| 2 | **Public-sector compliance pack:** fixed-price AD for cities, counties and community colleges. The US ADA Title II web rule (WCAG 2.1 AA, which includes audio description of prerecorded video) now applies from **Apr 26, 2027** (population 50,000+) and **Apr 26, 2028** (smaller), after the DOJ's Apr 2026 extension | 1–2 PRs: landing page + quote form; needs the Web & public-sector spec profile and a described-video (WebVTT description) export | Same as 1 | Medium: sales emails, quotes | $8–12 per minute with review, or a fixed library price | deals × library minutes × price: 1×60×$8 = **$480** · 2×120×$10 = **$2,400** · 3×300×$12 = **$10,800** (lumpy, slow procurement) |
+| 3 | **Self-serve credits:** creators pay as they go (Stripe Checkout), the AI drafts, they review in the app | 2–3 PRs: checkout, credit ledger, receipts; needs a company, terms and privacy page | Stripe ~2.9% + 30¢ *(to verify)*; AI cost per minute | Low | $1.50–3 per minute (AI-only tools charge $1–3, see Sales) | users × minutes × margin: 10×20×$1.20 = **$240** · 40×30×$1.20 = **$1,440** · 100×40×$1.50 = **$6,000** |
+| 4 | **Free subtitle tools** that bring visitors: subtitle speed fixer (25↔24 fps etc., from research 033), encoding and BOM fixer (our stress files), "Is my video accessible?" checklist. Run in the browser, so they cost us ~$0 | 1 PR each | ~$0 | Low | Free; tip jar or "batch Pro" $5 | Mostly leads for 1–3; money small: **$0–50 · $100 · $300** (to measure) |
+| 5 | **AD writing cheat sheet + mini-course:** generic, Netflix-guide-based know-how and practice clips from public-domain films, read by Kokoro | 1–2 days, mostly writing | Store fee ~10% *(to verify)* | Medium once, then low | $19–49 | sales × price: 5×$19 = **$95** · 20×$29 = **$580** · 60×$49 = **$2,940** |
+| 6 | **Classroom licence:** AD and translation programmes use NarrateCue for practice (ties in with the college volunteers) | 1 PR: class accounts and a teacher view | Hosting + AI per student | Medium: outreach | $300–1,000 per class per term | classes × price: 1×$300 = **$300/term** · 3×$500 · 6×$1,000 |
+
+**Suggested order (cheapest first, fastest to money):**
+1. **Now ($0):** 1, the service: first money and real feedback. Start with an offer page and 2–3 demo before/afters.
+2. **Next (1–2 PRs):** 4, the free tools, for visitors and leads. Then 2, the public-sector pack, timed to the 2027 deadline.
+3. **When there's a company:** 3, self-serve credits (payments).
+4. **Alongside:** 5, the course; 6, the classroom licence; then Described Classics as it grows.
+
+**Owner's decisions:**
+- Which streams to start.
+- Service and payments need the company form ("Funding the independent run": LLC first). Payments are a money decision.
+- ⚠️ Ideas 1 and 2 sell AD work directly. Check them against your CaptionLabs relationship and any non-compete before offering them (the ElevenLabs hold has the same open question).
+- Never use client names, rates or CaptionLabs methods in any of this.
+
+**Shared-core candidates:**
+- The subtitle tools (4) are the start of the localization suite's subtitle core.
+- The compliance pack (2) uses the spec-profile engine.
+
+**Source:** [Federal Register, Apr 20, 2026: Title II compliance dates extended](https://www.federalregister.gov/documents/2026/04/20/2026-07663/extension-of-compliance-dates-for-nondiscrimination-on-the-basis-of-disability-accessibility-of-web); [ada.gov Title II web rule](https://www.ada.gov/title-ii-web-rule/); [EDUCAUSE: deadlines extended to 2027–2028](https://er.educause.edu/articles/2026/6/doj-and-hhs-extend-web-accessibility-deadlines-to-2027-2028).
+
 ### TPN readiness: content-security certification for studio work (owner's request, Dec 6, 2026; research: docs/marketing/2026-12-06-025-tpn-readiness.md)
 Goal: make NarrateCue something a studio or streamer's vendor team can approve for pre-release media, through the Trusted Partner Network (MPA): register as a service provider offering software as a service, with an **application + cloud** assessment against the MPA Content Security Best Practices v5.3.2 and its AI supplement. Shields: **Blue** = self-assessment (free and private; public with paid membership), **Silver** = accredited assessor, valid two years, **Gold** = every finding fixed and verified. Membership $250/year (self-employed) or $1,000/year (up to $2M revenue); assessor and pen test quoted separately.
 - **T0 (weeks 1–2, software + notes):** MFA for admin, shorter presigned links, a per-project **"no AI upload"** switch (no drafting, Whisper or AI review calls; imported scripts, manual writing and the in-app voice still work), a content-flow map from upload to deletion, the vendor list.

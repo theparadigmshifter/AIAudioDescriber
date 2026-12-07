@@ -6,7 +6,7 @@ interface VersionInfo { version: string; build: { number: string; sha: string } 
 
 /**
  * Which release this page came from, for a quick eye check after a merge
- * (owner, Dec 7, 2026): "Update 81", the number of the pull request that
+ * (owner, Dec 7, 2026): "Update 82", the number of the pull request that
  * released it. The build counter and code stay in the tooltip for support.
  */
 export function BuildLabel({ className = "" }: { className?: string }) {
