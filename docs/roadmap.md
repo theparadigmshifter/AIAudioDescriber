@@ -1317,6 +1317,38 @@ Goal: revenue for development with almost no owner time, by making NarrateCue it
 ### Suite direction (owner, Dec 7, 2026)
 NarrateCue is the first product of a connected suite: NarrateCue → shared localization core (delivery-rules engine, timecode, glossaries, audio QC) → subtitles and translation → dubbing → a localization DAW (web + desktop). Products share real foundations, not one giant app; each PR notes what could become shared.
 
+### Beat the field: one connected chain, built in modules (planned Dec 7, 2026, owner's request)
+**Angle (owner):** fully automated rivals (e.g. Seen Aloud, LEXI AD by Ai-Media, Subly) take **one finished video** and return a description. NarrateCue takes **what a client actually sends** (several files, odd frame rates, a Premiere timeline) and returns **every master they need**. Studio vendors (3Play Media) already post finished work back to video platforms (Kaltura, Brightcove, Wistia): that's parity we need, not an edge.
+
+**Rule: modular, and everything is connected.** Each module does one job and reads and writes the same project record (assets, timeline in ms, timecode and frame rate, spec profile, jobs). Modules never call around it, so any new module (subtitles, dubbing, the DAW) plugs into all the others for free. Each module is also reachable through the API, so a Premiere panel, the employer's website or a platform connector are just other front doors.
+
+```
+Ingest ─▶ Project record ◀─▶ Rules engine (spec profiles, QC)
+             │   ▲
+             ▼   │
+   Writer ─▶ Voice ─▶ Mix ─▶ Conform (frame rates, versions)
+                                │
+        Exports ◀───────────────┼──────────▶ API + webhooks
+           │                    │                 │
+   Edit-suite bridge     Platform post-back   Employer site, panels
+```
+
+| # | Module | What it does | Beats / matches | League categories it lifts | Builds on |
+|---|---|---|---|---|---|
+| E1 | **Ingest engine** | One drop of a client's whole package: videos, captions, scripts, Premiere transcripts, EDL/XML. Roles found by content, versions matched by timecode and words, problems shown with a fix to approve. | Beats single-file tools | Files, Review | One-drop P1a/P1b, Intelligent ingest, Cloud storage connections |
+| E2 | **Conform engine** | Reads the real frame rate (23.976, 24, 25, 29.97 DF/NDF, 50, 59.94); converts AD timing between them (pulldown, PAL 4% speed-up with pitch-corrected voice); one script → every territory master; warns when a cut changed. | Beats everyone listed | Files, Rules | Project timecode (built), Cut and version register, sync research (033) |
+| E3 | **Edit-suite bridge** | OTIO and EDL marker exports first (no plugin), then a Premiere Pro panel (UXP: send in/out and timecode, bring back markers and the AD voice-over track), then Resolve. | Beats self-serve tools; editors stay in their tool | Files, Review | Edit-suite plugins section, E4 |
+| E4 | **API + webhooks** | Per-client keys, create project, private upload, status, deliverables, "job done" notices, audit log. | Matches studio vendors | Security, Proof | Employer integration Phase 1 |
+| E5 | **Platform post-back** | Finished AD published back to YouTube, Vimeo, Kaltura, Brightcove, Wistia (as an extra audio track, a described version or a WebVTT description track, per platform). | Matches 3Play | Files | E4, Publish pack |
+| E6 | **Rules engine** (shared core) | Spec profiles, delivery QC, loudness, naming, Final export check: one engine for AD, subtitles and dubbing. | Beats everyone listed | Rules, Security | Localization suite, Spec profiles |
+| E7 | **Voice and language** | Spanish AD voice, custom voice, extended AD (pause the picture), voice labelled synthetic. | Closes our biggest gap | Voice, Lang | Custom voice, Phase 3 |
+| E8 | **Trust layer** | Security step T0/T1, VPAT for the editor, blind and low-vision listener panel. | Needed to sell to studios and schools | Security, Proof | TPN readiness, Accessible editor |
+
+**Order (Claude's suggestion; owner decides):** E1 one-drop P1b plus frame-rate detection → E3 OTIO/EDL exports (cheap, visible) → E4 API keys and webhooks (unlocks the panel, the employer's website and post-back) → E2 conform to other frame rates → E3 Premiere panel → E5 post-back → E7 and E8 alongside. Each step adds a league-table snapshot on the replies page.
+**Rough effort:** E1–E4 about 6–8 PRs; E2 conform 2–3 PRs; the Premiere panel 2–3 PRs. Estimates until scoped.
+**Shared-core candidates:** E1, E2, E4 and E6 serve subtitles, dubbing and the DAW unchanged.
+**Watch list:** LEXI AD (Ai-Media), fully automated, claims drafting up to 75% faster than manual (ai-media.tv one-pager, 2026). Add to the league table once scored.
+
 ### Planned: synthetic voice labelled in final files (owner, Dec 7, 2026; small)
 Final audio and video files say "synthetic voice" (and the voice used) in their metadata, so AI-made narration is identifiable downstream; working downloads stay named DRAFT. Fits the Final export and Publish pack.
 
