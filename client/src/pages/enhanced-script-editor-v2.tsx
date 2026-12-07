@@ -65,6 +65,7 @@ import { showTime, useClockView } from "@/lib/clock";
 import { TimecodePanel } from "@/components/timecode-panel";
 import { LineTiming } from "@/components/line-timing";
 import { DescribedAudioDialog } from "@/components/described-audio-dialog";
+import { PublishPackDialog } from "@/components/publish-pack-dialog";
 import { SubtitleExportDialog } from "@/components/subtitle-export-dialog";
 import { FinalExportDialog } from "@/components/final-export-dialog";
 import { FinalizeButton } from "@/components/finalize-button";
@@ -192,6 +193,7 @@ function EditorScreen() {
   /** Description lines whose timing fields are open. */
   const [timingOpen, setTimingOpen] = useState<Set<string>>(new Set());
   const [describedOpen, setDescribedOpen] = useState(false);
+  const [packOpen, setPackOpen] = useState(false);
   const [subtitlesOpen, setSubtitlesOpen] = useState(false);
   const [finalOpen, setFinalOpen] = useState(false);
   const [selectedSegmentForCompliance, setSelectedSegmentForCompliance] = useState<ScriptSegment | null>(null);
@@ -1102,9 +1104,11 @@ function EditorScreen() {
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={() => setDescribedOpen(true)}>{tx("Described audio for YouTube…")}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={downloadAdTrack}>{tx("AD voice-over only (full-length WAV)")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setPackOpen(true)}>{tx("Publish pack (film + podcast)…")}</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <DescribedAudioDialog fileId={fileId} open={describedOpen} onOpenChange={setDescribedOpen} />
+                <PublishPackDialog fileId={fileId} title={(scriptData?.fileName ?? "").replace(/\.[^.]+$/, "")} open={packOpen} onOpenChange={setPackOpen} />
                 <SubtitleExportDialog fileId={fileId} fileName={scriptData?.fileName ?? ""} basis={basis} open={subtitlesOpen} onOpenChange={setSubtitlesOpen} />
                 <FinalExportDialog
                   fileId={fileId}

@@ -511,6 +511,25 @@ async function run() {
       await feature(page.getByTestId("library-filter"), "library-filter.png");
       await page.getByTestId("library-filter-all").click();
       if (done) await feature(card.locator("video").locator("xpath=../.."), "library-done-mark.png");
+      // Publish pack (Described Classics, Phase 0): only on finished projects; film + podcast with chapters.
+      if (done) {
+        await card.getByTestId("library-publish-pack").click();
+        const dlg = page.getByTestId("publish-pack-dialog");
+        await dlg.locator("#pack-intro").fill("You're listening to [TITLE], with audio description.");
+        await dlg.getByTestId("pack-make").click();
+        await dlg.getByTestId("publish-pack-ready").waitFor({ timeout: 180_000 });
+        const chapters = await dlg.getByTestId("pack-chapters").innerText();
+        if (!chapters.startsWith("0:00 ")) throw new Error(`YouTube chapters should start at 0:00: ${chapters}`);
+        for (const id of ["pack-film", "pack-podcast"]) {
+          const href = await dlg.getByTestId(id).getAttribute("href");
+          const r = await page.request.get(BASE + href);
+          if (r.status() !== 200) throw new Error(`${id} download: ${r.status()}`);
+          log("publish pack", id, r.headers()["content-disposition"], (await r.body()).length, "bytes");
+        }
+        log("publish pack chapters:", chapters.split("\n").length);
+        await feature(dlg, "publish-pack.png");
+        await page.keyboard.press("Escape");
+      } else if (await card.getByTestId("library-publish-pack").count()) throw new Error("Publish pack should wait for a finished project");
     }
     // Cast, then Auto, then the editor, in that order on the card.
     const order = await page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first().evaluate((card) =>
