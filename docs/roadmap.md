@@ -1264,6 +1264,13 @@ Goal: money for development from things we can build in days, that cost little t
 
 **Source:** [Federal Register, Apr 20, 2026: Title II compliance dates extended](https://www.federalregister.gov/documents/2026/04/20/2026-07663/extension-of-compliance-dates-for-nondiscrimination-on-the-basis-of-disability-accessibility-of-web); [ada.gov Title II web rule](https://www.ada.gov/title-ii-web-rule/); [EDUCAUSE: deadlines extended to 2027–2028](https://er.educause.edu/articles/2026/6/doj-and-hhs-extend-web-accessibility-deadlines-to-2027-2028).
 
+### Festival pack for indie filmmakers (idea notebook, Dec 7, 2026; owner: "roadmap it")
+A fixed-price pack sold before festival submission deadlines: described version, AD track and subtitles (English + Spanish). It's a packaged form of income stream 1 (the done-for-you AD service). A partner could sell it to film schools and festival programmers.
+- **F1 Check the need first:** which festivals ask for captions, and which for AD (assumption to verify before selling).
+- **F2 Mock landing pages (when agent credit is available):** the OpenAI agent drafts a few mock landing pages aimed at specific festivals' filmmakers (public-safe brief only; no client data). Claude reviews them; nothing is published without the owner's yes. Cost: a few dollars of agent credit; Gemini free tier as fallback.
+- **F3 Offer:** one price per runtime band, a sample from the demos, turnaround, and the deliverables each festival asks for.
+- Owner's decisions: price, and whether it conflicts with the employer relationship (same open question as income streams 1 and 2).
+
 ### Employer integration: if the 2-year contract is signed (planned Dec 7, 2026, owner's request; conditional)
 **Built only after a signed contract and written permission.** Nothing touches the employer's systems, data or website before then. The platform and everything built on its pipeline stay the owner's. The employer's data, clients and deliverables stay theirs. The contract says who owns integration code, and the licence is non-exclusive (see the employer pitch).
 
