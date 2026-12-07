@@ -47,7 +47,7 @@ describe("stem player", () => {
       transcript: [{ start: 0, end: 1, text: "Hi.", speaker: "A" }, { start: 6, end: 7, text: "Bye.", speaker: "B" }],
       metadata: { duration: 8 },
     } as any);
-    forgetStems(f.id);
+    await forgetStems(f.id);
     expect((await app().get(`/api/script/${f.id}/ad-track/info`)).body).toMatchObject({ built: false, finalized: false, ready: false });
     expect((await app().get(`/api/script/${f.id}/ad-track.wav`)).status).toBe(404);
 
@@ -76,7 +76,7 @@ describe("stem player", () => {
     expect(wav.status).toBe(200);
     const pcm = readPcm16Mono(wav.body as Buffer);
     expect(pcm.samples.length / pcm.sampleRate).toBeGreaterThanOrEqual(8);
-    forgetStems(f.id);
+    await forgetStems(f.id);
   });
 });
 

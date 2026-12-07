@@ -115,7 +115,7 @@ export async function editorReadiness(fileId: number, rows: ScriptSegment[]): Pr
   }
   const ad = rows.filter((r) => r.type === "ad" && r.description.trim());
   const unvoiced = ad.filter((r) => !currentTakeOf(r, bySegment.get(r.id) ?? [])).length;
-  const info = adTrackInfo(fileId);
+  const info = await adTrackInfo(fileId);
   const trackBuilt = info !== null;
   const trackCurrent = trackBuilt && info.audioKey === audioFingerprint(rows);
   return { ready: ad.length > 0 && unvoiced === 0 && trackCurrent, lines: ad.length, unvoiced, trackBuilt, trackCurrent };

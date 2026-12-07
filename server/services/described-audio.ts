@@ -18,13 +18,22 @@ import { localMediaPath } from "./media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { audioFingerprint } from "./final-check";
 import { cacheDir } from "./cache-dir";
+import { keep, keepJson, keptJson, restore } from "./kept-files";
 
 const DIR = cacheDir("narratecue-described");
 const dirOf = (fileId: number) => path.join(DIR, String(fileId));
-export const describedFile = (fileId: number, format: "wav" | "mp3"): string | null => {
-  const p = path.join(dirOf(fileId), `described.${format === "wav" ? "mix.wav" : "mp3"}`);
-  return fs.existsSync(p) ? p : null;
-};
+const filePath = (fileId: number, format: "wav" | "mp3") => path.join(dirOf(fileId), `described.${format === "wav" ? "mix.wav" : "mp3"}`);
+
+/**
+ * The described audio on disk. The MP3 is kept past a release and brought back
+ * when needed; the WAV (about 1 GB for a feature film) isn't kept (owner chose
+ * the lean option, Dec 7, 2026): after a release it is made again on request.
+ */
+export async function describedFile(fileId: number, format: "wav" | "mp3"): Promise<string | null> {
+  const p = filePath(fileId, format);
+  if (format === "wav") return fs.existsSync(p) ? p : null;
+  return (await restore(fileId, "described.mp3", p)) ? p : null;
+}
 const infoPath = (fileId: number) => path.join(dirOf(fileId), "info.json");
 
 export interface DescribedAudioInfo {
@@ -39,8 +48,14 @@ export interface DescribedAudioInfo {
   audioKey?: string;
 }
 
-export function describedAudioInfo(fileId: number): DescribedAudioInfo | null {
-  try { return JSON.parse(fs.readFileSync(infoPath(fileId), "utf8")); } catch { return null; }
+/** The described audio's record: the disk copy, else the kept one (after a release). */
+export async function describedAudioInfo(fileId: number): Promise<DescribedAudioInfo | null> {
+  try { return JSON.parse(fs.readFileSync(infoPath(fileId), "utf8")); } catch { /* look in the kept copy */ }
+  const kept = await keptJson<DescribedAudioInfo>(fileId, "described.json");
+  if (!kept) return null;
+  fs.mkdirSync(dirOf(fileId), { recursive: true });
+  fs.writeFileSync(infoPath(fileId), JSON.stringify(kept));
+  return kept;
 }
 
 function toMp3(wav: string, mp3: string): Promise<void> {
@@ -81,6 +96,12 @@ export async function buildDescribedAudio(fileId: number, userId: number | null,
     built: true, builtAt: now.toISOString(), durationMs, lines: lines.length, skipped: voiced.length - lines.length, loudness: mix.loudness.mix, audioKey: audioFingerprint(rows),
   };
   fs.writeFileSync(infoPath(fileId), JSON.stringify(info));
+  try {
+    await keep(fileId, "described.mp3", path.join(out, "described.mp3"));
+    await keepJson(fileId, "described.json", info, infoPath(fileId)); // last: says the MP3 is kept
+  } catch (e) {
+    console.error("[described-audio] could not keep the MP3:", e instanceof Error ? e.message : e);
+  }
   await hooks.onLine?.(steps, steps);
   return info;
 }

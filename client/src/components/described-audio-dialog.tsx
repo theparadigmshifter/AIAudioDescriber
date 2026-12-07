@@ -14,7 +14,7 @@ import { friendlyError } from "@shared/friendly-error";
 import type { JobView } from "@shared/jobs";
 import { t as tx, formatLocale } from "@/i18n";
 
-interface Info { built: boolean; builtAt?: string; durationMs?: number; lines?: number; skipped?: number; loudness?: { lufs: number } }
+interface Info { built: boolean; builtAt?: string; durationMs?: number; lines?: number; skipped?: number; loudness?: { lufs: number }; wav?: boolean }
 
 export function DescribedAudioDialog({ fileId, open, onOpenChange }: { fileId: number; open: boolean; onOpenChange: (o: boolean) => void }) {
   const queryClient = useQueryClient();
@@ -85,9 +85,10 @@ export function DescribedAudioDialog({ fileId, open, onOpenChange }: { fileId: n
                 {data.skipped ? ` ${tx("Left out, no words yet: {{n}}.", { n: data.skipped })}` : ""}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button asChild size="sm"><a href={`/api/script/${fileId}/described-audio.wav`} download><Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tx("Download WAV (best quality)")}</a></Button>
+                {data.wav !== false && <Button asChild size="sm"><a href={`/api/script/${fileId}/described-audio.wav`} download><Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tx("Download WAV (best quality)")}</a></Button>}
                 <Button asChild size="sm" variant="outline"><a href={`/api/script/${fileId}/described-audio.mp3`} download><Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tx("Download MP3 (smaller)")}</a></Button>
               </div>
+              {data.wav === false && <p className="mt-2 text-xs text-gray-500" data-testid="described-wav-cleared">{tx("An app update cleared the WAV copy (the MP3 is kept). Click Make again to get the WAV: no cost.")}</p>}
               <p className="mt-2 text-xs text-gray-500">{tx("Edits made after this show after Make again.")} {tx("These downloads are named DRAFT; the delivery copy is in Final export.")}</p>
             </div>
           ) : null}

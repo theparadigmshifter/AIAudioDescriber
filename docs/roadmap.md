@@ -1239,6 +1239,11 @@ Goal: revenue for development with almost no owner time, by making NarrateCue it
 - **Guardrails:** only reviewed, good AD under the NarrateCue name; no trailers or modern clips; no testers' or clients' media, ever.
 - **Owner decisions (Dec 7, 2026):** first title *Night of the Living Dead* (1968), after the public-domain check (incl. its library music); voice stays Kokoro (ElevenLabs still undecided); domain email later, so startup-credit applications wait.
 
+### Custom voice (owner's own voice, EN + ES) (planned Dec 7, 2026; plan: docs/voice/custom-voice-test.md)
+- Step 1 (now): Kokoro community voice tuner, run in a sandbox on the server's processor; owner records English and Spanish; test only, not used in the app or demos until the owner decides.
+- Step 2 (later): Qwen3-TTS (Apache 2.0) on a free Google Colab graphics card if step 1's likeness is weak. Not on the office Mac; the owner's PC graphics card (RX 580) isn't supported.
+- Spanish voice-overs in the app need Spanish pronunciation added to the Kokoro engine (its own PR).
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
@@ -1269,6 +1274,7 @@ In this order (the first two block real review work on a phone):
    - **Library:** Original / +AD / AD only show under every video; +AD and AD only are greyed with a note and three steps to make it ready until the project is finalized and its track built. Then **Mixer** opens the editor's stem player (mute, solo, volume per lane) under the card.
    - **Decision (owner confirmed Dec 6, 2026; may revisit after beta feedback):** Fix keeps an approved or locked line's status because only its start moves by under 0.5 s and the take is the same; a normal move still sends it back to review. The lead-in is 0.5 s; tune it in `shared/constants.ts`.
    - **Next:** iPhone audio unlock for the mixer (iOS needs a tap before the voice-over can play), and keep AD tracks in S3 so a restart doesn't rebuild them.
+   - **Built (Dec 7, 2026): finished files kept past a release** (owner chose the lean option, kept as long as the video). The live server starts on an empty disk at every release, so the AD track (and its waveform), the described audio MP3 and the Publish pack (film + podcast) are also kept in the private bucket under `uploads/derived/<project>/` (the uploads area: no new permissions; the 90-day rule applies). After a release they come back by themselves the first time they're needed; Finalized projects keep +AD / AD only. Big downloads come straight from S3 through 15-minute private links. The described WAV (about 1 GB for a feature film) isn't kept: after a release, Make again brings it back at no cost. Kept files are deleted with the project and treated as gone once its video expires. Code: `server/services/kept-files.ts`.
 9. **Items 1–6 built in PR 67 (Dec 6, 2026; check on a real iPhone):**
    - **One voice player** (`client/src/lib/voice-player.ts`) for line Play, Listen and takes. It is "unlocked" inside the tap (a tiny silent sound) so iOS lets the voice start once it has downloaded; starting one voice stops any other, so two never sound together. The editor video, the Library card and the mixer are unlocked the same way (a muted start and pause inside the first tap).
    - **Phones:** the video sits at the top at full width, sized to fit (no drag bar), with **Hide video / Show video** above it; the choice is remembered on that phone.
