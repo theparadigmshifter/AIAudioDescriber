@@ -20,9 +20,20 @@
    - Same rules as today: text never changed; speed-up limits; spoken scripts follow vo-style.md.
 6. **If the likeness is weak:** phase two with Qwen3-TTS on a rented graphics card or the owner's Mac (cost estimate first).
 
-## Recording script (spoken; say-it rules from vo-style.md)
+## Two languages (owner, Dec 7, 2026: record English and Spanish)
+- **The Kokoro model speaks Spanish** (it has Latin-American-friendly Spanish voices), but **the package our app uses (`kokoro-js`) only speaks English.** Spanish voice-overs in the app would need the Spanish pronunciation step added (the Python or ONNX version of Kokoro does it); that's its own PR, after this test.
+- A voice pack is a "sound of the voice" fingerprint, not tied to a language, so one pack can read both. The test makes **two packs** (from the English and the Spanish recording) and compares four renders: EN pack reading English and Spanish, ES pack reading English and Spanish. Some English accent may carry into Spanish (and the other way); the test shows how much.
+- The tuner was trained mostly on English with some European-language data, so Spanish likeness may be weaker: we'll hear it.
+- Stronger multi-language cloning (if needed): Qwen3-TTS (Apache 2.0, several languages incl. Spanish, needs a graphics card).
+
+## Recording script, English (spoken; say-it rules from vo-style.md)
 > I, [your full name], agree that Narrate Cue may make a synthetic voice from this recording, for testing, and only use it where I say so.
 >
 > Rain streaks the window. Maya pockets the map and slips out the back door. A car winds up a narrow road toward an old cemetery. Two figures step out of the shadows, slowly. The lights flicker, then go dark. She grabs the phone; the line is dead. Morning. Sunlight spills across an empty kitchen table. On the screen: "Chapter one, nineteen sixty-eight."
 
-Tips: same distance from the phone the whole time, no music or fan noise, normal narrating pace, one take is fine.
+## Recording script, Spanish (Latin American, said as you'd naturally say it)
+> Yo, [tu nombre completo], acepto que Narrate Cue cree una voz sintética a partir de esta grabación, para pruebas, y que solo la use donde yo lo indique.
+>
+> La lluvia corre por la ventana. Maya guarda el mapa en el bolsillo y sale por la puerta de atrás. Un auto sube por un camino angosto hacia un viejo cementerio. Dos figuras salen de las sombras, despacio. Las luces parpadean y se apagan. Ella toma el teléfono; no hay línea. Amanece. La luz del sol cae sobre una mesa de cocina vacía. En la pantalla: «Capítulo uno, mil novecientos sesenta y ocho».
+
+Tips (both): same distance from the phone the whole time, no music or fan noise, normal narrating pace, one take is fine.
