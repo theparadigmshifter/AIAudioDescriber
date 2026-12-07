@@ -88,6 +88,11 @@ AI audio description platform. See docs/migration-brief.md for full context.
   low-cost OpenAI call (e.g. translations). Claude reviews the result.
   The OpenAI agent never gets testers' data, client media, keys or emails,
   and is never connected to AWS, Neon, GitHub, payment or email tools.
+  Exception (owner, Dec 7, 2026): the separate "NarrateCue Code Auditor"
+  agent may see the code (read-only GitHub access the owner granted, or
+  diffs Claude sends after a secrets scan); never `.env` values or data.
+  It audits after every 2-3 merged PRs; Claude checks each finding before
+  fixing it. Setup: `docs/claude-runbook.md` (Code auditor).
 - Anything the owner can do by hand is welcome too, especially post-production
   (mixing, rendering voice-over takes, assembling video, uploads
   to Drive). Give clear step-by-step instructions and paste-ready text.
