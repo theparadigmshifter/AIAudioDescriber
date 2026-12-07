@@ -8,6 +8,10 @@ WORKDIR /app
 ENV npm_config_onnxruntime_node_install_cuda=skip
 COPY package.json package-lock.json ./
 RUN npm ci
+# The dialogue splitter's model (htdemucs, MIT, 166 MB), pinned and checksum-checked.
+# Before the code is copied, so the download is cached between builds.
+COPY scripts/fetch-dialogue-model.mjs scripts/
+RUN node scripts/fetch-dialogue-model.mjs /app/models
 COPY . .
 RUN npm run build && npm prune --omit=dev
 # Bake the Kokoro voice model into the image (and prove it speaks).
@@ -33,6 +37,11 @@ COPY --chown=node:node migrations ./migrations
 COPY --chown=node:node demos ./demos
 # The speech detector's model (Silero VAD, MIT, 2 MB) for caption drift checks.
 COPY --chown=node:node server/assets ./server/assets
+COPY --chown=node:node --from=build /app/models/htdemucs_fp16weights.onnx ./server/assets/models/
+# Prove the dialogue splitter runs on this processor (2 seconds of tone).
+RUN ffmpeg -v error -f lavfi -i "sine=f=440:d=2" /tmp/smoke.wav \
+ && node dist/workers/dialogue-stem.js /tmp/smoke.wav /tmp/smoke-d.m4a /tmp/smoke-me.m4a server/assets/models/htdemucs_fp16weights.onnx \
+ && rm -f /tmp/smoke*
 # Working folders; the real copies of media live in the private S3 bucket.
 RUN mkdir -p uploads thumbnails && chown node:node uploads thumbnails
 USER node

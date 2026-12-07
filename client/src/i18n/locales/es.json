@@ -1289,5 +1289,20 @@
  "Shows {{n}} frames late: not enough time to load it after the previous caption": "Aparece {{n}} cuadros tarde: no hay tiempo para cargarlo después del subtítulo anterior",
  "Some characters are sent as plain ones (for example curly quotes as straight quotes)": "Algunos caracteres se envían en su forma simple (por ejemplo, comillas tipográficas como comillas rectas)",
  "Some characters can't be shown in broadcast captions and are left out": "Algunos caracteres no se pueden mostrar en subtítulos de televisión y se omiten",
- "Too many rows for broadcast (at most 4)": "Demasiadas filas para televisión (máximo 4)"
+ "Too many rows for broadcast (at most 4)": "Demasiadas filas para televisión (máximo 4)",
+ "Dialogue split progress": "Progreso de la separación de diálogos",
+ "Download dialogue": "Descargar diálogos",
+ "Download music and effects": "Descargar música y efectos",
+ "For this video: about {{n}} minutes.": "Para este video: unos {{n}} minutos.",
+ "Free. It runs on our server in the background, after other work, so it takes about twice the video's length.": "Gratis. Se hace en nuestro servidor en segundo plano, después de otros trabajos, así que tarda cerca del doble de lo que dura el video.",
+ "Once split, the caption timing check listens to the dialogue only.": "Una vez separado, la revisión de tiempos de los subtítulos escucha solo los diálogos.",
+ "Split again": "Separar de nuevo",
+ "Split dialogue": "Separar diálogos",
+ "Split dialogue (dialogue and music tracks)…": "Separar diálogos (pistas de diálogos y música)…",
+ "Split {{when}}.": "Separado el {{when}}.",
+ "Splits the video's sound into two tracks: the voices (dialogue) and everything else (music and effects). Useful for films with loud music.": "Separa el sonido del video en dos pistas: las voces (diálogos) y todo lo demás (música y efectos). Útil en películas con música fuerte.",
+ "Splitting… {{pct}}%": "Separando… {{pct}} %",
+ "These downloads are named DRAFT: an automatic split can leave traces of music in the dialogue.": "Estas descargas se llaman DRAFT (borrador): una separación automática puede dejar restos de música en los diálogos.",
+ "Waiting for the server (one split at a time)…": "Esperando al servidor (una separación a la vez)…",
+ "You can close this window and come back. An app update restarts the split from the beginning.": "Puedes cerrar esta ventana y volver. Una actualización de la app reinicia la separación desde el principio."
 }

@@ -347,6 +347,14 @@ async function run() {
       log("scc:", sccText.split("\n").filter((l) => /^\d/.test(l)).length, "timed lines");
       await page.keyboard.press("Escape");
     }
+    // Split dialogue (Update 89): the window explains the free background split and offers the button.
+    {
+      await page.getByRole("button", { name: "More exports" }).click();
+      await page.getByTestId("menu-split-dialogue").click();
+      await page.getByTestId("dialogue-stem-start").waitFor({ timeout: 10_000 });
+      await feature(page.getByRole("dialog"), "split-dialogue.png");
+      await page.keyboard.press("Escape");
+    }
     // Finalize (owner, Dec 6, 2026): Lock all approved and Fix in the Final export window, then Finalize
     // in the top bar opens +AD and AD only in the Library. Lines Approve all left are approved here
     // through the app's own route, as a person would after reviewing them.

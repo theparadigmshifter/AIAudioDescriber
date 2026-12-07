@@ -16,6 +16,7 @@ import { storage } from "../storage";
 import { localMediaPath } from "./media-store";
 import { detectDrift, driftTime } from "@shared/drift";
 import { findSpeechOnsets, LISTEN_MS, type SpeechOnsets } from "./speech-onsets";
+import { stemFile } from "./dialogue-stem";
 import { frameRateInfo, parseTimecodeEntry } from "@shared/timecode";
 
 /** What the video itself says: frame rate, start timecode (if recorded), length. */
@@ -87,6 +88,9 @@ export interface ImportOptions {
 async function defaultSpeech(fileId: number): Promise<SpeechOnsets | null> {
   // Tests pass their own speech starts and never fetch media from the bucket.
   if (process.env.NODE_ENV === "test") return null;
+  // A dialogue stem (made with Split dialogue) hides music and effects: speech starts show clearly.
+  const stem = await stemFile(fileId, "dialogue").catch(() => null);
+  if (stem) return findSpeechOnsets(stem);
   const file = await storage.getFile(fileId);
   const local = file ? await localMediaPath(file) : null;
   return local ? findSpeechOnsets(local) : null;

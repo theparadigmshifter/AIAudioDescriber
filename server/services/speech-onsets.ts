@@ -8,7 +8,8 @@
  * If it can't run, ffmpeg's silence finder (speech band only) is the fallback.
  * Only the first LISTEN_MS of the video is read: enough to see drift, quick
  * enough to run during an import.
- * Later (roadmap 44): a dialogue stem (Demucs) for music-heavy programmes.
+ * When the project has a dialogue stem (Split dialogue), it is used instead of the
+ * programme's sound (script-import.ts): music and effects no longer hide speech.
  */
 import path from "path";
 import fs from "fs";

@@ -25,10 +25,11 @@ export const KEPT_NAMES = [
   "ad.wav", "ad.json", "program-peaks.json",
   "described.mp3", "described.json",
   "pack-film.mp4", "pack-podcast.mp3", "pack-short-1.mp4", "pack-short-2.mp4", "pack-short-3.mp4", "pack.json",
+  "dialogue.m4a", "me.m4a", "stems.json",
 ] as const;
 export type KeptName = (typeof KEPT_NAMES)[number];
 
-const MIME: Record<string, string> = { ".wav": "audio/wav", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".json": "application/json" };
+const MIME: Record<string, string> = { ".m4a": "audio/mp4", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".json": "application/json" };
 
 export const keptKey = (fileId: number, name: KeptName) => `uploads/derived/${fileId}/${name}`;
 const LOCAL = () => cacheDir("narratecue-kept");

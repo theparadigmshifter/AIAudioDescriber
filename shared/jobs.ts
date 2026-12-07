@@ -1,8 +1,8 @@
 /** Background jobs: what the screens and the server both need to know. */
-export type JobKind = "transcribe" | "draft_all" | "ad_track" | "ad_mix" | "auto" | "ai_review" | "moments" | "publish_pack";
+export type JobKind = "transcribe" | "draft_all" | "ad_track" | "ad_mix" | "auto" | "ai_review" | "moments" | "publish_pack" | "dialogue_stem";
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 
-export const JOB_KINDS: JobKind[] = ["transcribe", "draft_all", "ad_track", "ad_mix", "auto", "ai_review", "moments", "publish_pack"];
+export const JOB_KINDS: JobKind[] = ["transcribe", "draft_all", "ad_track", "ad_mix", "auto", "ai_review", "moments", "publish_pack", "dialogue_stem"];
 
 export const isActiveJob = (status: string) => status === "queued" || status === "running";
 

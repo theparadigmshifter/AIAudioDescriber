@@ -13,3 +13,4 @@ docs
 **/__tests__
 *.log
 *.tar.gz
+server/assets/models/htdemucs*.onnx
