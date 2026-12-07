@@ -1255,5 +1255,12 @@
  "Picture": "Imagen",
  "Narrator": "Narrador",
  "Corrections": "Correcciones",
- "Off by": "Desfase"
+ "Off by": "Desfase",
+ "Ready-to-post files from this finished project: the film with audio description, an audio movie for podcasts, and vertical shorts.": "Archivos listos para publicar de este proyecto terminado: la película con audiodescripción, una audiopelícula para pódcasts y clips verticales.",
+ "Making the pack: step {{done}} of 4…": "Preparando el paquete: paso {{done}} de 4…",
+ "Shorts (vertical, for Shorts, Reels and TikTok)": "Clips verticales (para Shorts, Reels y TikTok)",
+ "This pack was made before shorts existed. Make it again to get them.": "Este paquete se preparó antes de que existieran los clips verticales. Prepáralo de nuevo para obtenerlos.",
+ "No shorts: they need a film of at least 30 seconds with descriptions.": "Sin clips verticales: se necesita un video de al menos 30 segundos con descripciones.",
+ "Short {{n}}, from {{from}} to {{to}}": "Clip {{n}}, de {{from}} a {{to}}",
+ "Short {{n}} · {{from}} ({{size}})": "Clip {{n}} · {{from}} ({{size}})"
 }

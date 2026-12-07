@@ -60,15 +60,15 @@ describe("podcast chapters", () => {
   });
 });
 
-async function project() {
+async function project(seconds = 8) {
   const name = `pack-test-${Date.now()}-${Math.round(Math.random() * 1e6)}.mp4`;
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   // The source has a chapter of its own (like the Sintel demo), which the film must not carry.
   const chapters = path.join(UPLOADS_DIR, `${name}.chapters.txt`);
   fs.writeFileSync(chapters, ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=8000\ntitle=Chapter 01\n");
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", "testsrc=size=160x90:rate=24:duration=8",
-    "-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.2:duration=8:sample_rate=48000",
+    "-f", "lavfi", "-i", `testsrc=size=160x90:rate=24:duration=${seconds}`,
+    "-f", "lavfi", "-i", `anoisesrc=color=pink:amplitude=0.2:duration=${seconds}:sample_rate=48000`,
     "-i", chapters, "-map", "0", "-map", "1", "-map_chapters", "2",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(UPLOADS_DIR, name)]);
   fs.rmSync(chapters, { force: true });
@@ -76,7 +76,7 @@ async function project() {
     filename: name, originalName: "Night Film.mp4", fileName: name, size: 1, mimeType: "video/mp4",
     s3Key: null, s3Url: null, status: "transcribed", processingProgress: 100,
     transcript: [{ start: 0, end: 1, text: "Hi.", speaker: "A" }, { start: 6, end: 7, text: "Bye.", speaker: "B" }],
-    metadata: { duration: 8 },
+    metadata: { duration: seconds },
   } as any);
   const slot = (await getOrCreateScript(f.id))!.find((r) => r.type === "ad" && r.startMs === 1000)!;
   return { fileId: f.id, slotId: slot.id, media: path.join(UPLOADS_DIR, name) };
@@ -90,7 +90,8 @@ test("makes the film with AD and the podcast with intro, chapters and outro", as
     const steps: Array<[number, number]> = [];
     const info = await buildPublishPack(fileId, null, { intro: "Welcome.", outro: "Thanks for listening." }, { onLine: (d, t) => { steps.push([d, t]); } });
     expect(info).toMatchObject({ built: true, pictureCopied: true, intro: true, outro: true });
-    expect(steps[steps.length - 1]).toEqual([3, 3]);
+    expect(steps[steps.length - 1]).toEqual([4, 4]);
+    expect(info.shorts).toEqual([]); // an 8-second film is too short for shorts
     expect(info.chapters.map((c) => c.title)).toEqual(["Intro", "Maya pockets the map.", "Outro"]);
 
     const film = JSON.parse(probe((await packFile(fileId, "film"))!, "-show_streams -show_format -show_chapters"));
@@ -118,6 +119,27 @@ test("makes the film with AD and the podcast with intro, chapters and outro", as
     fs.rmSync(media, { force: true });
   }
 }, 90_000);
+
+test("shorts: a vertical clip with the described sound, kept past a release", async () => {
+  const { fileId, slotId, media } = await project(40);
+  try {
+    await saveSegmentEdit(fileId, slotId, { description: "Maya pockets the map." });
+    const info = await buildPublishPack(fileId, null, { title: "Night Film" });
+    expect(info.shorts).toHaveLength(1);
+    const [clip] = info.shorts!;
+    expect(clip.endMs - clip.startMs).toBeGreaterThanOrEqual(30_000);
+    const short = JSON.parse(probe((await packFile(fileId, "short-1"))!, "-show_streams -show_format -show_chapters"));
+    expect(short.streams.map((s: any) => s.codec_name)).toEqual(["h264", "aac"]);
+    expect([short.streams[0].width, short.streams[0].height]).toEqual([720, 1280]);
+    expect(Number(short.format.duration)).toBeCloseTo((clip.endMs - clip.startMs) / 1000, 0);
+    expect(short.chapters).toEqual([]);
+    fs.rmSync(cacheDir("narratecue-pack"), { recursive: true, force: true });
+    expect(fs.statSync((await packFile(fileId, "short-1"))!).size).toBe(clip.bytes);
+    expect((await request(app).get(`/api/script/${fileId}/publish-pack/short-2`)).status).toBe(404);
+  } finally {
+    fs.rmSync(media, { force: true });
+  }
+}, 120_000);
 
 test("no intro or outro: the podcast is the film's sound alone", async () => {
   const { fileId, slotId, media } = await project();

@@ -6,7 +6,7 @@ import { getOrCreateScript, saveSegmentEdit, LockedLineError } from "../services
 import { inS3 } from "../services/media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
-import { currentTakeOf, reusableTake, trackTakeOf } from "../services/take-audio";
+import { captionLines, currentTakeOf, reusableTake, trackTakeOf } from "../services/take-audio";
 import { buildCaptionsVtt, captionCues, CAPTION_MODES, type CaptionMode, type CaptionLine } from "@shared/captions";
 import { NETFLIX_EN, SUBTITLE_PROFILES, buildSubtitleSrt, shapeSubtitles, type Audience } from "@shared/subtitle-spec";
 import { asTimeBasis, exportClock, frameRateInfo } from "@shared/timecode";
@@ -49,17 +49,6 @@ router.get("/script/:fileId/captions.vtt", async (req, res) => {
   }
 });
 
-/** Script rows as caption lines, descriptions with the length of the voice-over the AD track plays. */
-async function captionLines(fileId: number, rows: ScriptSegment[]): Promise<CaptionLine[]> {
-  const takesBySegment = new Map<number, VoiceTake[]>();
-  for (const t of await storage.listFileTakes(fileId)) {
-    takesBySegment.set(t.segmentId, [...(takesBySegment.get(t.segmentId) ?? []), t]); // newest first
-  }
-  return rows.map((r) => ({
-    startMs: r.startMs, endMs: r.endMs, type: r.type, text: r.originalText, description: r.description,
-    voiceMs: r.type === "ad" ? trackTakeOf(r, takesBySegment.get(r.id) ?? [])?.durationMs ?? null : null,
-  }));
-}
 
 /**
  * Subtitles shaped to a delivery spec (owner, Dec 6, 2026: Netflix English

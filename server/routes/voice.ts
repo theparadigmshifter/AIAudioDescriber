@@ -18,7 +18,7 @@ import { AD_TIMING } from "@shared/constants";
 import { recordTake, reusableTake, takeAudio } from "../services/take-audio";
 import { draftName } from "@shared/final-check";
 import { storedMoments } from "../services/moments";
-import { packFile, packInput, packKeptName, publishPackInfo } from "../services/publish-pack";
+import { packFile, packInput, packKeptName, publishPackInfo, type PackPart } from "../services/publish-pack";
 import { keptLink, type KeptName } from "../services/kept-files";
 import type { Response } from "express";
 import { isActiveJob } from "@shared/jobs";
@@ -385,15 +385,19 @@ voiceRouter.get("/script/:fileId/publish-pack/info", async (req, res) => {
   res.json({ ...info, current: rows !== null && info.audioKey === audioFingerprint(rows) });
 });
 
-voiceRouter.get("/script/:fileId/publish-pack/:part(film|podcast)", async (req, res) => {
+voiceRouter.get("/script/:fileId/publish-pack/:part(film|podcast|short-1|short-2|short-3)", async (req, res) => {
   const fileId = parseInt(req.params.fileId);
-  const part = req.params.part as "film" | "podcast";
+  const part = req.params.part as PackPart;
   const info = await publishPackInfo(fileId);
   if (!info) return res.status(404).json({ error: "Make the publish pack first." });
+  const short = part.startsWith("short-") ? Number(part.slice(6)) : 0;
+  if (short && short > (info.shorts?.length ?? 0)) return res.status(404).json({ error: "This pack has no such short. Make the pack again to get shorts." });
   const blocked = await finalAudioBlocked(fileId, info.audioKey);
   if (blocked) return res.status(blocked.status).json(blocked.body);
   const file = await storage.getFile(fileId);
-  const as = part === "film" ? downloadName(file ?? {}, "with audio description", "mp4") : downloadName(file ?? {}, "audio movie", "mp3");
+  const as = part === "film" ? downloadName(file ?? {}, "with audio description", "mp4")
+    : part === "podcast" ? downloadName(file ?? {}, "audio movie", "mp3")
+    : downloadName(file ?? {}, `short ${short}`, "mp4");
   return sendFinished(req, res, fileId, packKeptName(part), () => packFile(fileId, part), as, "Make the publish pack first.");
 });
 

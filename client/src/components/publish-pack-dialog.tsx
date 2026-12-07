@@ -21,6 +21,7 @@ import { t as tx, formatLocale } from "@/i18n";
 interface Info {
   built: boolean; current?: boolean; builtAt?: string; pictureCopied?: boolean;
   filmBytes?: number; podcastBytes?: number; podcastMs?: number; chapters?: Chapter[]; intro?: boolean; outro?: boolean;
+  shorts?: { startMs: number; endMs: number; bytes: number }[];
 }
 
 const STORE = "narratecue-publish-pack";
@@ -100,7 +101,7 @@ export function PublishPackDialog({ fileId, title, open, onOpenChange }: { fileI
         <DialogHeader>
           <DialogTitle>{tx("Publish pack")}</DialogTitle>
           <DialogDescription>
-            {tx("Ready-to-post files from this finished project: the film with audio description, and an audio movie for podcasts.")}
+            {tx("Ready-to-post files from this finished project: the film with audio description, an audio movie for podcasts, and vertical shorts.")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
@@ -118,7 +119,7 @@ export function PublishPackDialog({ fileId, title, open, onOpenChange }: { fileI
             <div role="status" aria-live="polite" className="rounded-md border border-gray-200 p-3 dark:border-gray-700">
               <div className="mb-1.5 flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                {progress.total === 0 ? tx("Starting…") : progress.total === 3 ? tx("Making the pack: step {{done}} of 3…", { done: Math.min(3, progress.done + 1) }) : tx("Making the described audio first: {{done}} of {{total}}…", { done: progress.done, total: progress.total })}
+                {progress.total === 0 ? tx("Starting…") : progress.total === 4 ? tx("Making the pack: step {{done}} of 4…", { done: Math.min(4, progress.done + 1) }) : tx("Making the described audio first: {{done}} of {{total}}…", { done: progress.done, total: progress.total })}
               </div>
               <Progress value={progress.total ? (progress.done / progress.total) * 100 : 0} className="h-1.5" aria-label={tx("Publish pack progress")} />
               <p className="mt-1.5 text-xs text-gray-500">{tx("This runs on the server: you can close this window and come back.")}</p>
@@ -133,7 +134,26 @@ export function PublishPackDialog({ fileId, title, open, onOpenChange }: { fileI
                   <Button asChild size="sm" variant="outline"><a href={`/api/script/${fileId}/publish-pack/podcast`} download data-testid="pack-podcast">
                     <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tx("Audio movie (MP3, {{size}})", { size: mb(data.podcastBytes) })}</a></Button>
                 </div>
-              ) : (
+              ) : null}
+              {data.current && (
+                <div className="mt-3" data-testid="pack-shorts">
+                  <p className="font-medium">{tx("Shorts (vertical, for Shorts, Reels and TikTok)")}</p>
+                  {data.shorts === undefined ? (
+                    <p className="mt-1 text-xs text-gray-500">{tx("This pack was made before shorts existed. Make it again to get them.")}</p>
+                  ) : data.shorts.length === 0 ? (
+                    <p className="mt-1 text-xs text-gray-500">{tx("No shorts: they need a film of at least 30 seconds with descriptions.")}</p>
+                  ) : (
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {data.shorts.map((c, i) => (
+                        <Button key={i} asChild size="sm" variant="outline"><a href={`/api/script/${fileId}/publish-pack/short-${i + 1}`} download data-testid={`pack-short-${i + 1}`}
+                          aria-label={tx("Short {{n}}, from {{from}} to {{to}}", { n: i + 1, from: chapterClock(c.startMs), to: chapterClock(c.endMs) })}>
+                          <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tx("Short {{n}} · {{from}} ({{size}})", { n: i + 1, from: chapterClock(c.startMs), size: mb(c.bytes) })}</a></Button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              {!data.current && (
                 <p className="mt-1 text-amber-800">{tx("The script changed after this pack was made. Make it again to download.")}</p>
               )}
               {!data.pictureCopied && <p className="mt-1 text-xs text-gray-500">{tx("The picture was converted so web players can play it.")}</p>}

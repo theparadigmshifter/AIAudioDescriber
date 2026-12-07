@@ -24,7 +24,7 @@ import { mediaStatus } from "@shared/media-retention";
 export const KEPT_NAMES = [
   "ad.wav", "ad.json", "program-peaks.json",
   "described.mp3", "described.json",
-  "pack-film.mp4", "pack-podcast.mp3", "pack.json",
+  "pack-film.mp4", "pack-podcast.mp3", "pack-short-1.mp4", "pack-short-2.mp4", "pack-short-3.mp4", "pack.json",
 ] as const;
 export type KeptName = (typeof KEPT_NAMES)[number];
 
