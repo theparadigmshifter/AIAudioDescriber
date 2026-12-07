@@ -1266,5 +1266,13 @@
  "Jumps": "Saltos",
  "Nudges": "Ajustes de velocidad",
  "No description reads the film's title. If it appears on screen, add a line that reads it (for example: \"{{title}}.\").": "Ninguna descripción lee el título de la película. Si aparece en pantalla, agrega una línea que lo lea (por ejemplo: \"{{title}}.\").",
- "Update {{n}}": "Actualización {{n}}"
+ "Update {{n}}": "Actualización {{n}}",
+ "Caption times adjusted from {{from}} to {{to}} fps (see the card to undo).": "Se ajustaron los tiempos de los subtítulos de {{from}} a {{to}} fps (puedes deshacerlo en la tarjeta).",
+ "Timing fix undone": "Ajuste de tiempos deshecho",
+ "The lines are back at the times in the caption file.": "Las líneas volvieron a los tiempos del archivo de subtítulos.",
+ "Couldn't change the timing": "No se pudieron cambiar los tiempos",
+ "Caption times adjusted: the captions were timed for {{from}} fps and this video runs at {{to}} fps, so they drifted further off line by line. All lines were moved onto the speech; the words weren't changed.": "Tiempos de subtítulos ajustados: los subtítulos se hicieron para {{from}} fps y este video va a {{to}} fps, así que se desfasaban más en cada línea. Todas las líneas se movieron a donde empieza el diálogo; las palabras no cambiaron.",
+ "Keep": "Conservar",
+ "Undo": "Deshacer",
+ "Undo the timing fix for {{filename}}": "Deshacer el ajuste de tiempos de {{filename}}"
 }

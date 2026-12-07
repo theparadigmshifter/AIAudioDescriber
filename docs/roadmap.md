@@ -885,6 +885,12 @@ gives captions and subtitles almost for free.
     without touching dialogue. Costs CPU time (minutes per programme);
     try on the golden set first. *From the transcriber's audio
     enhancement.*
+    **Owner's idea (Dec 7, 2026):** also feed the dialogue stem to the
+    caption drift check (Update 86) when the speech detector hears too
+    little (music under the dialogue). Update 86 ships the light step
+    first: Silero VAD (a 2 MB speech detector, about 3 s per 5 minutes)
+    with ffmpeg's silence finder as fallback. Test the stem on Tears of
+    Steel, the demo where both detectors hear least.
 45. **new** **Transcript clean-up suggestions** (punctuation, casing,
     filler words) shown as suggestions the writer accepts, **never
     applied silently** (CLAUDE.md rule). *From the transcriber's GPT
@@ -1471,6 +1477,18 @@ Separate from translating descriptions: this is the app's own buttons and messag
 - **L2:** dates, numbers and durations shown in the chosen language's format; a check that every string has a translation; longer languages tested so the layout doesn't break.
 - **Who translates:** an AI first draft, then a fluent person checks it before release. The owner reviews Spanish.
 - **Owner's decisions:** which languages after Spanish; whether the marketing home page and the app share one switch.
+
+## One rules engine, two products (owner: explore, Dec 7, 2026; build after Update 86)
+
+Half exists: AD rules (`shared/timing.ts`, `retime.ts`, `final-check.ts`) and subtitle shaping to Netflix English
+(`shared/subtitle-spec.ts`, used by the subtitle download). Shot cuts come from the moments detector. Netflix per-locale
+limits (60+ languages) are in `docs/marketing/2026-12-06-021-netflix-localization-delivery-research.md`, Appendix 2.
+
+- S1 One core: shared Rule / Issue / Profile / report shape for AD and subtitle checks. No visible change.
+- S2 Languages as data: es-419, es-ES, fr, pt-BR, ... with separate subtitle and SDH reading speeds.
+- S3 Shot-change rule from detected cuts (verify Netflix's exact frame windows first).
+- S4 "Check a subtitle file": upload SRT/VTT + video, QC report and a fixed copy (timing and line breaks only, words untouched).
+- Could become the shared localization core (subtitles, dubbing); moving it into code shared with other projects needs the owner's yes.
 
 ## Tidy-up and file naming (owner asked, Dec 7, 2026)
 

@@ -14,6 +14,8 @@ import { seedCharacters, type Character } from "@shared/characters";
 import type { InsertScriptSegment, ScriptSegment } from "@shared/schema";
 import { storage } from "../storage";
 import { localMediaPath } from "./media-store";
+import { detectDrift, driftTime } from "@shared/drift";
+import { findSpeechOnsets, LISTEN_MS, type SpeechOnsets } from "./speech-onsets";
 import { frameRateInfo, parseTimecodeEntry } from "@shared/timecode";
 
 /** What the video itself says: frame rate, start timecode (if recorded), length. */
@@ -49,17 +51,45 @@ export function probeMediaClock(mediaPath: string, timeoutMs = 30_000): Promise<
 }
 
 export type ImportResult =
-  | { ok: true; lines: number; speakers: string[]; offsetMs: number; offsetFrom: OffsetFrom; startTimecode: string | null; carriedDescriptions: number; leftOut: { before: number; after: number } }
+  | { ok: true; lines: number; speakers: string[]; offsetMs: number; offsetFrom: OffsetFrom; startTimecode: string | null; carriedDescriptions: number; leftOut: { before: number; after: number }; drift: DriftFix | null }
   | { ok: false; status: number; error: string; needsStartTimecode?: boolean; suggestedStartTimecode?: string };
 
 /** Where the video's start came from: its own timecode, typed by the writer, matched by words, or none needed. */
 type OffsetFrom = "video" | "project" | "typed" | "matched" | "none";
+
+/** Caption times corrected for a different frame rate (shown on the card, with Undo). */
+export interface DriftFix {
+  ratioId: string;
+  captionsFps: string;
+  videoFps: string;
+  factor: number;
+  offsetMs: number;
+  /** Caption starts that land on speech after the fix, and before it. */
+  matched: number;
+  unchangedMatched: number;
+  /** Caption starts checked (those in the part of the video listened to). */
+  checked: number;
+  source: SpeechOnsets["source"];
+  at: string;
+}
 
 export interface ImportOptions {
   /** Typed by the writer when the video has no start timecode, e.g. "00;28;09;00". */
   startTimecode?: string;
   /** Replaceable in tests. */
   clock?: (fileId: number) => Promise<MediaClock>;
+  /** Check for caption drift against the video's speech (default on; Undo turns it off). */
+  driftCheck?: boolean;
+  /** Replaceable in tests: speech starts in the video's sound. */
+  speech?: (fileId: number) => Promise<SpeechOnsets | null>;
+}
+
+async function defaultSpeech(fileId: number): Promise<SpeechOnsets | null> {
+  // Tests pass their own speech starts and never fetch media from the bucket.
+  if (process.env.NODE_ENV === "test") return null;
+  const file = await storage.getFile(fileId);
+  const local = file ? await localMediaPath(file) : null;
+  return local ? findSpeechOnsets(local) : null;
 }
 
 async function defaultClock(fileId: number): Promise<MediaClock> {
@@ -148,6 +178,27 @@ export async function importTimedScript(fileId: number, content: string, opts: I
     placed = placeCues(cues, rate, offsetMs);
     offsetFrom = "matched";
   }
+  // Captions timed for another frame rate (e.g. a 25 fps caption file on a
+  // 24 fps film) slide out of sync line by line. Compare their starts with
+  // where speech starts and, when one speed clearly fits better, use it
+  // (owner, Dec 7, 2026: fix it, say so, offer Undo). Words never change.
+  let drift: DriftFix | null = null;
+  if (opts.driftCheck !== false) {
+    const heardAt = await (opts.speech ?? defaultSpeech)(fileId).catch(() => null);
+    if (heardAt) {
+      const starts = placed.map((l) => l.startMs).filter((t) => t >= 0 && t <= LISTEN_MS);
+      const d = detectDrift(starts, heardAt.onsets, rate.fps);
+      if (d.apply && d.best.ratio) {
+        placed = placed.map((l) => ({ ...l, startMs: driftTime(l.startMs, d.best), endMs: driftTime(l.endMs, d.best) }));
+        drift = {
+          ratioId: d.best.ratio.id, captionsFps: d.best.ratio.captionsFps, videoFps: d.best.ratio.videoFps,
+          factor: d.best.factor, offsetMs: d.best.offsetMs, matched: d.best.matched, unchangedMatched: d.unchanged.matched,
+          checked: starts.length, source: heardAt.source, at: new Date().toISOString(),
+        };
+      }
+      console.log(`[drift] file ${fileId}: ${d.reason} (${heardAt.source}, ${heardAt.onsets.length} speech starts, ${d.best.matched}/${starts.length} vs ${d.unchanged.matched} unchanged)`);
+    }
+  }
   // Some lines fit and some don't (e.g. the script runs on past the end of a
   // clip cut from a longer program): keep the lines inside the video and set
   // the others aside, as long as most of the script lands on the video and
@@ -232,6 +283,8 @@ export async function importTimedScript(fileId: number, content: string, opts: I
       ...meta,
       transcribedWith: "imported-script",
       scriptImport: { at: new Date().toISOString(), lines: transcript.length, leftOut, offsetMs, offsetFrom, firstTimecode: firstAt, fps: rate.fps },
+      // Kept with the script itself so Undo can import it again unchanged.
+      driftFix: drift ? { ...drift, content, startTimecode: opts.startTimecode ?? null } : null,
       castChangedAt: new Date().toISOString(),
     },
   });
@@ -246,5 +299,6 @@ export async function importTimedScript(fileId: number, content: string, opts: I
     startTimecode: offsetMs ? formatTimecode(msToTimecode(offsetMs, rate, dropFrame)) : null,
     carriedDescriptions: written.length,
     leftOut,
+    drift,
   };
 }
