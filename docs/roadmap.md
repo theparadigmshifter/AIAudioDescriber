@@ -1237,6 +1237,7 @@ Goal: revenue for development with almost no owner time, by making NarrateCue it
 - **Phases:** 0. "Publish pack" download in the app (film with AD, podcast MP3 with chapters, 3 auto-cut shorts; useful to every user). 1. Four manual weeks, one film a week. 2. Automated weekly run and report. 3. Spanish channel, digital products, newsletter, licensing pitch at about 50 titles.
 - **Honest expectations:** about $0 in the first 3–6 months (YouTube Partner Program thresholds, from memory, to verify: 1,000 subscribers plus 4,000 watch hours, or 10M Shorts views in 90 days). Early value is marketing, a demo library and pitch proof; money later from licensing and sponsors. Costs: AI drafting per film (a few dollars, estimate) and storage.
 - **Guardrails:** only reviewed, good AD under the NarrateCue name; no trailers or modern clips; no testers' or clients' media, ever.
+- **Owner decisions (Dec 7, 2026):** first title *Night of the Living Dead* (1968), after the public-domain check (incl. its library music); voice stays Kokoro (ElevenLabs still undecided); domain email later, so startup-credit applications wait.
 
 ### Ideas parked (worth knowing, not worth building yet)
 
