@@ -1511,6 +1511,15 @@ limits (60+ languages) are in `docs/marketing/2026-12-06-021-netflix-localizatio
 - S3 Shot-change rule from detected cuts (verify Netflix's exact frame windows first).
 - S4 "Check a subtitle file": upload SRT/VTT + video, QC report and a fixed copy (timing and line breaks only, words untouched).
 - Could become the shared localization core (subtitles, dubbing); moving it into code shared with other projects needs the owner's yes.
+- **S5 Broadcast closed captions: SCC (CEA-608), English and Spanish** (owner, Dec 7, 2026: the employer exports many SCC files for broadcast, on both the English and the Spanish side). Nothing is built yet. Plan:
+  - **Export SCC** from any project's captions: pop-on by default (roll-up and paint-on later), 29.97 drop-frame timecode, a channel per language as the broadcaster's spec says (commonly CC1 English, CC3 Spanish). Also offer an **SCC of the AD text** for broadcasters that ask for it.
+  - **A "Broadcast CC (608)" profile** in the rules engine: 32 characters a row, up to 4 rows (2 for most pop-on), row placement that avoids lower-third graphics, speaker IDs, ♪ for music and [brackets] for sounds, and the FCC caption-quality points (accurate, in sync, complete, well placed).
+  - **608 timing gotcha:** 608 sends only 2 characters per video frame, so a pop-on caption has to be loaded before it shows. Captions too close together don't fit. The writer computes the load time and the check flags captions that can't be sent in time.
+  - **Spanish characters:** á é í ó ú ñ Ñ ç are in the basic set; ¿ and ♪ are "special" characters; ¡ and the capitals Á É Í Ó Ú Ü are "extended" characters, which some decoders drop. The writer sends a plain fallback letter first, as the standard allows, so an older decoder still shows a readable letter.
+  - **Import SCC** as a script (for the employer integration, I3, when their subtitling output is SCC), using the Update 86 drift check.
+  - **Proof, not hope:** every exported SCC is decoded again (ffmpeg's 608 decoder or libcaption) and compared with the source text in tests, with a Spanish test file full of accents, ñ, ¿ and ¡.
+  - Later: 708 (digital) captions embedded in the video file, and MCC files.
+  - Shared-core candidate: the SCC reader and writer belong in the subtitle core.
 
 ## Tidy-up and file naming (owner asked, Dec 7, 2026)
 
