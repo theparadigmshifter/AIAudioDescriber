@@ -18,6 +18,8 @@ import { AD_TIMING } from "@shared/constants";
 import { recordTake, reusableTake, takeAudio } from "../services/take-audio";
 import { draftName } from "@shared/final-check";
 import { storedMoments } from "../services/moments";
+import { packFile, packInput, publishPackInfo } from "../services/publish-pack";
+import { isActiveJob } from "@shared/jobs";
 import { mediaStatus } from "@shared/media-retention";
 import { audioFingerprint, finalizedKey, gateFailure, getFinalCheck, wantsFinal, withFinalized } from "../services/final-check";
 
@@ -324,6 +326,47 @@ voiceRouter.get("/script/:fileId/described-audio.:format(wav|mp3)", async (req, 
   res.set("Cache-Control", "no-store");
   const name = downloadName(file ?? {}, "described audio", format);
   res.download(p, final ? name : draftName(name));
+});
+
+// Publish pack (roadmap: Described Classics, Phase 0): the film with AD (MP4)
+// and the podcast audio movie (MP3 with chapters). Only for a project that
+// passes the final check for audio: a person approved what is published.
+voiceRouter.post("/script/:fileId/publish-pack", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const got = await getFinalCheck(fileId);
+    if (!got) return res.status(404).json({ error: "File not found" });
+    const blocked = gateFailure(got.check, "audio");
+    if (blocked) return res.status(409).json(blocked);
+    if ((await storage.listJobs(fileId, 20)).some((j) => j.kind === "ad_mix" && isActiveJob(j.status))) {
+      return res.status(409).json({ error: "The described audio is being made. Try again when it's done." });
+    }
+    const { job, created } = await jobRunner.enqueue({ fileId, kind: "publish_pack", userId: userOf(req), input: packInput(req.body) });
+    res.status(created ? 202 : 200).json({ job: jobView(job), alreadyRunning: !created });
+  } catch (error) {
+    console.error("[voice] publish pack failed:", error);
+    res.status(500).json({ error: "Could not start the publish pack" });
+  }
+});
+
+voiceRouter.get("/script/:fileId/publish-pack/info", async (req, res) => {
+  const fileId = parseInt(req.params.fileId);
+  const info = publishPackInfo(fileId);
+  if (!info) return res.json({ built: false });
+  const rows = await getOrCreateScript(fileId);
+  res.json({ ...info, current: rows !== null && info.audioKey === audioFingerprint(rows) });
+});
+
+voiceRouter.get("/script/:fileId/publish-pack/:part(film|podcast)", async (req, res) => {
+  const fileId = parseInt(req.params.fileId);
+  const part = req.params.part as "film" | "podcast";
+  const p = packFile(fileId, part);
+  if (!p) return res.status(404).json({ error: "Make the publish pack first." });
+  const blocked = await finalAudioBlocked(fileId, publishPackInfo(fileId)?.audioKey);
+  if (blocked) return res.status(blocked.status).json(blocked.body);
+  const file = await storage.getFile(fileId);
+  res.set("Cache-Control", "no-store");
+  res.download(p, part === "film" ? downloadName(file ?? {}, "with audio description", "mp4") : downloadName(file ?? {}, "audio movie", "mp3"));
 });
 
 // Stem player: waveform of the programme's own audio (worked out once per video).

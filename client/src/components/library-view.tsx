@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText, FileCheck, Clapperboard } from "lucide-react";
+import { FileVideo, FileAudio, Users, Play, Upload, Edit, Loader2, Trash2, FileText, FileCheck, Clapperboard, PackageCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
@@ -22,6 +22,7 @@ import { DemoPicker } from "@/components/demo-picker";
 import type { ProjectProgress } from "@shared/project-progress";
 import { ProjectProgressBar, DoneMark, progressBadge } from "@/components/project-progress";
 import { ProjectClockDialog } from "@/components/project-clock-dialog";
+import { PublishPackDialog } from "@/components/publish-pack-dialog";
 import { ProjectAttachments, type AttachmentInfo } from "@/components/project-attachments";
 interface LibraryFile {
   id: number;
@@ -52,6 +53,7 @@ export function LibraryView() {
   const [uploadingScript, setUploadingScript] = useState<number | null>(null);
   // The Cast window opens here, over the Library; closing or saving it stays on this page.
   const [castFor, setCastFor] = useState<number | null>(null);
+  const [packFor, setPackFor] = useState<LibraryFile | null>(null);
   // Projects whose editor Auto is still preparing: their "Open editor" waits.
   const [preparing, setPreparing] = useState<ReadonlySet<number>>(() => new Set());
   const setBusy = useCallback((id: number, busy: boolean) => {
@@ -432,6 +434,14 @@ export function LibraryView() {
                   </Button>
                 </Link>
               )}
+              {isDone(file) && (
+                // Finished projects (roadmap: Described Classics, Phase 0): ready-to-post film and podcast.
+                <Button size="sm" variant="outline" className="w-full border-green-300 text-green-800 hover:bg-green-50" onClick={() => setPackFor(file)}
+                  aria-label={tx("Publish pack for {{filename}}", { filename: file.filename })} data-testid="library-publish-pack">
+                  <PackageCheck className="w-4 h-4 mr-1" aria-hidden="true" />
+                  {tx("Publish pack")}
+                </Button>
+              )}
               <div className="flex gap-2">
                 {/* Green with a tick once the project has the person's own script; pressing it again replaces it. */}
                 <Button
@@ -497,6 +507,9 @@ export function LibraryView() {
         </div>
       )}
 
+      {packFor && (
+        <PublishPackDialog fileId={packFor.id} title={packFor.filename.replace(/\.[^.]+$/, "")} open onOpenChange={(o) => { if (!o) setPackFor(null); }} />
+      )}
       <DemoPicker open={demoPickerOpen} onOpenChange={setDemoPickerOpen}
         have={files.map((f) => f.metadata?.demo?.demo).filter((d): d is string => !!d)} />
 

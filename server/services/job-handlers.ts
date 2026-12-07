@@ -10,6 +10,7 @@ import type { Describer } from "./describers";
 import { voiceTakes } from "./take-audio";
 import { buildAdTrack, StoppedError, TrackError } from "./vo-lines";
 import { buildDescribedAudio } from "./described-audio";
+import { buildPublishPack } from "./publish-pack";
 import { JobError, type JobHandler, type JobRunner } from "./jobs";
 import { runTranscription } from "../routes/library";
 import { transcribeMedia } from "./transcription";
@@ -133,6 +134,23 @@ export function adMixHandler(): JobHandler {
   };
 }
 
+/** Publish pack: the film with AD (MP4) and the podcast audio movie (MP3 with chapters). */
+export function publishPackHandler(): JobHandler {
+  return {
+    timeoutMs: 60 * 60_000,
+    maxAttempts: 2,
+    async run({ job, progress, shouldStop }) {
+      try {
+        return await buildPublishPack(job.fileId, job.userId, (job.input ?? {}) as object, { onLine: progress, shouldStop });
+      } catch (e) {
+        if (e instanceof StoppedError) return null;
+        if (e instanceof TrackError) throw new JobError(e.message);
+        throw e;
+      }
+    },
+  };
+}
+
 /**
  * Auto: draft every empty gap, then voice every line and build the AD track,
  * so the person can watch an AD version. Rules (roadmap, owner's idea, Dec 6):
@@ -243,4 +261,5 @@ export function registerJobHandlers(runner: JobRunner, _storage?: IStorage): voi
   runner.register("ad_mix", adMixHandler());
   runner.register("moments", momentsHandler());
   runner.register("ai_review", aiReviewHandler());
+  runner.register("publish_pack", publishPackHandler());
 }

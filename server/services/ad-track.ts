@@ -10,9 +10,10 @@ import os from "os";
 import path from "path";
 import { spawn } from "child_process";
 import { readPcm16Mono } from "./tts/trim";
+import { cacheDir } from "./cache-dir";
 
 export const PEAKS_PER_SECOND = 20;
-const DIR = path.join(os.tmpdir(), "narratecue-stems");
+const DIR = cacheDir("narratecue-stems");
 
 export interface AdTrackInfo {
   built: true;
@@ -83,6 +84,6 @@ export async function programPeaks(fileId: number, mediaPath: string): Promise<{
 /** Forget a project's cached stems (e.g. when the project is deleted). */
 export function forgetStems(fileId: number): void {
   for (const p of [wavPath(fileId), infoPath(fileId), programPeaksPath(fileId)]) fs.rmSync(p, { force: true });
-  // The described audio for YouTube (server/services/described-audio.ts) holds the programme's sound too.
-  fs.rmSync(path.join(os.tmpdir(), "narratecue-described", String(fileId)), { recursive: true, force: true });
+  // The described audio for YouTube and the publish pack hold the programme's sound too.
+  for (const dir of ["narratecue-described", "narratecue-pack"]) fs.rmSync(path.join(cacheDir(dir), String(fileId)), { recursive: true, force: true });
 }

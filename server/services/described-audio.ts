@@ -17,8 +17,9 @@ import { collectVoLines, programEnd, TrackError, type LineHooks } from "./vo-lin
 import { localMediaPath } from "./media-store";
 import { mediaStatus } from "@shared/media-retention";
 import { audioFingerprint } from "./final-check";
+import { cacheDir } from "./cache-dir";
 
-const DIR = path.join(os.tmpdir(), "narratecue-described");
+const DIR = cacheDir("narratecue-described");
 const dirOf = (fileId: number) => path.join(DIR, String(fileId));
 export const describedFile = (fileId: number, format: "wav" | "mp3"): string | null => {
   const p = path.join(dirOf(fileId), `described.${format === "wav" ? "mix.wav" : "mp3"}`);
