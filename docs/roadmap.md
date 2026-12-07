@@ -1264,6 +1264,13 @@ Goal: money for development from things we can build in days, that cost little t
 
 **Source:** [Federal Register, Apr 20, 2026: Title II compliance dates extended](https://www.federalregister.gov/documents/2026/04/20/2026-07663/extension-of-compliance-dates-for-nondiscrimination-on-the-basis-of-disability-accessibility-of-web); [ada.gov Title II web rule](https://www.ada.gov/title-ii-web-rule/); [EDUCAUSE: deadlines extended to 2027–2028](https://er.educause.edu/articles/2026/6/doj-and-hhs-extend-web-accessibility-deadlines-to-2027-2028).
 
+### Festival pack for indie filmmakers (idea notebook, Dec 7, 2026; owner: "roadmap it")
+A fixed-price pack sold before festival submission deadlines: described version, AD track and subtitles (English + Spanish). It's a packaged form of income stream 1 (the done-for-you AD service). A partner could sell it to film schools and festival programmers.
+- **F1 Check the need first:** which festivals ask for captions, and which for AD (assumption to verify before selling).
+- **F2 Mock landing pages (when agent credit is available):** the OpenAI agent drafts a few mock landing pages aimed at specific festivals' filmmakers (public-safe brief only; no client data). Claude reviews them; nothing is published without the owner's yes. Cost: a few dollars of agent credit; Gemini free tier as fallback.
+- **F3 Offer:** one price per runtime band, a sample from the demos, turnaround, and the deliverables each festival asks for.
+- Owner's decisions: price, and whether it conflicts with the employer relationship (same open question as income streams 1 and 2).
+
 ### Employer integration: if the 2-year contract is signed (planned Dec 7, 2026, owner's request; conditional)
 **Built only after a signed contract and written permission.** Nothing touches the employer's systems, data or website before then. The platform and everything built on its pipeline stay the owner's. The employer's data, clients and deliverables stay theirs. The contract says who owns integration code, and the licence is non-exclusive (see the employer pitch).
 
@@ -1279,6 +1286,37 @@ Goal: money for development from things we can build in days, that cost little t
   - **Webhooks** when a job is done.
   - Per-client API keys with their own limits, plus an audit log.
   - Their website then orders AD without anyone retyping it.
+- **Phase 1b, plug into their media ingest chain (owner's request, Dec 7, 2026; details to confirm with their IT):**
+  - **What they run today:** clients drop files on an online uploader → the files land on the employer's FTP server → **Telestream Vantage** picks them up and makes proxies from templates → the proxies go to a shared **SharePoint** folder everyone works from → transcription → subtitling → other services.
+  - **Where NarrateCue joins:** as one more step after the proxy, next to subtitling. Nobody uploads twice and the client's process doesn't change.
+
+    ```mermaid
+    flowchart LR
+      C[Client drops files<br/>online uploader] --> F[(Employer FTP)]
+      F --> V[Telestream Vantage<br/>proxy from templates]
+      V --> SP[(SharePoint<br/>shared proxy folder)]
+      SP --> T[Transcription]
+      T --> S[Subtitling]
+      SP -. "I1: new proxy" .-> N[NarrateCue<br/>AD project]
+      V -. "I2: Vantage step<br/>(alternative)" .-> N
+      S -. "I3: transcript / SRT" .-> N
+      N -. "I4: AD script, WAV,<br/>captions back" .-> SP
+      S --> X[(Expedite upload:<br/>final video + SCC)]
+      X --> D[Station Drop: embed captions,<br/>render MXF/MOV, email]
+      N -. "I5: AD files and SCC<br/>(to ask them)" .-> D
+      D --> B[Broadcasters]
+    ```
+  - **I1 SharePoint pickup (owner chose this entry point, Dec 7, 2026; 1–2 PRs):** NarrateCue watches one SharePoint folder through Microsoft Graph, with access to that one site only (`Sites.Selected`, granted by their IT). A new proxy there becomes a NarrateCue project automatically, named by their template. Free Graph API; no change to Vantage.
+  - **I2 Vantage step (alternative, 1 PR):** their Vantage workflow gets one more delivery step that sends the proxy to NarrateCue's private inbox (S3, write-only for that step, no public access) or calls a NarrateCue webhook. Use it if they'd rather not grant SharePoint access. Vantage has a REST API and delivery ("Deploy") actions for this.
+  - **I3 Reuse their transcript (small):** their transcription or subtitle output (SRT or Premiere text) is imported as the script, using the existing import and the Update 86 drift check. That saves our transcription cost and keeps one source of truth.
+  - **I4 Deliver back (1 PR):** the finished AD script, voice-over WAV, described mix and captions are written to an "AD out" folder next to the proxy, named by their convention, with status in a small manifest file.
+  - **I5 Delivery to broadcasters (to ask them first):** on the way out, the employer uses its own web-based delivery system (they call it "Station Drop"). It sends the broadcasters automatic emails when their files and closed captions are ready. **How it works today (owner, Dec 7, 2026):** for most deliveries the owner uploads the **final video and its matching SCC** with a file-transfer app called "Expedite" (name to confirm; possibly ExpeDat) to a server. Station Drop picks them up there, **embeds the captions** into the video, **renders the broadcaster's format** (for example MXF or QuickTime MOV) and delivers it, with the automatic email.
+    - **So no API may be needed:** NarrateCue can put its files in the same server folder, in the same pairing (video + SCC), and Station Drop does the rest.
+    - **What NarrateCue must get right:** an SCC whose timecode matches the final video's own start (often 01:00:00:00, with bars before it; the project timecode setting already handles this) and the 608 timing check from S5, so the embed never fails at the station.
+    - **To ask them:** can Station Drop also place an **AD audio track** (described video / SAP, on the channels each broadcaster specifies) the way it embeds captions? If yes, NarrateCue delivers the AD mix or AD stem next to the video and SCC. If no, NarrateCue renders the described master itself.
+    - NarrateCue never emails broadcasters itself; Station Drop stays the one delivery channel.
+  - **Rules:** read only the folders they name; their media stays theirs and is deleted from NarrateCue on their schedule (MSA terms, Phase 2); no client media to AI agents; everything logged.
+  - **To confirm in Phase 0:** the Expedite server folder and file pairing Station Drop expects, whether it can add an AD audio track, the formats each station receives, the Vantage version and licence (REST API and Deploy actions available?), the SharePoint site and folder layout, proxy template names and specs, the transcript format, and who at their IT grants access.
 - **Phase 2, MSA terms in the pipeline (2 PRs):**
   - Each client account carries its MSA terms as **project defaults**: spec profile, deliverables, turnaround, data retention, and whether AI may be used on its media. The final check enforces them.
   - Orders link to the MSA version they were accepted under.
@@ -1489,6 +1527,23 @@ limits (60+ languages) are in `docs/marketing/2026-12-06-021-netflix-localizatio
 - S3 Shot-change rule from detected cuts (verify Netflix's exact frame windows first).
 - S4 "Check a subtitle file": upload SRT/VTT + video, QC report and a fixed copy (timing and line breaks only, words untouched).
 - Could become the shared localization core (subtitles, dubbing); moving it into code shared with other projects needs the owner's yes.
+- **S5 Broadcast closed captions: SCC (CEA-608), English and Spanish** (owner, Dec 7, 2026: the employer exports many SCC files for broadcast, on both the English and the Spanish side). Nothing is built yet. **Order (owner chose, Dec 7, 2026): build right after S1**, before S2–S4. Plan:
+  - **Export SCC** from any project's captions: pop-on by default (roll-up and paint-on later), 29.97 drop-frame timecode, a channel per language as the broadcaster's spec says (commonly CC1 English, CC3 Spanish). Also offer an **SCC of the AD text** for broadcasters that ask for it.
+  - **A "Broadcast CC (608)" profile** in the rules engine: 32 characters a row, up to 4 rows (2 for most pop-on), row placement that avoids lower-third graphics, speaker IDs, ♪ for music and [brackets] for sounds, and the FCC caption-quality points (accurate, in sync, complete, well placed).
+  - **608 timing gotcha:** 608 sends only 2 characters per video frame, so a pop-on caption has to be loaded before it shows. Captions too close together don't fit. The writer computes the load time and the check flags captions that can't be sent in time.
+  - **Spanish characters:** á é í ó ú ñ Ñ ç are in the basic set; ¿ and ♪ are "special" characters; ¡ and the capitals Á É Í Ó Ú Ü are "extended" characters, which some decoders drop. The writer sends a plain fallback letter first, as the standard allows, so an older decoder still shows a readable letter.
+  - **Import SCC** as a script (for the employer integration, I3, when their subtitling output is SCC), using the Update 86 drift check.
+  - **Proof, not hope:** every exported SCC is decoded again (ffmpeg's 608 decoder or libcaption) and compared with the source text in tests, with a Spanish test file full of accents, ñ, ¿ and ¡.
+  - Later: 708 (digital) captions embedded in the video file, and MCC files.
+  - Shared-core candidate: the SCC reader and writer belong in the subtitle core.
+
+## Way down the road: a development hub (owner's idea, Dec 7, 2026)
+
+The private "Claude replies" page grows into one hub for managing development across all the owner's projects:
+every project listed with a link to its own replies page, each one's roadmap, "You are here" and Go now visible
+in the same layout, plus a combined "waiting on you" list. Step 1 (done): a portable blueprint,
+`docs/ops/replies-hub-blueprint.md`, the owner gives to Claude in another project to build the same page.
+Later: one hub page that reads each project's summary. No shared code between projects without the owner's yes.
 
 ## Tidy-up and file naming (owner asked, Dec 7, 2026)
 
