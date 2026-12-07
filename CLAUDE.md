@@ -101,6 +101,12 @@ AI audio description platform. See docs/migration-brief.md for full context.
   diffs Claude sends after a secrets scan); never `.env` values or data.
   It audits after every 2-3 merged PRs; Claude checks each finding before
   fixing it. Setup: `docs/claude-runbook.md` (Code auditor).
+- Fallback order (owner, Dec 7, 2026): if an OpenAI job or call fails (out
+  of credits, an error, or a job that stops without its result), try Gemini
+  (free tier, `GEMINI_API_KEY`); if that fails too, Claude does it. Tell
+  the owner which one did the work and why (e.g. "OpenAI out of credits").
+  Gemini gets the same limits as the OpenAI agent: a public-safe brief
+  only, never testers' data, client media, keys, emails or the code.
 - Anything the owner can do by hand is welcome too, especially post-production
   (mixing, rendering voice-over takes, assembling video, uploads
   to Drive). Give clear step-by-step instructions and paste-ready text.
