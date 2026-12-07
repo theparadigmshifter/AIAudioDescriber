@@ -191,7 +191,15 @@ export function StemPlayer({ videoRef, fileId, library = false }: { videoRef: Re
     const stop = () => { cancelAnimationFrame(frame); apply(); };
     // A seek or speed change while playing must not stop the loop: it only resyncs.
     const resync = () => apply();
-    const handlers: [string, () => void][] = [["play", start], ["pause", stop], ["seeked", resync], ["ratechange", resync], ["loadedmetadata", resync]];
+    // A new speed: the AD player still holds sound made at the old speed (it ran
+    // behind until a pause and play, owner's test Dec 7, 2026). A quick pause
+    // empties it and apply() starts it again; no jump, so nothing is fetched again.
+    const rate = () => {
+      const a = audio.current;
+      if (a && !a.paused) { a.pause(); a.playbackRate = v.playbackRate; }
+      apply();
+    };
+    const handlers: [string, () => void][] = [["play", start], ["pause", stop], ["seeked", resync], ["ratechange", rate], ["loadedmetadata", resync]];
     handlers.forEach(([ev, h]) => v.addEventListener(ev, h));
     if (!v.paused) start(); else apply();
     return () => {

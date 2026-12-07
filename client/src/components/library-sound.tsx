@@ -76,7 +76,16 @@ export function LibrarySound({ fileId, videoRef, onCaptions }: { fileId: number;
     const loop = () => { apply(); raf = requestAnimationFrame(loop); };
     const start = () => { cancelAnimationFrame(raf); loop(); };
     const stop = () => { cancelAnimationFrame(raf); apply(); };
-    const events: [string, () => void][] = [["play", start], ["pause", stop], ["ended", stop], ["seeked", apply], ["ratechange", apply]];
+    // A new speed (owner's test, Dec 7, 2026: at 1.5x the narrator ran behind the
+    // subtitles until a pause and play). The browser keeps playing sound it made
+    // at the old speed, so a quick pause empties it; apply() starts it again.
+    // A pause, not a jump: a jump fetches the file again and, on a slow
+    // connection, kept falling behind (tested).
+    const rate = () => {
+      if (a && !a.paused) { a.pause(); a.playbackRate = v.playbackRate; }
+      apply();
+    };
+    const events: [string, () => void][] = [["play", start], ["pause", stop], ["ended", stop], ["seeked", apply], ["ratechange", rate]];
     events.forEach(([e, h]) => v.addEventListener(e, h));
     if (!v.paused) start(); else apply();
     return () => {
