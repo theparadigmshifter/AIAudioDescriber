@@ -496,6 +496,22 @@ async function run() {
         await tosCard.getByTestId("library-mixer-toggle").click();
       }
     } else log("no video preview on the card here: sound choice not checked");
+    // Project progress on the card (owner, Dec 7, 2026): bar, Done mark after Finalize, All / In progress / Done.
+    {
+      const card = page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first();
+      await card.getByTestId("project-progress").waitFor({ timeout: 15_000 });
+      log("progress:", (await card.getByTestId("project-progress").innerText()).replace(/\n/g, " "));
+      const done = await card.getByTestId("project-done-mark").count();
+      if (finalized && !done) throw new Error("A finalized project should show the Done mark");
+      await feature(card.getByTestId("project-progress").locator("xpath=../.."), "library-progress.png");
+      await page.getByTestId(done ? "library-filter-done" : "library-filter-in_progress").click();
+      if (!(await card.isVisible())) throw new Error("The filter hid the project it should show");
+      await page.getByTestId(done ? "library-filter-in_progress" : "library-filter-done").click();
+      if (await card.isVisible()) throw new Error("The filter showed a project it should hide");
+      await feature(page.getByTestId("library-filter"), "library-filter.png");
+      await page.getByTestId("library-filter-all").click();
+      if (done) await feature(card.locator("video").locator("xpath=../.."), "library-done-mark.png");
+    }
     // Cast, then Auto, then the editor, in that order on the card.
     const order = await page.locator("[id^=project-]").filter({ hasText: "Tears of Steel" }).first().evaluate((card) =>
       ["Cast for", "Auto for", "Open editor for"].map((n) => [...card.querySelectorAll("button")].findIndex((b) => (b.getAttribute("aria-label") || "").startsWith(n))));

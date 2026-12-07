@@ -49,7 +49,9 @@ AI audio description platform. See docs/migration-brief.md for full context.
   Screenshots come from the browser check (`node e2e/auto-flow.cjs` writes
   `e2e-output/feature-*.png`; add a `feature(...)` close-up for each new
   feature). Send the owner the deck link with the PR.
-- Tests: `TEST_DATABASE_URL=postgres://aiad@localhost:55432/aiad_test npx jest`.
+- Tests: `TEST_DATABASE_URL=postgres://aiad@localhost:55432/aiad_test npx jest`. If the database is gone (container restart): `bash scripts/test-db.sh`.
+- How-tos (merge commands, OpenAI agent calls, Drive folder IDs, network blocks,
+  code gotchas): `docs/claude-runbook.md`. Read the relevant section, not all of it.
   Type errors: zero (`npx tsc --noEmit` must pass; CI checks it). Owner decided Dec 6, 2026.
 
 ## Planning every PR (owner, Dec 6, 2026)
@@ -86,6 +88,11 @@ AI audio description platform. See docs/migration-brief.md for full context.
   low-cost OpenAI call (e.g. translations). Claude reviews the result.
   The OpenAI agent never gets testers' data, client media, keys or emails,
   and is never connected to AWS, Neon, GitHub, payment or email tools.
+  Exception (owner, Dec 7, 2026): the separate "NarrateCue Code Auditor"
+  agent may see the code (read-only GitHub access the owner granted, or
+  diffs Claude sends after a secrets scan); never `.env` values or data.
+  It audits after every 2-3 merged PRs; Claude checks each finding before
+  fixing it. Setup: `docs/claude-runbook.md` (Code auditor).
 - Anything the owner can do by hand is welcome too, especially post-production
   (mixing, rendering voice-over takes, assembling video, uploads
   to Drive). Give clear step-by-step instructions and paste-ready text.

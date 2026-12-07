@@ -42,7 +42,7 @@ export function SubtitleExportDialog({ fileId, fileName, basis, open, onOpenChan
   useEffect(() => {
     if (!open) return;
     let live = true;
-    setLoading(true); setError(null);
+    setLoading(true); setError(null); setResult(null); // never offer the previous choice's file
     fetch(`/api/script/${fileId}/subtitles?profile=netflix-en&mode=${mode}&audience=${audience}&basis=${basis}`, { credentials: "include" })
       .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error ?? String(r.status)); return d as Result; })
       .then((d) => { if (live) setResult(d); })

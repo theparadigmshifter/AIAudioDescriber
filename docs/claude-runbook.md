@@ -1,0 +1,41 @@
+# Claude runbook: how-tos learned in past sessions
+
+Read the section you need; CLAUDE.md keeps only the rules. (Owner, Dec 7, 2026.)
+
+## Test database (cloud container)
+- `bash scripts/test-db.sh`: starts Postgres on port 55432 and recreates the `aiad` role and `aiad_test` database if a container restart lost them. Run it when jest fails with `Failed query: CREATE SCHEMA IF NOT EXISTS "drizzle"` or `pg_isready` says no response.
+
+## Merge flow (owner's auto-merge rule in CLAUDE.md)
+1. Open the PR: `gh api repos/theparadigmshifter/aiaudiodescriber/pulls -f title=… -f head=<session branch> -f base=main -F body=@<file>`. Body ends with the Claude Code footer and session link; no model names.
+2. Subscribe to PR activity and set one safety-net reminder (send_later, ~50 min).
+3. Merge when the checks `check`, `browser` and `image` are all success on the PR's **current head** and `mergeable_state` is `clean`:
+   `gh api -X PUT repos/theparadigmshifter/aiaudiodescriber/pulls/<n>/merge -f merge_method=merge -f sha=<full 40-character head sha>` (a short sha is refused).
+4. Then `git fetch origin main && git merge --no-edit origin/main && git push` (no rebase, no force-push). With uncommitted work: `git stash`, merge, push, `git stash pop`.
+5. Unsubscribe from the PR, delete the safety-net reminder, give the 3-line handoff.
+- A doc-only push to an open PR re-runs all of CI: batch doc edits with the feature commit, or hold them for the next PR.
+
+## OpenAI agent (research, drafts)
+- Setup and API calls: `docs/marketing/openai-agent-setup.md` (start a session, poll status, read `/items`).
+- Give it blanks such as `[FIRST NAME]`, `[TRUE FACT 1]` instead of any real person's details; never testers' data, client media, keys or emails (CLAUDE.md).
+
+## Owner's Google Drive folders
+- "Claude Chat docs" (`1G_IyYjmH_kerNrWEtviIyK6dQ8Q-U5wY`): the localization reference docs (client details inside stay out of the repo, app and agent).
+- "Sales" (`1_4e0ydVZ17H7iUNMGj37bSovX-x5-wxb`): sales assets on PC and Mac, private plans (funding plan, teaser decks, invitation pages).
+
+## Known network blocks
+- ChatGPT share links (`chatgpt.com`) can't be opened here: ask the owner to paste the text.
+- ffmpeg can't resolve hosts through the proxy: download with curl first, then cut with ffmpeg. The archive.org download hosts already allowed are on the environment.
+
+## Code gotchas (each cost a test round)
+- TypeScript targets es5 for regexes: no `u` flag or `\p{L}`; use explicit ranges such as `\u00c0-\u024f`.
+- `client/src/i18n/locales/es.json` is written with Python `json.dumps(d, ensure_ascii=False, indent=1) + "\n"`; call `tx()` inside functions, not at module level; Spanish UI verbs in the infinitive for actions ("Empezar…").
+- `ScriptSegment` type comes from `@shared/schema`.
+- Playwright e2e (`e2e/auto-flow.cjs`): wait for an element to go with `waitFor({ state: "detached" })`, not an immediate `count()` after a click; add a `feature(...)` close-up for every new visible feature.
+- Google Drive upload of Markdown: 4-byte emoji (🔒) come out garbled in the converted Doc; ✅ ⏳ ⚠️ survive.
+
+## Code auditor (OpenAI agent, owner's request Dec 7, 2026)
+- Agent `NarrateCue Code Auditor`, ID `agent_6b1617fc84708191ab52634fd0012a22` (not a secret), created through the API (`POST /v1/agents`, header `OpenAI-Beta: agents=v1`): model `gpt-6.2-sol`, reasoning medium, **no tools, no subagents** (one task at a time, lowest cost). Its instructions: correctness, security (ownership checks, secrets, private S3), the CLAUDE.md non-negotiables, performance, missing tests; at most 10 findings with file, scenario, smallest fix and confidence; "No findings" allowed.
+- **When:** after every 2–3 merged PRs (same rhythm as the deck), one audit of the combined diff, plus on request. No separate schedule, so it costs nothing while no code changes.
+- **How:** `git diff <last audited sha>..origin/main -- . ':!docs' ':!client/src/i18n' ':!e2e'`, grep it for secrets (keys, connection strings, emails) before sending, start a session with a short note of what changed and what it can't see, read `/items` when `idle`, then **Claude verifies each finding against the code** and fixes the real ones in the next PR. Log each audit in `docs/audits/` (date, sha range, findings, what was fixed or rejected and why).
+- **GitHub access:** the owner granted OpenAI read access to the repo (Dec 7, 2026). Neither agent has a GitHub tool attached yet; until it is, Claude sends the diff (which also keeps the secrets check in Claude's hands).
+- Last audited: `9fe7479` (after PR 70); audit A-001 covers PRs 71–73.
