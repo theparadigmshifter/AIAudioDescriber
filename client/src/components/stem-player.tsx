@@ -21,7 +21,7 @@ import { activeJob, followJob, startJob, useAlive } from "@/lib/jobs";
 import { friendlyError } from "@shared/friendly-error";
 import type { JobView } from "@shared/jobs";
 import { t as tx, formatLocale } from "@/i18n";
-import { laneGains, duckAt, type Lane, type LaneId } from "./stem-player-math";
+import { laneGains, duckAt, syncStep, type Lane, type LaneId } from "./stem-player-math";
 
 const MAX_DRIFT_S = 0.08;
 const STORE = "narratecue-stems";
@@ -115,6 +115,7 @@ export function StemPlayer({ videoRef, fileId, library = false }: { videoRef: Re
   const [timeS, setTimeS] = useState(0);
   const [durationS, setDurationS] = useState(0);
   const lastSet = useRef<number | null>(null);
+  const lastJump = useRef(0);
 
   const program = useQuery<Peaks>({ queryKey: [`/api/files/${fileId}/program-peaks`], staleTime: Infinity, retry: false });
   const ad = useQuery<AdInfo>({ queryKey: [`/api/script/${fileId}/ad-track/info`], staleTime: Infinity });
@@ -173,8 +174,15 @@ export function StemPlayer({ videoRef, fileId, library = false }: { videoRef: Re
       if (!a.paused) a.pause();
     } else if (a && adInfo) {
       a.volume = Math.max(0, Math.min(1, gains.ad));
-      a.playbackRate = v.playbackRate;
-      if (Math.abs(a.currentTime - v.currentTime) > MAX_DRIFT_S && v.currentTime < a.duration) a.currentTime = v.currentTime;
+      if (a.paused || v.paused) {
+        a.playbackRate = v.playbackRate;
+        if (Math.abs(a.currentTime - v.currentTime) > MAX_DRIFT_S && v.currentTime < a.duration) { a.currentTime = v.currentTime; lastJump.current = performance.now(); }
+      } else {
+        // Playing: small gaps closed by speed, only big ones by a jump (no cuts in the sound).
+        const step = syncStep((v.currentTime - a.currentTime) * 1000, v.playbackRate, a.playbackRate, performance.now() - lastJump.current);
+        if (step.jump && v.currentTime < a.duration) { a.currentTime = v.currentTime; lastJump.current = performance.now(); }
+        if (Math.abs(a.playbackRate - step.rate) > 1e-6) a.playbackRate = step.rate;
+      }
       if (!v.paused && a.paused && v.currentTime < (a.duration || 0)) a.play().catch(() => {});
       if (v.paused && !a.paused) a.pause();
     }

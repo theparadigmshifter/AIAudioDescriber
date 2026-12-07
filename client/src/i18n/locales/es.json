@@ -1262,5 +1262,7 @@
  "This pack was made before shorts existed. Make it again to get them.": "Este paquete se preparó antes de que existieran los clips verticales. Prepáralo de nuevo para obtenerlos.",
  "No shorts: they need a film of at least 30 seconds with descriptions.": "Sin clips verticales: se necesita un video de al menos 30 segundos con descripciones.",
  "Short {{n}}, from {{from}} to {{to}}": "Clip {{n}}, de {{from}} a {{to}}",
- "Short {{n}} · {{from}} ({{size}})": "Clip {{n}} · {{from}} ({{size}})"
+ "Short {{n}} · {{from}} ({{size}})": "Clip {{n}} · {{from}} ({{size}})",
+ "Jumps": "Saltos",
+ "Nudges": "Ajustes de velocidad"
 }
