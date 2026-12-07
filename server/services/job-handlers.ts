@@ -2,6 +2,7 @@
  * The work each kind of background job does. Registered on the job runner at startup.
  */
 import type { IStorage } from "../storage";
+import { splitDialogue, StemError } from "./dialogue-stem";
 import { buildMoments } from "./moments";
 import { getOrCreateScript } from "./script-store";
 import { AiLimitError, guardDescriber } from "./ai-guard";
@@ -253,6 +254,27 @@ export function aiReviewHandler(base?: Describer, deps: ReviewDeps = {}): JobHan
   };
 }
 
+/**
+ * Dialogue split (owner's choice: in the background on the current server,
+ * at low priority). About twice the film's length; a release restarts it.
+ */
+export function dialogueStemHandler(split = splitDialogue): JobHandler {
+  return {
+    timeoutMs: 8 * 60 * 60_000,
+    maxAttempts: 3,
+    background: true,
+    async run({ job, progress, shouldStop }) {
+      try {
+        const info = await split(job.fileId, { onProgress: progress, shouldStop });
+        return info ? { durationMs: info.durationMs, tookMs: info.tookMs } : null;
+      } catch (e) {
+        if (e instanceof StemError) throw new JobError(e.message);
+        throw e;
+      }
+    },
+  };
+}
+
 export function registerJobHandlers(runner: JobRunner, _storage?: IStorage): void {
   runner.register("auto", autoHandler());
   runner.register("transcribe", transcribeHandler());
@@ -262,4 +284,5 @@ export function registerJobHandlers(runner: JobRunner, _storage?: IStorage): voi
   runner.register("moments", momentsHandler());
   runner.register("ai_review", aiReviewHandler());
   runner.register("publish_pack", publishPackHandler());
+  runner.register("dialogue_stem", dialogueStemHandler());
 }

@@ -34,6 +34,11 @@ export interface JobHandler {
   timeoutMs: number;
   /** How many times the job may be taken (restarts included). */
   maxAttempts: number;
+  /**
+   * A long, low-priority job (the dialogue split): it doesn't take one of the
+   * usual places, so other jobs never wait behind it, and only one runs at a time.
+   */
+  background?: boolean;
   /** Tidies up when the job ends without success (e.g. the project's status). */
   onGiveUp?(job: Job, storage: IStorage, reason: string): Promise<void>;
 }
@@ -56,6 +61,7 @@ export class JobRunner {
   readonly worker = `${os.hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`;
   private timer: NodeJS.Timeout | null = null;
   private running = new Map<number, Promise<void>>();
+  private backgroundRunning = new Set<number>();
   private stopping = false;
 
   constructor(
@@ -101,11 +107,16 @@ export class JobRunner {
 
   /** Takes due jobs while there is room. */
   async tick(): Promise<void> {
-    const room = (this.opts.concurrency ?? 2) - this.running.size;
-    for (let i = 0; i < room && !this.stopping; i++) {
-      const job = await this.storage.claimJob(this.worker, this.opts.leaseMs ?? LEASE_MS, Object.keys(this.handlers));
+    while (!this.stopping) {
+      const usual = this.running.size - this.backgroundRunning.size < (this.opts.concurrency ?? 2);
+      const background = this.backgroundRunning.size === 0;
+      const kinds = (Object.keys(this.handlers) as JobKind[]).filter((k) => (this.handlers[k]?.background ? background : usual));
+      if (!kinds.length) return;
+      const job = await this.storage.claimJob(this.worker, this.opts.leaseMs ?? LEASE_MS, kinds);
       if (!job) return;
-      const p = this.execute(job).finally(() => this.running.delete(job.id));
+      const bg = !!this.handlers[job.kind as JobKind]?.background;
+      if (bg) this.backgroundRunning.add(job.id);
+      const p = this.execute(job).finally(() => { this.running.delete(job.id); this.backgroundRunning.delete(job.id); });
       this.running.set(job.id, p);
     }
   }

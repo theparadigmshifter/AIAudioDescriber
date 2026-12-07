@@ -20,6 +20,7 @@ import { draftName } from "@shared/final-check";
 import { storedMoments } from "../services/moments";
 import { packFile, packInput, packKeptName, publishPackInfo, type PackPart } from "../services/publish-pack";
 import { keptLink, type KeptName } from "../services/kept-files";
+import { stemFile, stemsInfo, type StemPart } from "../services/dialogue-stem";
 import type { Response } from "express";
 import { isActiveJob } from "@shared/jobs";
 import { mediaStatus } from "@shared/media-retention";
@@ -354,6 +355,36 @@ voiceRouter.get("/script/:fileId/described-audio.:format(wav|mp3)", async (req, 
     return res.download(p, as);
   }
   return sendFinished(req, res, fileId, "described.mp3", () => describedFile(fileId, "mp3"), as, "Make the described audio first.");
+});
+
+// Dialogue stem: the video's sound split into dialogue and music-and-effects,
+// a background job (follow it at /api/files/:id/jobs/:jobId). Free: it runs on
+// this server at low priority, about twice the video's length.
+voiceRouter.post("/script/:fileId/dialogue-stem", async (req, res) => {
+  try {
+    const fileId = parseInt(req.params.fileId);
+    const file = await storage.getFile(fileId);
+    if (!file) return res.status(404).json({ error: "File not found" });
+    if (mediaStatus(file).state === "expired") return res.status(409).json({ error: "The video is no longer stored" });
+    const { job, created } = await jobRunner.enqueue({ fileId, kind: "dialogue_stem", userId: userOf(req) });
+    res.status(created ? 202 : 200).json({ job: jobView(job), alreadyRunning: !created });
+  } catch (error) {
+    console.error("[voice] dialogue split failed to start:", error);
+    res.status(500).json({ error: "Could not start the dialogue split" });
+  }
+});
+
+voiceRouter.get("/script/:fileId/dialogue-stem/info", async (req, res) => {
+  const info = await stemsInfo(parseInt(req.params.fileId));
+  res.json(info ? { built: true, ...info } : { built: false });
+});
+
+voiceRouter.get("/script/:fileId/dialogue-stem/:part(dialogue|me).m4a", async (req, res) => {
+  const fileId = parseInt(req.params.fileId);
+  const part = req.params.part as StemPart;
+  const file = await storage.getFile(fileId);
+  const name = draftName(downloadName(file ?? {}, part === "dialogue" ? "dialogue stem" : "music and effects stem", "m4a"));
+  return sendFinished(req, res, fileId, part === "dialogue" ? "dialogue.m4a" : "me.m4a", () => stemFile(fileId, part), name, "Split the dialogue first.");
 });
 
 // Publish pack (roadmap: Described Classics, Phase 0): the film with AD (MP4)
