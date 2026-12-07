@@ -1265,5 +1265,6 @@
  "Short {{n}} · {{from}} ({{size}})": "Clip {{n}} · {{from}} ({{size}})",
  "Jumps": "Saltos",
  "Nudges": "Ajustes de velocidad",
- "No description reads the film's title. If it appears on screen, add a line that reads it (for example: \"{{title}}.\").": "Ninguna descripción lee el título de la película. Si aparece en pantalla, agrega una línea que lo lea (por ejemplo: \"{{title}}.\")."
+ "No description reads the film's title. If it appears on screen, add a line that reads it (for example: \"{{title}}.\").": "Ninguna descripción lee el título de la película. Si aparece en pantalla, agrega una línea que lo lea (por ejemplo: \"{{title}}.\").",
+ "Update {{n}}": "Actualización {{n}}"
 }
