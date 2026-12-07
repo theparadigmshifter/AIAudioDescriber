@@ -76,11 +76,13 @@ export function runWorker(media: string, dialogueOut: string, meOut: string, opt
     });
     p.stderr.on("data", (d) => { if (err.length < 4000) err += d; });
     p.on("error", (e) => { clearInterval(watch); reject(e); });
-    p.on("close", (code) => {
+    p.on("close", (code, signal) => {
       clearInterval(watch);
       if (stopped) return resolve(false);
       if (code === 0) return resolve(true);
-      console.error("[dialogue] the split failed:", err.trim().slice(0, 1000));
+      console.error(`[dialogue] the split failed (code ${code}, signal ${signal}):`, err.trim().slice(0, 1000));
+      // Killed without being asked to stop: the server ran out of memory.
+      if (signal === "SIGKILL") return reject(new StemError("The server ran out of memory for the dialogue split. Try again later, when it is less busy."));
       reject(new StemError("The dialogue split failed. Try again; if it fails again, the video's sound may not be readable."));
     });
   });

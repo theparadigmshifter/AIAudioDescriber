@@ -38,9 +38,10 @@ COPY --chown=node:node demos ./demos
 # The speech detector's model (Silero VAD, MIT, 2 MB) for caption drift checks.
 COPY --chown=node:node server/assets ./server/assets
 COPY --chown=node:node --from=build /app/models/htdemucs_fp16weights.onnx ./server/assets/models/
-# Prove the dialogue splitter runs on this processor (2 seconds of tone).
+# Prove the dialogue splitter runs on this processor (2 seconds of tone), and
+# within memory: the live server has 2 GB, shared with the app.
 RUN ffmpeg -v error -f lavfi -i "sine=f=440:d=2" /tmp/smoke.wav \
- && node dist/workers/dialogue-stem.js /tmp/smoke.wav /tmp/smoke-d.m4a /tmp/smoke-me.m4a server/assets/models/htdemucs_fp16weights.onnx \
+ && DIALOGUE_MAX_MB=1600 node dist/workers/dialogue-stem.js /tmp/smoke.wav /tmp/smoke-d.m4a /tmp/smoke-me.m4a server/assets/models/htdemucs_fp16weights.onnx \
  && rm -f /tmp/smoke*
 # Working folders; the real copies of media live in the private S3 bucket.
 RUN mkdir -p uploads thumbnails && chown node:node uploads thumbnails
