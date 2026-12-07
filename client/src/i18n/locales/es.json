@@ -1219,5 +1219,15 @@
  "{{n}} subtitles; {{k}} still break the rules. Fix these lines in the script (shorter words or more time), or deliver as is.": "{{n}} subtítulos; {{k}} aún no cumplen las reglas. Corrige esas líneas en el guion (menos palabras o más tiempo), o entrega así.",
  "Subtitles on": "Subtítulos sí",
  "Subtitles off": "Subtítulos no",
- "Subtitles for {{sound}}": "Subtítulos para {{sound}}"
+ "Subtitles for {{sound}}": "Subtítulos para {{sound}}",
+ "All": "Todos",
+ "All approved. Open the editor and click Finalize to finish.": "Todo aprobado. Abre el editor y haz clic en Finalizar para terminar.",
+ "Everything here is done.": "Todo aquí está terminado.",
+ "Finalized: ready to deliver": "Finalizado: listo para entregar",
+ "In progress": "En curso",
+ "No finished projects yet. A project is done once you click Finalize in its editor.": "Aún no hay proyectos terminados. Un proyecto queda terminado al hacer clic en Finalizar en su editor.",
+ "Project progress": "Avance del proyecto",
+ "Ready to finalize": "Listo para finalizar",
+ "Show projects": "Mostrar proyectos",
+ "{{a}} of {{n}} descriptions approved": "{{a}} de {{n}} descripciones aprobadas"
 }

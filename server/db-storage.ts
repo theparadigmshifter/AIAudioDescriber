@@ -3,7 +3,7 @@
  * but kept across restarts. Times stay in integer milliseconds; description
  * text is stored exactly as written.
  */
-import { and, asc, count, desc, eq, getTableColumns, gte, isNull, sql, type Table } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, gte, inArray, isNull, sql, type Table } from "drizzle-orm";
 import {
   aiUsage, type AiUsage, type InsertAiUsage, jobs, locks, type Job, type NewJob,
   files, processingConfigs, pronunciations, scriptSegments, segmentComments, users, voiceTakes,
@@ -101,6 +101,10 @@ export class DbStorage implements IStorage {
   }
 
   // Script lines
+  async getScriptSegmentsOf(fileIds: number[]): Promise<ScriptSegment[]> {
+    if (!fileIds.length) return [];
+    return this.db().select().from(scriptSegments).where(inArray(scriptSegments.fileId, fileIds)).orderBy(asc(scriptSegments.order), asc(scriptSegments.id));
+  }
   async getScriptSegments(fileId: number): Promise<ScriptSegment[]> {
     return this.db().select().from(scriptSegments).where(eq(scriptSegments.fileId, fileId)).orderBy(asc(scriptSegments.order), asc(scriptSegments.id));
   }

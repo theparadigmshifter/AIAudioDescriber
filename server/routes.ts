@@ -1,3 +1,6 @@
+import { projectProgress } from "@shared/project-progress";
+import { audioFingerprint, finalizedKey } from "./services/final-check";
+import type { ScriptSegment } from "@shared/schema";
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
@@ -72,7 +75,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       fillMissingDurations(storage, files); // "Duration: Unknown" fills in on the next refresh
       // The owner sees everyone's projects, each labelled with whose it is.
       const names = viewer.owner ? new Map((await storage.listUsers()).map((u) => [u.id, u.username])) : null;
+      // Progress on each card (owner, Dec 7, 2026): one query for every project's lines.
+      const linesOf = new Map<number, ScriptSegment[]>();
+      for (const r of await storage.getScriptSegmentsOf(files.map((f) => f.id))) linesOf.set(r.fileId, [...(linesOf.get(r.fileId) ?? []), r]);
+      const progressOf = (f: (typeof files)[number]) => {
+        const rows = linesOf.get(f.id) ?? [];
+        return projectProgress(rows, rows.length > 0 && finalizedKey(f) === audioFingerprint(rows));
+      };
       res.json(files.map((f) => ({
+        progress: progressOf(f),
         ...f,
         metadata: withoutScriptText(f.metadata),
         media: mediaStatus(f),

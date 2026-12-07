@@ -29,6 +29,8 @@ export interface IStorage {
   
   // Script segment methods
   getScriptSegments(fileId: number): Promise<ScriptSegment[]>;
+  /** Script lines of several projects in one go (the Library's progress). */
+  getScriptSegmentsOf(fileIds: number[]): Promise<ScriptSegment[]>;
   getScriptSegment(id: number): Promise<ScriptSegment | undefined>;
   createScriptSegment(segment: InsertScriptSegment): Promise<ScriptSegment>;
   updateScriptSegment(id: number, updates: Partial<ScriptSegment>): Promise<ScriptSegment>;
@@ -313,6 +315,11 @@ export class MemStorage implements IStorage {
   }
 
   // Script segment methods
+  async getScriptSegmentsOf(fileIds: number[]): Promise<ScriptSegment[]> {
+    const ids = new Set(fileIds);
+    return Array.from(this.scriptSegments.values()).filter((s) => ids.has(s.fileId)).sort((a, b) => a.order - b.order);
+  }
+
   async getScriptSegments(fileId: number): Promise<ScriptSegment[]> {
     return Array.from(this.scriptSegments.values())
       .filter(segment => segment.fileId === fileId)

@@ -19,6 +19,8 @@ import type { MediaStatus } from "@shared/media-retention";
 import { t as tx } from "@/i18n";
 import { elapsedClock } from "@shared/timecode";
 import { DemoPicker } from "@/components/demo-picker";
+import type { ProjectProgress } from "@shared/project-progress";
+import { ProjectProgressBar, DoneMark, progressBadge } from "@/components/project-progress";
 import { ProjectClockDialog } from "@/components/project-clock-dialog";
 import { ProjectAttachments, type AttachmentInfo } from "@/components/project-attachments";
 interface LibraryFile {
@@ -38,7 +40,10 @@ interface LibraryFile {
   createdAt: string;
   media?: MediaStatus;
   ownerName?: string; // only in the owner's view: whose project it is
+  progress?: ProjectProgress;
 }
+type LibraryFilter = "all" | "in_progress" | "done";
+const FILTER_STORE = "narratecue-library-filter";
 
 export function LibraryView() {
   const { toast } = useToast();
@@ -96,6 +101,12 @@ export function LibraryView() {
     refetchInterval: (query) =>
       (query.state.data as LibraryFile[] | undefined)?.some((f) => f.status === 'transcribing') ? 4000 : false,
   });
+  // Project management (owner, Dec 7, 2026): All / In progress / Done, remembered in the browser.
+  const [filter, setFilter] = useState<LibraryFilter>(() => (localStorage.getItem(FILTER_STORE) as LibraryFilter) || "all");
+  useEffect(() => { localStorage.setItem(FILTER_STORE, filter); }, [filter]);
+  const isDone = (f: LibraryFile) => f.progress?.stage === "done";
+  const doneCount = files.filter(isDone).length;
+  const shownFiles = filter === "all" ? files : files.filter((f) => (filter === "done") === isDone(f));
 
   const retryTranscription = useMutation({
     mutationFn: async (fileId: number) => {
@@ -253,10 +264,40 @@ export function LibraryView() {
         </div>
       </div>
 
+      {files.length > 0 && (
+        <div role="radiogroup" aria-label={tx("Show projects")} className="inline-flex gap-1 rounded-md bg-gray-100 p-1" data-testid="library-filter">
+          {([
+            ["all", tx("All"), files.length],
+            ["in_progress", tx("In progress"), files.length - doneCount],
+            ["done", tx("Done"), doneCount],
+          ] as [LibraryFilter, string, number][]).map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={filter === id}
+              data-testid={`library-filter-${id}`}
+              onClick={() => setFilter(id)}
+              className={`min-h-9 rounded px-3 text-sm font-medium ${filter === id ? "bg-white text-brand-night shadow-sm" : "text-gray-600 hover:bg-white/60"}`}
+            >
+              {label} <span className="text-gray-500">({n})</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {files.length > 0 && shownFiles.length === 0 && (
+        <p className="text-sm text-gray-600" data-testid="library-filter-empty">
+          {filter === "done" ? tx("No finished projects yet. A project is done once you click Finalize in its editor.") : tx("Everything here is done.")}
+        </p>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {files.map((file) => (
+        {shownFiles.map((file) => (
           <Card key={file.id} id={`project-${file.id}`} className="group overflow-hidden rounded-2xl border-gray-200 shadow-sm transition-shadow hover:shadow-md">
-            <LibraryPreview fileId={file.id} title={file.filename} isAudio={!file.mimeType.startsWith('video')} />
+            <div className="relative">
+              <LibraryPreview fileId={file.id} title={file.filename} isAudio={!file.mimeType.startsWith('video')} />
+              {isDone(file) && <DoneMark />}
+            </div>
 
             <CardHeader className="pb-2 pt-4">
               <div className="flex items-start justify-between gap-2">
@@ -270,7 +311,7 @@ export function LibraryView() {
                     {file.filename}
                   </CardTitle>
                 </div>
-                {getStatusBadge(file.status)}
+                {(file.progress && file.progress.stage !== "no_descriptions" && progressBadge(file.progress)) || getStatusBadge(file.status)}
               </div>
               {/* One quiet line of facts */}
               <p className="text-xs text-gray-600">
@@ -285,6 +326,7 @@ export function LibraryView() {
                   file.ownerName ? `By ${file.ownerName}` : null,
                 ].filter(Boolean).join(' · ')}
               </p>
+              {file.progress && file.progress.descriptions > 0 && <ProjectProgressBar progress={file.progress} />}
             </CardHeader>
 
             <CardContent className="space-y-3">
