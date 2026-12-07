@@ -173,3 +173,161 @@ export function buildScc(subs: Subtitle[], opts: SccOptions = {}): { content: st
   });
   return { content: lines.join("\n"), report: makeReport(CEA608.id, "broadcast-captions", issues) };
 }
+
+// ---------------------------------------------------------------------------
+// Reading SCC (roadmap S5, second half): an SCC file brought in as a timed
+// script, e.g. the subtitling team's broadcast captions. Pop-on captions are
+// read exactly (shown on End Of Caption, gone on Erase Displayed Memory or
+// the next caption); roll-up and paint-on lines become one line each. The
+// words are kept as broadcast: special and extended characters (¿ ¡ Á ...)
+// come back as the letters they stand for.
+
+const BASIC_BACK: Record<number, string> = Object.fromEntries(Object.entries(BASIC_SWAP).map(([ch, b]) => [b, ch]));
+const SPECIAL_BACK: Record<number, string> = Object.fromEntries(Object.entries(SPECIAL).map(([ch, b]) => [b, ch]));
+const EXTENDED_BACK: Record<string, string> = Object.fromEntries(Object.entries(EXTENDED).map(([ch, [a, b]]) => [`${a}:${b}`, ch]));
+const PAC_ROW: Record<string, number> = Object.fromEntries(Object.entries(ROW_PAC).map(([row, [a, b]]) => [`${a}:${b}`, Number(row)]));
+
+/** A caption read from an SCC file, on the file's own frame count. */
+export interface SccCue { startFrame: number; endFrame: number; rows: string[] }
+
+/** "01:00:00;00" (drop-frame) or "01:00:00:00" as a frame count. */
+export function sccFrame(tc: string): number | null {
+  const m = tc.match(/^(\d{2}):(\d{2}):(\d{2})([:;.,])(\d{2})$/);
+  if (!m) return null;
+  const [h, mi, s, f] = [+m[1], +m[2], +m[3], +m[5]];
+  const nominal = (h * 3600 + mi * 60 + s) * 30 + f;
+  if (m[4] !== ";" && m[4] !== ",") return nominal;
+  const minutes = h * 60 + mi;
+  return nominal - 2 * (minutes - Math.floor(minutes / 10));
+}
+
+const ndfTimecode = (frame: number) => {
+  const two = (x: number) => String(x).padStart(2, "0");
+  return `${two(Math.floor(frame / 108000) % 24)}:${two(Math.floor(frame / 1800) % 60)}:${two(Math.floor(frame / 30) % 60)}:${two(frame % 30)}`;
+};
+
+interface Channel {
+  mode: "pop" | "roll" | "paint";
+  row: number;
+  hidden: Map<number, string>;
+  shown: { rows: Map<number, string>; start: number } | null;
+  roll: { text: string; start: number } | null;
+  cues: SccCue[];
+}
+
+const rowsOf = (m: Map<number, string>) => Array.from(m.entries()).sort((a, b) => a[0] - b[0]).map(([, t]) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
+
+/** Every caption in an SCC file, per data channel (CC1, CC2), plus whether its timecode is drop-frame. */
+export function readScc(content: string): { channels: Record<SccChannel, SccCue[]>; dropFrame: boolean } {
+  const ch: Record<SccChannel, Channel> = {
+    1: { mode: "pop", row: 15, hidden: new Map(), shown: null, roll: null, cues: [] },
+    2: { mode: "pop", row: 15, hidden: new Map(), shown: null, roll: null, cues: [] },
+  };
+  let dropFrame = false;
+  let active: SccChannel = 1;
+  let prevCtrl = "";
+  let lastFrame = 0;
+  const endShown = (c: Channel, at: number) => {
+    if (c.shown) {
+      const rows = rowsOf(c.shown.rows);
+      if (rows.length) c.cues.push({ startFrame: c.shown.start, endFrame: Math.max(at, c.shown.start + 1), rows });
+    }
+    c.shown = null;
+  };
+  const endRoll = (c: Channel, at: number) => {
+    const t = c.roll?.text.replace(/\s+/g, " ").trim();
+    if (c.roll && t) c.cues.push({ startFrame: c.roll.start, endFrame: Math.max(at, c.roll.start + 1), rows: [t] });
+    c.roll = null;
+  };
+  const write = (c: Channel, text: string, at: number, replaceLast = false) => {
+    const edit = (s: string) => (replaceLast ? s.slice(0, -1) : s) + text;
+    if (c.mode === "pop") { c.hidden.set(c.row, edit(c.hidden.get(c.row) ?? "")); return; }
+    if (c.mode === "paint") {
+      if (!c.shown) c.shown = { rows: new Map(), start: at };
+      c.shown.rows.set(c.row, edit(c.shown.rows.get(c.row) ?? ""));
+      return;
+    }
+    if (!c.roll) c.roll = { text: "", start: at };
+    c.roll.text = edit(c.roll.text);
+  };
+
+  for (const line of content.replace(/^﻿/, "").split(/\r?\n/)) {
+    const m = line.trim().match(/^(\d{2}:\d{2}:\d{2}[:;.,]\d{2})\s+(.+)$/);
+    if (!m) continue;
+    if (/[;,]/.test(m[1])) dropFrame = true;
+    const first = sccFrame(m[1]);
+    if (first === null) continue;
+    m[2].trim().split(/\s+/).forEach((word, k) => {
+      if (!/^[0-9a-fA-F]{4}$/.test(word)) return;
+      const at = first + k;
+      lastFrame = Math.max(lastFrame, at);
+      const a = parseInt(word.slice(0, 2), 16) & 0x7f, b = parseInt(word.slice(2), 16) & 0x7f;
+      if (a >= 0x10 && a <= 0x1f) {
+        // Control codes are sent twice: the repeat is ignored.
+        if (word.toLowerCase() === prevCtrl) { prevCtrl = ""; return; }
+        prevCtrl = word.toLowerCase();
+        active = a >= 0x18 ? 2 : 1;
+        const c = ch[active];
+        const base = a & 0xf7;
+        if ((base === 0x14 || base === 0x15) && b >= 0x20 && b <= 0x2f) {
+          switch (b) {
+            case 0x20: c.mode = "pop"; break;
+            case 0x25: case 0x26: case 0x27: if (c.mode !== "roll") endShown(c, at); c.mode = "roll"; break;
+            case 0x29: c.mode = "paint"; break;
+            case 0x21: write(c, "", at, true); break;
+            case 0x2c: endShown(c, at); endRoll(c, at); break;
+            case 0x2d: endRoll(c, at); break;
+            case 0x2e: c.hidden.clear(); break;
+            case 0x2f: endShown(c, at); c.shown = { rows: new Map(c.hidden), start: at }; c.hidden.clear(); break;
+          }
+          return;
+        }
+        if (base === 0x17 && b >= 0x21 && b <= 0x23) return; // tab offset
+        if (b >= 0x40) {
+          const row = PAC_ROW[`${base}:${b >= 0x60 ? 0x60 : 0x40}`];
+          if (row) {
+            if (c.mode === "roll" && c.roll && row !== c.row) write(c, " ", at);
+            c.row = row;
+          }
+          return;
+        }
+        if (base === 0x11 && b >= 0x20 && b <= 0x2f) { write(c, " ", at); return; } // mid-row style: shows as a space
+        if (base === 0x11 && b >= 0x30) { write(c, SPECIAL_BACK[b] ?? "", at); return; }
+        if (base === 0x12 || base === 0x13) {
+          const x = EXTENDED_BACK[`${base}:${b}`];
+          if (x) write(c, x, at, true); // replaces the plain fallback letter
+          return;
+        }
+        return;
+      }
+      prevCtrl = "";
+      const text = [a, b].filter((x) => x >= 0x20).map((x) => BASIC_BACK[x] ?? String.fromCharCode(x)).join("");
+      if (text) write(ch[active], text, at);
+    });
+  }
+  for (const c of [ch[1], ch[2]]) {
+    // Anything still on screen at the end of the file stays up for 3 seconds.
+    if (c.shown) endShown(c, Math.max(lastFrame, c.shown.start + 90));
+    if (c.roll) endRoll(c, Math.max(lastFrame, c.roll.start + 90));
+    c.cues.sort((x, y) => x.startFrame - y.startFrame);
+    // A caption stays up until the next one replaces it.
+    c.cues.forEach((cue, i) => { const next = c.cues[i + 1]; if (next && cue.endFrame > next.startFrame) cue.endFrame = next.startFrame; });
+  }
+  return { channels: { 1: ch[1].cues, 2: ch[2].cues }, dropFrame };
+}
+
+/** True when the text is an SCC file. */
+export const isScc = (content: string) => /^﻿?\s*Scenario_V1\.0/.test(content);
+
+/**
+ * An SCC file as timed text the script reader understands ("start --> end",
+ * then the words, rows joined into one line). Uses CC1, or CC2 when CC1 is
+ * empty. Times stay on the file's own timecode.
+ */
+export function sccToTimedText(content: string): { text: string; channel: SccChannel; cues: number; otherChannelCues: number } {
+  const { channels, dropFrame } = readScc(content);
+  const channel: SccChannel = channels[1].length || !channels[2].length ? 1 : 2;
+  const tc = dropFrame ? dropFrameTimecode : ndfTimecode;
+  const text = channels[channel].map((c) => `${tc(c.startFrame)} --> ${tc(c.endFrame)}\n${c.rows.join(" ")}\n`).join("\n");
+  return { text, channel, cues: channels[channel].length, otherChannelCues: channels[channel === 1 ? 2 : 1].length };
+}

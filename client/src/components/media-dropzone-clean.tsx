@@ -67,6 +67,7 @@ function reasonText(r: ClassifyReason, cues?: number): string {
     case "srt": return tx("SRT captions, {{n}}+ timed lines", { n: cues ?? 0 });
     case "premiere": return tx("Premiere transcript, {{n}}+ timed lines", { n: cues ?? 0 });
     case "vtt": return tx("WebVTT captions, {{n}}+ timed lines", { n: cues ?? 0 });
+    case "scc": return tx("SCC broadcast captions, {{n}}+ timed lines", { n: cues ?? 0 });
     case "noTimecodes": return tx("Text without timecodes: kept with the project as an attachment");
     default: return tx("Not read by NarrateCue yet: kept with the project as an attachment");
   }

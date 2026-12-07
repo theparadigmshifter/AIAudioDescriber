@@ -6,11 +6,14 @@
  *   Pastor
  *   Let's pray.
  *
- * and SRT captions ("00:00:01,000 --> 00:00:03,500"). Words and speaker
+ * SRT captions ("00:00:01,000 --> 00:00:03,500"), WebVTT, and SCC
+ * broadcast captions (read by shared/scc.ts). Words and speaker
  * names are kept exactly as written. Times are converted to milliseconds
  * relative to the start of the video (the export uses the sequence's
  * timecode, which usually doesn't start at 0).
  */
+
+import { isScc, sccToTimedText } from "./scc";
 
 /** A timecode as written: hours, minutes, seconds, then frames (or milliseconds for SRT). */
 export interface Timecode {
@@ -83,6 +86,7 @@ export function vttToSrtText(content: string): string {
 
 export function parseTimedScript(content: string): ScriptCue[] {
   if (/^\uFEFF?WEBVTT/.test(content)) content = vttToSrtText(content);
+  else if (isScc(content)) content = sccToTimedText(content).text;
   const lines = content.replace(/^﻿/, "").split(/\r?\n/);
   const cues: ScriptCue[] = [];
   let i = 0;

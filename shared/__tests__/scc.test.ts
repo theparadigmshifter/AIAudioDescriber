@@ -76,3 +76,66 @@ describe("SCC broadcast captions", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe("SCC import", () => {
+  // Imports at the bottom so the export tests above stay untouched.
+  const { readScc, sccFrame, sccToTimedText, isScc } = require("../scc");
+  const { parseTimedScript } = require("../script-import");
+  const { classify } = require("../ingest");
+
+  it("reads drop-frame and non-drop timecodes", () => {
+    expect(sccFrame("00:00:01:00")).toBe(30);
+    expect(sccFrame("00:01:00;02")).toBe(1800);
+    expect(sccFrame("00:10:00;00")).toBe(17982);
+    expect(sccFrame("nope")).toBeNull();
+  });
+
+  it("round-trips our own export, accents and timing included", () => {
+    const subs = [
+      { startMs: 1000, endMs: 3000, lines: ["Hello there."] },
+      { startMs: 4000, endMs: 6500, lines: ["¿Qué? ¡Sí!", "Ñandú Á É"] },
+    ];
+    const { content } = buildScc(subs);
+    expect(isScc(content)).toBe(true);
+    const { channels } = readScc(content);
+    const cues = channels[1];
+    expect(cues).toHaveLength(2);
+    expect(cues[0].rows).toEqual(["Hello there."]);
+    expect(cues[1].rows).toEqual(["¿Qué? ¡Sí!", "Ñandú Á É"]);
+    // Pop-on cues show at end-of-caption, a few frames after loading starts: within a second.
+    expect(Math.abs(cues[1].startFrame - msToFrame(4000))).toBeLessThanOrEqual(30);
+    const script = parseTimedScript(content);
+    expect(script.map((c: any) => c.text)).toEqual(["Hello there.", "¿Qué? ¡Sí! Ñandú Á É"]);
+  });
+
+  it("falls back to channel 2 when channel 1 is empty", () => {
+    const { content } = buildScc([{ startMs: 1000, endMs: 2000, lines: ["Second channel."] }], { channel: 2 });
+    const out = sccToTimedText(content);
+    expect(out.channel).toBe(2);
+    expect(out.cues).toBe(1);
+    expect(out.text).toContain("Second channel.");
+  });
+
+  it("reads roll-up captions line by line", () => {
+    const ctl = (b: number) => { const w = parity(0x14).toString(16) + parity(b).toString(16).padStart(2, "0"); return `${w} ${w}`; };
+    const row = (t: string) => encodeRow(t).words.join(" ");
+    const content = [
+      "Scenario_V1.0", "",
+      `00:00:01:00\t${ctl(0x25)} ${pac(15, 0).join(" ")} ${row("First line")}`, "",
+      `00:00:03:00\t${ctl(0x2d)} ${pac(15, 0).join(" ")} ${row("Second line")}`, "",
+      `00:00:05:00\t${ctl(0x2c)}`, "",
+    ].join("\n");
+    const cues = readScc(content).channels[1];
+    expect(cues.map((c: any) => c.rows.join(" "))).toEqual(["First line", "Second line"]);
+    // Roll-up text shows as its characters arrive, a few frames after the timecode.
+    expect(cues[0].startFrame - 30).toBeGreaterThanOrEqual(0);
+    expect(cues[0].startFrame - 30).toBeLessThan(10);
+  });
+
+  it("classifies a dropped .scc file as captions", () => {
+    const { content } = buildScc([{ startMs: 1000, endMs: 3000, lines: ["Hi."] }]);
+    const c = classify({ name: "show.scc", head: content });
+    expect(c.role).toBe("captions");
+    expect(c.why).toBe("scc");
+  });
+});
