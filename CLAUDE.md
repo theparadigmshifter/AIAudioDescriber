@@ -153,14 +153,14 @@ into the repo).
 - The office Mac is not used for this project; heavy AI work goes to free
   Colab or a rented graphics card, cost estimate first.
 - Long replies (owner, Dec 7, 2026; the owner reads on a phone and loses the
-  thread when a reply scrolls far). Chat replies are "cards" (owner chose
-  this Dec 7, 2026): first a short `> **👉 YOUR NEXT STEP**` card, then each
-  topic as its own quoted card (`> **✅ DONE**`, `> **⚠️ WATCH OUT**`,
-  `> **⏳ WAITING**` ...) with a bold title and 3 lines max. Longer material
-  (details, sources) goes in closed boxes (`<details><summary>Title</summary>
-  ... </details>`) under the cards. Trivia: one italic line, last. The
-  five-line report stays visible. Ask the owner's decisions as clickable
-  choices (AskUserQuestion), not in the text.
+  thread when a reply scrolls far). The Claude app shows `<details>` as raw
+  text (owner's screenshot, Dec 7, 2026), so: chat holds only the OPEN cards
+  (`> **👉 YOUR NEXT STEP**` first, then anything urgent, 3 lines max each)
+  and the five-line report. Everything else (done, details, sources, trivia
+  last) goes as CLOSED tap-to-open cards on the private artifact page
+  "Claude replies" (50b7ed44-2f1d-4e54-82d2-e802e42cd22d), republished with
+  the newest reply; link it at the bottom of the reply. Short replies: chat
+  only. Ask the owner's decisions as clickable choices (AskUserQuestion).
 - New tech, tools, APIs, coding or media tools: do a brief web search first
   for "things we both might not know", and fold the findings into the answer.
 - For tools not already connected, prefer free tiers, free or open-source
