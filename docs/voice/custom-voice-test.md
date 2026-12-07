@@ -20,6 +20,13 @@
    - Same rules as today: text never changed; speed-up limits; spoken scripts follow vo-style.md.
 6. **Step 2 (roadmap, later; owner, Dec 7, 2026):** if the likeness is weak, Qwen3-TTS on a free Google Colab graphics card (a ready-to-run notebook; the owner uploads the recordings). Not on the office Mac (owner: it isn't used for this project), not on the owner's PC (its Radeon RX 580 isn't supported by these tools).
 
+## How the recordings are used (checked in the tuner's docs, Dec 7, 2026)
+- **No set text:** any clean speech works. The scripts below are suggestions; the owner may write or improvise his own.
+- **Only the first 30 seconds count** (the tuner reads the first 30 s of a file). So: the **consent sentence goes in its own file**, and each voice sample is 15–30 s.
+- **The pack copies the delivery, not just the voice:** read dramatically and every AD line comes out dramatic. AD (Netflix guide) wants clear, calm, unobtrusive narration for most work. So record **one sample per tone** and keep them as separate packs to pick from per project: (1) neutral AD narrator, (2) warm host (podcast intros), (3) expressive or spooky storyteller (Described Classics horror). Each in English and in Spanish: 6 short samples.
+- **More samples don't train step 1:** the tuner makes a pack from one clip in one pass. Several clips help only by letting us pick the best take.
+- **More samples do help step 2 (later):** Qwen3-TTS clones from a few seconds, but fine-tuning it for a close likeness wants a larger set of clean sentences (tens of minutes is typical). Worth collecting over time: clean takes, same mic and room, each kept with the consent file in the private Drive folder.
+
 ## Two languages (owner, Dec 7, 2026: record English and Spanish)
 - **The Kokoro model speaks Spanish** (it has Latin-American-friendly Spanish voices), but **the package our app uses (`kokoro-js`) only speaks English.** Spanish voice-overs in the app would need the Spanish pronunciation step added (the Python or ONNX version of Kokoro does it); that's its own PR, after this test.
 - A voice pack is a "sound of the voice" fingerprint, not tied to a language, so one pack can read both. The test makes **two packs** (from the English and the Spanish recording) and compares four renders: EN pack reading English and Spanish, ES pack reading English and Spanish. Some English accent may carry into Spanish (and the other way); the test shows how much.
@@ -36,4 +43,4 @@
 >
 > La lluvia corre por la ventana. Maya guarda el mapa en el bolsillo y sale por la puerta de atrás. Un auto sube por un camino angosto hacia un viejo cementerio. Dos figuras salen de las sombras, despacio. Las luces parpadean y se apagan. Ella toma el teléfono; no hay línea. Amanece. La luz del sol cae sobre una mesa de cocina vacía. En la pantalla: «Capítulo uno, mil novecientos sesenta y ocho».
 
-Tips (both): same distance from the phone the whole time, no music or fan noise, normal narrating pace, one take is fine.
+Tips (all): record the consent sentence as its own file first, then each tone as its own 15–30 s file; same distance from the phone the whole time, no music or fan noise, normal narrating pace, one take is fine.
