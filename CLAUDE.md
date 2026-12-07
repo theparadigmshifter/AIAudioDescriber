@@ -30,6 +30,17 @@ AI audio description platform. See docs/migration-brief.md for full context.
   goes in; every simulated number is labelled SIMULATED or projected in any
   pitch or doc.
 
+## Files and naming (owner, Dec 7, 2026)
+- Internal files (Drive, Colab, renders, decks, videos):
+  `nc_<area>_<topic>_<yyyy-mm-dd>[_v2][_PRIVATE].<ext>`, lowercase, hyphens.
+  Areas: sales, legal, colab, voice, demo, specs, marketing, ops, archive.
+- Drive "AI Audio Describer": Sales, Legal and Voice (private), Colab, Demo,
+  Specs, Claude Chat docs (only what Claude reads), Archive (the Replit-era
+  copy stays whole: it is 2025 evidence). Plan: `docs/roadmap.md` (Tidy-up);
+  checklist: private Drive doc "NarrateCue tidy-up checklist (PRIVATE)".
+- Claude's work files: session scratch, never committed. Never commit key or
+  credential files (an old AWS key CSV was found in `attached_assets/`, Dec 7).
+
 ## App texts and languages
 - Every on-screen text goes through `tx("English text")` (from `@/i18n`), and
   needs a Spanish entry in `client/src/i18n/locales/es.json`. The test
@@ -126,6 +137,14 @@ AI audio description platform. See docs/migration-brief.md for full context.
 - Slack posts appear under the owner's name: start them with "🤖 Claude:".
 
 ## Voice-overs
+- Two voice tiers (owner, Dec 7, 2026): Kokoro (in the app) for drafts, so the
+  Library and editor play fast; Qwen3-TTS is the "best" final voice, not in the
+  app yet (later: a rented GPU worker, no copy-paste for users).
+- Dev renders with Qwen (owner, Dec 7, 2026): Claude gives ONE paste-and-run
+  Colab cell; the owner runs it in Colab Pro and saves the zip in Drive "AI
+  Audio Describer/Colab"; Claude downloads it from there (Drive connector:
+  downloads up to 10 MB, uploads about 7.5 MB; bigger files go through chat).
+  No automation of this loop unless the owner asks.
 - Spoken scripts follow docs/marketing/vo-style.md (e.g. say-it spelling
   "Narrate Cue", acronyms as "A.D.A.").
 
