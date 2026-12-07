@@ -82,9 +82,12 @@ router.get("/script/:fileId/subtitles", async (req, res) => {
     const cues = captionCues(await captionLines(fileId, rows), mode);
     const fps = frameRateInfo(file.frameRate)?.fps ?? null;
     const { subtitles, issues } = shapeSubtitles(cues.map((c) => ({ startMs: c.startMs, endMs: c.endMs, text: c.text })), profile, { fps, audience });
+    const clock = exportClock(file, asTimeBasis(req.query.basis));
     res.set("Cache-Control", "no-store").json({
-      profile: profile.id, audience, mode, fps, count: subtitles.length, issues,
-      content: buildSubtitleSrt(subtitles, exportClock(file, asTimeBasis(req.query.basis))),
+      profile: profile.id, audience, mode, fps, count: subtitles.length,
+      // Issue times on the same clock as the SRT (audit A-001).
+      issues: issues.map((i) => ({ ...i, startMs: clock(i.startMs) })),
+      content: buildSubtitleSrt(subtitles, clock),
     });
   } catch (error) {
     console.error("Subtitles error:", error);

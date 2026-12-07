@@ -102,8 +102,11 @@ export function LibraryView() {
       (query.state.data as LibraryFile[] | undefined)?.some((f) => f.status === 'transcribing') ? 4000 : false,
   });
   // Project management (owner, Dec 7, 2026): All / In progress / Done, remembered in the browser.
-  const [filter, setFilter] = useState<LibraryFilter>(() => (localStorage.getItem(FILTER_STORE) as LibraryFilter) || "all");
-  useEffect(() => { localStorage.setItem(FILTER_STORE, filter); }, [filter]);
+  // Storage can be blocked by browser policy: then the filter simply isn't remembered (audit A-001).
+  const [filter, setFilter] = useState<LibraryFilter>(() => {
+    try { const v = localStorage.getItem(FILTER_STORE); return v === "in_progress" || v === "done" ? v : "all"; } catch { return "all"; }
+  });
+  useEffect(() => { try { localStorage.setItem(FILTER_STORE, filter); } catch { /* not remembered */ } }, [filter]);
   const isDone = (f: LibraryFile) => f.progress?.stage === "done";
   const doneCount = files.filter(isDone).length;
   const shownFiles = filter === "all" ? files : files.filter((f) => (filter === "done") === isDone(f));

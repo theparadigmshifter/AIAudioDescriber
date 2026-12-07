@@ -77,7 +77,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const names = viewer.owner ? new Map((await storage.listUsers()).map((u) => [u.id, u.username])) : null;
       // Progress on each card (owner, Dec 7, 2026): one query for every project's lines.
       const linesOf = new Map<number, ScriptSegment[]>();
-      for (const r of await storage.getScriptSegmentsOf(files.map((f) => f.id))) linesOf.set(r.fileId, [...(linesOf.get(r.fileId) ?? []), r]);
+      for (const r of await storage.getScriptSegmentsOf(files.map((f) => f.id))) {
+        const list = linesOf.get(r.fileId);
+        if (list) list.push(r); else linesOf.set(r.fileId, [r]);
+      }
       const progressOf = (f: (typeof files)[number]) => {
         const rows = linesOf.get(f.id) ?? [];
         return projectProgress(rows, rows.length > 0 && finalizedKey(f) === audioFingerprint(rows));

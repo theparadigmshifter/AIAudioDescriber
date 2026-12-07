@@ -27,7 +27,7 @@ Read the section you need; CLAUDE.md keeps only the rules. (Owner, Dec 7, 2026.)
 - ffmpeg can't resolve hosts through the proxy: download with curl first, then cut with ffmpeg. The archive.org download hosts already allowed are on the environment.
 
 ## Code gotchas (each cost a test round)
-- TypeScript targets es5 for regexes: no `u` flag or `\p{L}`; use explicit ranges such as `À-ɏ`.
+- TypeScript targets es5 for regexes: no `u` flag or `\p{L}`; use explicit ranges such as `\u00c0-\u024f`.
 - `client/src/i18n/locales/es.json` is written with Python `json.dumps(d, ensure_ascii=False, indent=1) + "\n"`; call `tx()` inside functions, not at module level; Spanish UI verbs in the infinitive for actions ("Empezar…").
 - `ScriptSegment` type comes from `@shared/schema`.
 - Playwright e2e (`e2e/auto-flow.cjs`): wait for an element to go with `waitFor({ state: "detached" })`, not an immediate `count()` after a click; add a `feature(...)` close-up for every new visible feature.
