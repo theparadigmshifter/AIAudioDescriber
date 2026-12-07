@@ -1252,6 +1252,19 @@ NarrateCue is the first product of a connected suite: NarrateCue → shared loca
 ### Planned: synthetic voice labelled in final files (owner, Dec 7, 2026; small)
 Final audio and video files say "synthetic voice" (and the voice used) in their metadata, so AI-made narration is identifiable downstream; working downloads stay named DRAFT. Fits the Final export and Publish pack.
 
+### Planned later: speed and sync testing (owner, Dec 7, 2026: "playback looks good, roadmap more testing for later")
+Where it stands:
+- PR 77: a speed change briefly pauses the narrator and restarts it in step.
+- PR 78: the timing readout (`?sync=1`).
+- The owner's test after PR 78: playback looks good.
+
+What to test later:
+- **Device matrix:** Chrome, Safari and Firefox on a computer; iPhone and Android. Speeds 0.5x to 2x. Changes made mid-line. Several minutes of play at each speed. A slow connection (phone network).
+- **Each run:** watch the `?sync=1` readout. The gap should stay under 0.15 s, and the "Corrections" count should stay near zero while playing steadily.
+- **Automated check:** a browser test (`e2e`) that plays the demo at 1x, 1.5x and 2x and fails if the narrator's gap goes over 0.15 s. The test browser has no real speakers, so it can't hear buffered sound: the device matrix stays a manual check.
+- **If drift comes back:** keep the narrator in step by nudging its speed slightly (e.g. ×1.02 for a moment) instead of jumping. That's the common practice; see `docs/research/2026-12-07-033-frame-rates-sync.md`.
+- **Linked:** the ingest engine's version matching (warn → fix with approval → fail with export steps), same research doc.
+
 ### Ideas parked (worth knowing, not worth building yet)
 
 - On-demand Q&A during playback ("what's on screen now?") — ViDscribe shows
