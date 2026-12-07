@@ -1294,13 +1294,17 @@ Goal: money for development from things we can build in days, that cost little t
       V -. "I2: Vantage step<br/>(alternative)" .-> N
       S -. "I3: transcript / SRT" .-> N
       N -. "I4: AD script, WAV,<br/>captions back" .-> SP
+      S --> D[Station Drop<br/>web delivery + emails]
+      N -. "I5: AD files and SCC<br/>(to ask them)" .-> D
+      D --> B[Broadcasters]
     ```
   - **I1 SharePoint pickup (owner chose this entry point, Dec 7, 2026; 1–2 PRs):** NarrateCue watches one SharePoint folder through Microsoft Graph, with access to that one site only (`Sites.Selected`, granted by their IT). A new proxy there becomes a NarrateCue project automatically, named by their template. Free Graph API; no change to Vantage.
   - **I2 Vantage step (alternative, 1 PR):** their Vantage workflow gets one more delivery step that sends the proxy to NarrateCue's private inbox (S3, write-only for that step, no public access) or calls a NarrateCue webhook. Use it if they'd rather not grant SharePoint access. Vantage has a REST API and delivery ("Deploy") actions for this.
   - **I3 Reuse their transcript (small):** their transcription or subtitle output (SRT or Premiere text) is imported as the script, using the existing import and the Update 86 drift check. That saves our transcription cost and keeps one source of truth.
   - **I4 Deliver back (1 PR):** the finished AD script, voice-over WAV, described mix and captions are written to an "AD out" folder next to the proxy, named by their convention, with status in a small manifest file.
+  - **I5 Delivery to broadcasters (to ask them first):** on the way out, the employer uses its own web-based delivery system (they call it "Station Drop"). It sends the broadcasters automatic emails when their files and closed captions are ready. Ask in Phase 0 to see how it works (does it have an API or a drop folder? what does each station receive: SCC, video, AD mix?). Then NarrateCue's finished files (AD mix, AD script, SCC from S5) go into it as one more delivery, so stations get AD through the same email they already trust. NarrateCue doesn't send broadcaster emails itself.
   - **Rules:** read only the folders they name; their media stays theirs and is deleted from NarrateCue on their schedule (MSA terms, Phase 2); no client media to AI agents; everything logged.
-  - **To confirm in Phase 0:** Vantage version and licence (REST API and Deploy actions available?), the SharePoint site and folder layout, proxy template names and specs, the transcript format, and who at their IT grants access.
+  - **To confirm in Phase 0:** how Station Drop takes files (API, folder or upload page) and what each station receives, the Vantage version and licence (REST API and Deploy actions available?), the SharePoint site and folder layout, proxy template names and specs, the transcript format, and who at their IT grants access.
 - **Phase 2, MSA terms in the pipeline (2 PRs):**
   - Each client account carries its MSA terms as **project defaults**: spec profile, deliverables, turnaround, data retention, and whether AI may be used on its media. The final check enforces them.
   - Orders link to the MSA version they were accepted under.
