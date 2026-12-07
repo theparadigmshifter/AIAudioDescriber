@@ -334,6 +334,17 @@ async function run() {
       await page.getByTestId("subtitle-download").click();
       const name = (await dl).suggestedFilename();
       if (!/Subtitles with AD - Netflix EN - DRAFT\.srt$/.test(name)) throw new Error("Unexpected subtitle file name: " + name);
+      // Broadcast captions (Update 88): SCC on CC1, checked and downloaded.
+      await page.getByTestId("subtitle-format-scc").click();
+      await check.getByText(/\d+ subtitles/).waitFor({ timeout: 20_000 });
+      await feature(page.getByRole("dialog"), "subtitles-scc.png");
+      const dl2 = page.waitForEvent("download", { timeout: 15_000 });
+      await page.getByTestId("subtitle-download").click();
+      const scc = await dl2;
+      if (!/Broadcast CC1 - DRAFT\.scc$/.test(scc.suggestedFilename())) throw new Error("Unexpected SCC file name: " + scc.suggestedFilename());
+      const sccText = require("fs").readFileSync(await scc.path(), "utf8");
+      if (!sccText.startsWith("Scenario_V1.0")) throw new Error("SCC file doesn't start with Scenario_V1.0");
+      log("scc:", sccText.split("\n").filter((l) => /^\d/.test(l)).length, "timed lines");
       await page.keyboard.press("Escape");
     }
     // Finalize (owner, Dec 6, 2026): Lock all approved and Fix in the Final export window, then Finalize
