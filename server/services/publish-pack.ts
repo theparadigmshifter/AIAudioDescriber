@@ -98,7 +98,10 @@ function ffmpeg(args: string[]): Promise<void> {
 
 /** The film with the described mix as its sound. Returns whether the picture was copied as is. */
 export async function muxFilm(video: string, mixWav: string, out: string, title: string): Promise<boolean> {
-  const common = ["-i", video, "-i", mixWav, "-map", "0:v:0", "-map", "1:a:0"];
+  // Only the picture and the described mix: the source's chapters (an MP4 keeps
+  // them as a text track, which players such as VLC show as a subtitle, e.g.
+  // "Chapter 01" over the whole film) and its other tags are left out.
+  const common = ["-i", video, "-i", mixWav, "-map", "0:v:0", "-map", "1:a:0", "-map_chapters", "-1", "-map_metadata", "-1"];
   const tail = [
     "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
     "-metadata", `title=${title}`, "-metadata:s:a:0", "title=Described audio", "-metadata:s:a:0", "language=eng", out,

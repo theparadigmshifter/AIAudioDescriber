@@ -63,10 +63,15 @@ describe("podcast chapters", () => {
 async function project() {
   const name = `pack-test-${Date.now()}-${Math.round(Math.random() * 1e6)}.mp4`;
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  // The source has a chapter of its own (like the Sintel demo), which the film must not carry.
+  const chapters = path.join(UPLOADS_DIR, `${name}.chapters.txt`);
+  fs.writeFileSync(chapters, ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=8000\ntitle=Chapter 01\n");
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
     "-f", "lavfi", "-i", "testsrc=size=160x90:rate=24:duration=8",
     "-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.2:duration=8:sample_rate=48000",
+    "-i", chapters, "-map", "0", "-map", "1", "-map_chapters", "2",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(UPLOADS_DIR, name)]);
+  fs.rmSync(chapters, { force: true });
   const f = await storage.createFile({
     filename: name, originalName: "Night Film.mp4", fileName: name, size: 1, mimeType: "video/mp4",
     s3Key: null, s3Url: null, status: "transcribed", processingProgress: 100,
@@ -88,8 +93,9 @@ test("makes the film with AD and the podcast with intro, chapters and outro", as
     expect(steps[steps.length - 1]).toEqual([3, 3]);
     expect(info.chapters.map((c) => c.title)).toEqual(["Intro", "Maya pockets the map.", "Outro"]);
 
-    const film = JSON.parse(probe((await packFile(fileId, "film"))!, "-show_streams -show_format"));
-    expect(film.streams.map((s: any) => s.codec_name)).toEqual(["h264", "aac"]);
+    const film = JSON.parse(probe((await packFile(fileId, "film"))!, "-show_streams -show_format -show_chapters"));
+    expect(film.streams.map((s: any) => s.codec_name)).toEqual(["h264", "aac"]); // no chapter text track
+    expect(film.chapters).toEqual([]); // the source's "Chapter 01" isn't carried over
     expect(Number(film.format.duration)).toBeGreaterThan(7.5);
 
     const pod = JSON.parse(probe((await packFile(fileId, "podcast"))!, "-show_chapters -show_format"));
