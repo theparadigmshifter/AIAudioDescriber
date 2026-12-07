@@ -37,6 +37,14 @@ const KEPT = { dialogue: "dialogue.m4a", me: "me.m4a" } as const;
 const DIR = () => cacheDir("narratecue-dialogue");
 const workPath = (fileId: number, part: StemPart) => path.join(DIR(), String(fileId), KEPT[part]);
 
+/**
+ * Memory settings for the split's process: give freed memory back to the
+ * system between pieces. Without them the process grew to about 1.7 GB on a
+ * 2-minute clip; with them about 1.0 GB (measured Dec 7, 2026). The live
+ * server has 2 GB, shared with the app.
+ */
+export const STEM_MALLOC_ENV = { MALLOC_ARENA_MAX: "1", MALLOC_TRIM_THRESHOLD_: "131072", MALLOC_MMAP_THRESHOLD_: "131072" };
+
 /** A failure the person can act on (shown as is). */
 export class StemError extends Error {}
 
@@ -56,7 +64,7 @@ export interface SplitOptions {
 export function runWorker(media: string, dialogueOut: string, meOut: string, opts: SplitOptions & { total: number }): Promise<boolean> {
   const { cmd, args } = workerCommand();
   return new Promise((resolve, reject) => {
-    const p = spawn(cmd, [...args, media, dialogueOut, meOut, stemModelPath()], { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(cmd, [...args, media, dialogueOut, meOut, stemModelPath()], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...STEM_MALLOC_ENV } });
     // Lowest priority: the app's requests and other jobs come first.
     try { if (p.pid) os.setPriority(p.pid, 19); } catch { /* not allowed here: still runs */ }
     let err = "", line = "", stopped = false;

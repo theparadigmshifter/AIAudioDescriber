@@ -39,9 +39,11 @@ COPY --chown=node:node demos ./demos
 COPY --chown=node:node server/assets ./server/assets
 COPY --chown=node:node --from=build /app/models/htdemucs_fp16weights.onnx ./server/assets/models/
 # Prove the dialogue splitter runs on this processor (2 seconds of tone), and
-# within memory: the live server has 2 GB, shared with the app.
+# within memory: the live server has 2 GB, shared with the app. The memory
+# settings are the ones the app gives the split (STEM_MALLOC_ENV).
 RUN ffmpeg -v error -f lavfi -i "sine=f=440:d=2" /tmp/smoke.wav \
- && DIALOGUE_MAX_MB=1600 node dist/workers/dialogue-stem.js /tmp/smoke.wav /tmp/smoke-d.m4a /tmp/smoke-me.m4a server/assets/models/htdemucs_fp16weights.onnx \
+ && MALLOC_ARENA_MAX=1 MALLOC_TRIM_THRESHOLD_=131072 MALLOC_MMAP_THRESHOLD_=131072 DIALOGUE_MAX_MB=1300 \
+    node dist/workers/dialogue-stem.js /tmp/smoke.wav /tmp/smoke-d.m4a /tmp/smoke-me.m4a server/assets/models/htdemucs_fp16weights.onnx \
  && rm -f /tmp/smoke*
 # Working folders; the real copies of media live in the private S3 bucket.
 RUN mkdir -p uploads thumbnails && chown node:node uploads thumbnails
