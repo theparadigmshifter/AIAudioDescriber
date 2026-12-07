@@ -8,7 +8,7 @@ import { storage } from "../storage";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 import { saveAdTrack } from "../services/ad-track";
 import { audioFingerprint } from "../services/final-check";
-import { audioKey, draftName, finalCheck, type CheckFacts, type CheckRow } from "@shared/final-check";
+import { audioKey, draftName, filmTitle, finalCheck, readsTitle, type CheckFacts, type CheckRow } from "@shared/final-check";
 
 const noFacts: CheckFacts = { lockedTakes: {}, takeMs: {}, openComments: {} };
 const rows: CheckRow[] = [
@@ -103,7 +103,7 @@ describe("final exports", () => {
     const { fileId } = await project();
     const res = await request(app).get(`/api/script/${fileId}/final-check`);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ lines: 1, readyText: false, readyAudio: false, items: [expect.objectContaining({ code: "not_approved" })] });
+    expect(res.body).toMatchObject({ lines: 1, readyText: false, readyAudio: false, items: [expect.objectContaining({ code: "not_approved" }), expect.objectContaining({ code: "title_not_read", severity: "warn" })] });
     expect((await request(app).get(`/api/script/999999/final-check`)).status).toBe(404);
   });
   test("working exports are free and named DRAFT; finals wait for the check", async () => {
@@ -146,5 +146,26 @@ describe("final exports", () => {
     expect(ok.headers["content-disposition"]).toMatch(/My Film - AD voice-over only\.wav/);
     const draft = await request(app).get(`/api/script/${fileId}/ad-track.wav?download=1`);
     expect(draft.headers["content-disposition"]).toMatch(/My Film - AD voice-over only - DRAFT\.wav/);
+  });
+});
+
+describe("main title (read aloud, Netflix AD Style Guide)", () => {
+  it("takes the film's name from the project's name", () => {
+    expect(filmTitle("Sintel (demo)")).toBe("Sintel");
+    expect(filmTitle("my_film cut.mov")).toBe("my film cut");
+  });
+  it("counts a line that reads the title", () => {
+    expect(readsTitle("SINTEL.", "Sintel")).toBe(true);
+    expect(readsTitle("The title appears: Sintel.", "Sintel")).toBe(true);
+    expect(readsTitle("Título: Sintel.", "Sintel")).toBe(true);
+    expect(readsTitle("Sintel.", "Sintel")).toBe(true);
+    expect(readsTitle("Sintel, a young woman, looks up.", "Sintel")).toBe(false);
+  });
+  it("warns, never blocks, when no line reads it", () => {
+    const rows = [{ id: 1, type: "ad", startMs: 5000, endMs: 8000, description: "Sintel looks up." }] as unknown as CheckRow[];
+    const without = finalCheck(rows, { ...noFacts, title: "Sintel (demo)" }).items.find((i) => i.code === "title_not_read");
+    expect(without).toMatchObject({ severity: "warn", values: { title: "SINTEL" } });
+    const withTitle = [...rows, { id: 2, type: "ad", startMs: 32000, endMs: 34500, description: "SINTEL." }] as unknown as CheckRow[];
+    expect(finalCheck(withTitle, { ...noFacts, title: "Sintel (demo)" }).items.some((i) => i.code === "title_not_read")).toBe(false);
   });
 });

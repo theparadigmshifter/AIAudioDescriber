@@ -34,6 +34,7 @@ function itemText(i: CheckItem): string {
     case "open_comments": return Number(v.n) === 1 ? tx("1 open comment: resolve it.") : tx("{{n}} open comments: resolve them.", { n: v.n });
     case "runs_into_dialogue": return tx("Runs into dialogue by {{s}} s.", { s: v.s });
     case "starts_too_early": return tx("Starts in the first {{s}} s: move it later so its voice isn't cut off on play.", { s: v.s });
+    case "title_not_read": return tx("No description reads the film's title. If it appears on screen, add a line that reads it (for example: \"{{title}}.\").", { title: v.title });
     default: return i.message;
   }
 }

@@ -31,10 +31,12 @@ export interface CheckFacts {
   takeMs: Record<number, number | null>;
   /** Open comments, by line id. */
   openComments: Record<number, number>;
+  /** The project's name, to look for a line that reads the film's main title. */
+  title?: string;
 }
 
 export type CheckCode =
-  | "no_lines" | "not_approved" | "not_locked" | "take_missing" | "too_long" | "open_comments" | "runs_into_dialogue" | "starts_too_early";
+  | "no_lines" | "not_approved" | "not_locked" | "take_missing" | "too_long" | "open_comments" | "runs_into_dialogue" | "starts_too_early" | "title_not_read";
 
 export interface CheckItem {
   code: CheckCode;
@@ -100,6 +102,12 @@ export function finalCheck(rows: CheckRow[], facts: CheckFacts): FinalCheck {
         message: `Runs into dialogue by ${s1(fit.overlapsDialogueMs)} s.`, values: { s: s1(fit.overlapsDialogueMs) } });
     }
   }
+  const name = filmTitle(facts.title ?? "");
+  if (lines.length && name && !lines.some((r) => readsTitle(r.description ?? "", name))) {
+    items.push({ code: "title_not_read", segmentId: null, startMs: null, severity: "warn", audioOnly: false,
+      message: `No description reads the film's title. If it appears on screen, add a line that reads it (for example: "${name.toUpperCase()}.").`,
+      values: { title: name.toUpperCase() } });
+  }
   const blocks = items.filter((i) => i.severity === "block");
   return {
     lines: lines.length,
@@ -122,4 +130,24 @@ export function audioKey(rows: CheckRow[]): string {
     .sort((a, b) => a.startMs - b.startMs)
     .map((r) => [r.id, r.startMs, r.endMs, asLineStatus(r.reviewStatus), r.lockedTakeId ?? "", r.description ?? ""].join("|"))
     .join("\n");
+}
+
+/**
+ * The film's name from the project's name: no file extension, nothing in
+ * brackets ("(demo)"), underscores as spaces. Empty when nothing is left.
+ */
+export function filmTitle(projectName: string): string {
+  return projectName.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[([][^)\]]*[)\]]/g, " ").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Main titles are read aloud (Netflix AD Style Guide: on-screen text). A line
+ * counts as reading the title when it says "title" (or "título"), has the
+ * name in capitals as on a title card, or is just the name.
+ */
+export function readsTitle(text: string, name: string): boolean {
+  if (/\btitle\b|título/i.test(text)) return true;
+  if (/[a-z]/i.test(name) && name !== name.toUpperCase() && text.includes(name.toUpperCase())) return true;
+  const bare = (x: string) => x.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, " ").trim();
+  return bare(text) === bare(name);
 }

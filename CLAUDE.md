@@ -49,11 +49,12 @@ AI audio description platform. See docs/migration-brief.md for full context.
   first. (GitHub's own auto-merge needs branch protection, which a private
   repository on the free plan doesn't have.)
 - After a merge, merge `origin/main` into the branch: no rebase, no force-push.
-- Live version check (owner, Dec 7, 2026): the home page shows "Build N ·
-  abc1234" (next to "Connected"; at the bottom on a phone). After each
-  merge, tell the owner the 7-character code of the merge commit
-  (`git rev-parse --short=7 origin/main`) so they can see when it's live
-  (about 10 minutes). Sync problems in the players: ask for a screenshot of
+- Live version check (owner, Dec 7, 2026): the home page shows "Update N"
+  (next to "Connected"; at the bottom on a phone), N = the PR that released
+  it. Every PR sets `RELEASE_UPDATE` in `shared/release.ts` to its own PR
+  number (fix it right after opening if the guess was wrong). After each
+  merge, tell the owner "look for Update N" (about 10 minutes); the build
+  code stays in the label's tooltip. Sync problems in the players: ask for a screenshot of
   the `?sync=1` timing readout before changing code; the test browser can't
   hear buffered sound, so the owner's device is the evidence.
 - What's new deck (owner, Dec 6, 2026): PRs with something visible add a

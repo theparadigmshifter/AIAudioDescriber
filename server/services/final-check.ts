@@ -24,8 +24,10 @@ export async function checkFacts(fileId: number, rows: ScriptSegment[]): Promise
 
 export async function getFinalCheck(fileId: number): Promise<{ check: FinalCheck; rows: ScriptSegment[] } | null> {
   const rows = await getOrCreateScript(fileId);
-  if (rows === null || !(await storage.getFile(fileId))) return null;
-  return { check: finalCheck(rows, await checkFacts(fileId, rows)), rows };
+  if (rows === null) return null;
+  const file = await storage.getFile(fileId);
+  if (!file) return null;
+  return { check: finalCheck(rows, { ...(await checkFacts(fileId, rows)), title: file.originalName }), rows };
 }
 
 /** A short fingerprint of the script's audio (stored with a built file, compared at Final download). */
