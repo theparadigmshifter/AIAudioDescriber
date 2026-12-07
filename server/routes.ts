@@ -9,7 +9,7 @@ import { removeAllAttachments } from "./services/attachments";
 import { testOpenAIConnection } from "./services/openai";
 import { errorHandler } from "./middleware/error-handler";
 import { requestLogger } from "./middleware/request-logger";
-import { appVersion } from "./services/app-version";
+import { appBuild, appVersion } from "./services/app-version";
 
 // Route modules
 import { scriptRouter } from "./routes/script";
@@ -30,7 +30,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Which build is running: open tabs compare it to offer "A new version is available".
   app.get("/api/version", (_req, res) => {
-    res.set("Cache-Control", "no-store").json({ version: appVersion() });
+    res.set("Cache-Control", "no-store").json({ version: appVersion(), build: appBuild() });
   });
 
   // Health check endpoints

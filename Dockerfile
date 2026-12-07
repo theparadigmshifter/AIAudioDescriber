@@ -34,5 +34,9 @@ COPY --chown=node:node demos ./demos
 # Working folders; the real copies of media live in the private S3 bucket.
 RUN mkdir -p uploads thumbnails && chown node:node uploads thumbnails
 USER node
+# Which release this is (home page and /api/version). Last, so the layers above stay cached.
+ARG BUILD_NUMBER=""
+ARG BUILD_SHA=""
+ENV APP_BUILD_NUMBER=$BUILD_NUMBER APP_BUILD_SHA=$BUILD_SHA
 EXPOSE 5000
 CMD ["node", "dist/index.js"]

@@ -6,6 +6,7 @@ import { MediaDropzone } from "@/components/media-dropzone-clean";
 import { SettingsPreviewPanel } from "@/components/settings-preview-panel";
 import { LibraryView } from "@/components/library-view";
 import { IntroTour } from "@/components/intro-tour";
+import { BuildLabel } from "@/components/build-label";
 import { Settings } from "lucide-react";
 import { useState } from "react";
 
@@ -33,6 +34,7 @@ export default function Home() {
               <div className="hidden sm:flex items-center space-x-2 text-sm text-gray-700">
                 <div className="w-2 h-2 bg-brand-green rounded-full" aria-hidden="true"></div>
                 <span>{tx("Connected")}</span>
+                <BuildLabel className="text-xs text-gray-500" />
               </div>
               <button 
                 className={`p-2 rounded-md transition-colors ${showSettings ? 'text-white bg-brand-blue-strong' : 'text-gray-600 hover:text-brand-blue-strong'}`}
@@ -92,6 +94,10 @@ export default function Home() {
         <StatusCards />
         <LibraryView />
       </main>
+      {/* On a phone the header hides it: the same label at the bottom. */}
+      <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 text-center text-xs text-gray-500">
+        <BuildLabel />
+      </footer>
     </div>
   );
 }

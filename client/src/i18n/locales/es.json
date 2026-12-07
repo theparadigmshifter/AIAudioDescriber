@@ -1250,5 +1250,10 @@
  "The picture was converted so web players can play it.": "La imagen se convirtió para que los reproductores web puedan mostrarla.",
  "The script changed after this pack was made. Make it again to download.": "El guion cambió después de preparar este paquete. Prepáralo de nuevo para descargarlo.",
  "You're listening to [TITLE], with audio description.": "Estás escuchando [TITLE], con audiodescripción.",
- "YouTube shows chapters only when there are 3 or more (films over about 20 minutes).": "YouTube muestra los capítulos solo cuando hay 3 o más (películas de más de unos 20 minutos)."
+ "YouTube shows chapters only when there are 3 or more (films over about 20 minutes).": "YouTube muestra los capítulos solo cuando hay 3 o más (películas de más de unos 20 minutos).",
+ "Build": "Versión",
+ "Picture": "Imagen",
+ "Narrator": "Narrador",
+ "Corrections": "Correcciones",
+ "Off by": "Desfase"
 }

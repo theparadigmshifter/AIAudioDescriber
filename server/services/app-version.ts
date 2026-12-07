@@ -23,6 +23,12 @@ export function setAppVersionFrom(indexHtmlPath: string): void {
   }
 }
 
+/** The release as people read it ("Build 143 · 980ca24"), or null outside a release build. */
+export function appBuild(): { number: string; sha: string } | null {
+  const number = (process.env.APP_BUILD_NUMBER ?? "").trim(), sha = (process.env.APP_BUILD_SHA ?? "").trim();
+  return number || sha ? { number, sha } : null;
+}
+
 export function appVersion(): string {
   return version;
 }
