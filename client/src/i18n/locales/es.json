@@ -1274,5 +1274,20 @@
  "Caption times adjusted: the captions were timed for {{from}} fps and this video runs at {{to}} fps, so they drifted further off line by line. All lines were moved onto the speech; the words weren't changed.": "Tiempos de subtítulos ajustados: los subtítulos se hicieron para {{from}} fps y este video va a {{to}} fps, así que se desfasaban más en cada línea. Todas las líneas se movieron a donde empieza el diálogo; las palabras no cambiaron.",
  "Keep": "Conservar",
  "Undo": "Deshacer",
- "Undo the timing fix for {{filename}}": "Deshacer el ajuste de tiempos de {{filename}}"
+ "Undo the timing fix for {{filename}}": "Deshacer el ajuste de tiempos de {{filename}}",
+ "A row is too long for broadcast: {{v}} characters (at most 32)": "Una fila es demasiado larga para televisión: {{v}} caracteres (máximo 32)",
+ "Broadcast captions (SCC)": "Subtítulos para televisión (SCC)",
+ "CC1 (main language)": "CC1 (idioma principal)",
+ "CC2 (second language)": "CC2 (segundo idioma)",
+ "CEA-608 pop-on captions for TV: at most 32 characters per row and 2 rows, 29.97 drop-frame timecode. English and Spanish accents included. Line breaks and timing are adjusted; words are never changed.": "Subtítulos CEA-608 tipo pop-on para televisión: máximo 32 caracteres por fila y 2 filas, código de tiempo 29.97 drop-frame. Incluye los acentos del inglés y del español. Se ajustan los saltos de línea y los tiempos; las palabras nunca cambian.",
+ "Caption channel": "Canal de subtítulos",
+ "Download SCC": "Descargar SCC",
+ "File type": "Tipo de archivo",
+ "For CC3 (often Spanish), export CC1 and ask the embedding tool to place it on CC3.": "Para CC3 (a menudo español), exporta CC1 y pide a la herramienta de incrustación que lo coloque en CC3.",
+ "SCC (broadcast TV)": "SCC (televisión)",
+ "SRT (Netflix)": "SRT (Netflix)",
+ "Shows {{n}} frames late: not enough time to load it after the previous caption": "Aparece {{n}} cuadros tarde: no hay tiempo para cargarlo después del subtítulo anterior",
+ "Some characters are sent as plain ones (for example curly quotes as straight quotes)": "Algunos caracteres se envían en su forma simple (por ejemplo, comillas tipográficas como comillas rectas)",
+ "Some characters can't be shown in broadcast captions and are left out": "Algunos caracteres no se pueden mostrar en subtítulos de televisión y se omiten",
+ "Too many rows for broadcast (at most 4)": "Demasiadas filas para televisión (máximo 4)"
 }

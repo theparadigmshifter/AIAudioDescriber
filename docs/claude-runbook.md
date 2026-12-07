@@ -14,11 +14,23 @@ Read the section you need; CLAUDE.md keeps only the rules. (Owner, Dec 7, 2026.)
 5. Unsubscribe from the PR, delete the safety-net reminder, give the 3-line handoff.
 - A doc-only push to an open PR re-runs all of CI: batch doc edits with the feature commit, or hold them for the next PR.
 
+## Live version check (owner, Dec 7, 2026)
+- The home page shows "Update N" next to "Connected" (at the bottom on a phone); N = the PR that released it. Set `RELEASE_UPDATE` in `shared/release.ts` to the PR's own number (fix it right after opening if the guess was wrong). The build code stays in the label's tooltip.
+- Sync problems in the players: ask for a screenshot of the `?sync=1` timing readout before changing code; the test browser can't hear buffered sound, so the owner's device is the evidence.
+
+## What's new deck (owner, Dec 6, 2026)
+- Deck "NarrateCue: what's new, update by update" (artifact 78a53884-6575-4877-8ff1-98720fbdfc6f), newest first. One combined section every 2-3 small PRs; a big PR gets its own.
+- Each section: a divider (date, PR, what changed) and close-ups of the new features with "To check" notes. Screenshots: `node e2e/auto-flow.cjs` writes `e2e-output/feature-*.png` (add a `feature(...)` close-up per new feature). Send the owner the deck link with the PR.
+
+## Qwen renders (owner, Dec 7, 2026)
+- Claude gives ONE paste-and-run Colab cell; the owner runs it in Colab Pro and saves the zip in Drive "AI Audio Describer/Colab"; Claude downloads it from there (Drive connector: downloads up to 10 MB, uploads about 7.5 MB; bigger files go through chat).
+
 ## OpenAI agent (research, drafts)
 - Setup and API calls: `docs/marketing/openai-agent-setup.md` (start a session, poll status, read `/items`).
 - Give it blanks such as `[FIRST NAME]`, `[TRUE FACT 1]` instead of any real person's details; never testers' data, client media, keys or emails (CLAUDE.md).
 
 ## Owner's Google Drive folders
+- Layout of "AI Audio Describer": Sales, Legal and Voice (private), Colab, Demo, Specs, Claude Chat docs (only what Claude reads), Archive (the Replit-era copy stays whole: it is 2025 evidence). Plan: `docs/roadmap.md` (Tidy-up); checklist: private Drive doc "NarrateCue tidy-up checklist (PRIVATE)".
 - "Claude Chat docs" (`1G_IyYjmH_kerNrWEtviIyK6dQ8Q-U5wY`): the localization reference docs (client details inside stay out of the repo, app and agent).
 - "Colab" (`11ayjIcLNSZuiAF8yEcG6lpBuY8wOLkIp`, under "AI Audio Describer"): where the owner saves every zip downloaded from Colab (Qwen voice renders, etc.). Look here when the owner says a render is up; download with the Drive connector. Voice files stay private (session scratch only, never the repo).
 - "Sales" (`1_4e0ydVZ17H7iUNMGj37bSovX-x5-wxb`): sales assets on PC and Mac, private plans (funding plan, teaser decks, invitation pages).

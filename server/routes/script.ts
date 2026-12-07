@@ -9,6 +9,7 @@ import { getFileUrl, PLAYBACK_LINK_SECONDS } from "../services/s3";
 import { captionLines, currentTakeOf, reusableTake, trackTakeOf } from "../services/take-audio";
 import { buildCaptionsVtt, captionCues, CAPTION_MODES, type CaptionMode, type CaptionLine } from "@shared/captions";
 import { NETFLIX_EN, SUBTITLE_PROFILES, buildSubtitleSrt, shapeSubtitles, type Audience } from "@shared/subtitle-spec";
+import { CEA608, buildScc } from "@shared/scc";
 import { asTimeBasis, exportClock, frameRateInfo } from "@shared/timecode";
 import type { ScriptSegment } from "@shared/schema";
 import { applyPronunciations } from "@shared/pronunciation";
@@ -60,7 +61,10 @@ router.get("/script/:fileId/captions.vtt", async (req, res) => {
 router.get("/script/:fileId/subtitles", async (req, res) => {
   try {
     const fileId = parseInt(req.params.fileId);
-    const profile = SUBTITLE_PROFILES.find((p) => p.id === String(req.query.profile ?? NETFLIX_EN.id));
+    // format=scc: broadcast captions (CEA-608, 32 characters, 29.97 drop-frame), channel=1|2 (CC1/CC2).
+    const scc = req.query.format === "scc";
+    const channel = req.query.channel === "2" ? 2 : 1;
+    const profile = scc ? CEA608 : SUBTITLE_PROFILES.find((p) => p.id === String(req.query.profile ?? NETFLIX_EN.id));
     if (!profile) return res.status(400).json({ error: `Use profile ${SUBTITLE_PROFILES.map((p) => `"${p.id}"`).join(", ")}.` });
     const mode = String(req.query.mode ?? "dialogue") as CaptionMode;
     if (mode !== "dialogue" && mode !== "all") return res.status(400).json({ error: 'Use mode "dialogue" or "all".' });
@@ -72,11 +76,13 @@ router.get("/script/:fileId/subtitles", async (req, res) => {
     const fps = frameRateInfo(file.frameRate)?.fps ?? null;
     const { subtitles, issues } = shapeSubtitles(cues.map((c) => ({ startMs: c.startMs, endMs: c.endMs, text: c.text })), profile, { fps, audience });
     const clock = exportClock(file, asTimeBasis(req.query.basis));
+    const built = scc ? buildScc(subtitles, { channel, at: clock }) : null;
     res.set("Cache-Control", "no-store").json({
-      profile: profile.id, audience, mode, fps, count: subtitles.length,
-      // Issue times on the same clock as the SRT (audit A-001).
+      profile: profile.id, audience, mode, fps, count: subtitles.length, format: scc ? "scc" : "srt", ...(scc ? { channel } : {}),
+      // Issue times on the same clock as the file (audit A-001).
       issues: issues.map((i) => ({ ...i, startMs: clock(i.startMs) })),
-      content: buildSubtitleSrt(subtitles, clock),
+      broadcast: built ? built.report.issues.map((i) => ({ rule: i.rule, severity: i.severity, startMs: clock(i.startMs ?? 0), index: i.ref?.index ?? null, message: i.message, values: i.values ?? {} })) : [],
+      content: built ? built.content : buildSubtitleSrt(subtitles, clock),
     });
   } catch (error) {
     console.error("Subtitles error:", error);

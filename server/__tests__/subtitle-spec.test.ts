@@ -98,4 +98,23 @@ describe("subtitles route", () => {
     expect((await app().get(`/api/script/${f.id}/subtitles?profile=bbc`)).status).toBe(400);
     expect((await app().get(`/api/script/${f.id}/subtitles?mode=ad`)).status).toBe(400);
   });
+
+  test("serves broadcast SCC on channel 1 or 2, shaped to 32 characters", async () => {
+    const f = await storage.createFile({
+      filename: "scc test.mp4", originalName: "scc test.mp4", fileName: "sc.mp4", size: 1, mimeType: "video/mp4",
+      s3Key: "uploads/sc.mp4", s3Url: null, status: "transcribed", processingProgress: 100,
+      transcript: [{ start: 1, end: 4, text: "¿Dónde está el perro? ¡Allí, en el jardín!", speaker: "A" }],
+      metadata: { duration: 8 },
+    } as any);
+    const res = await app().get(`/api/script/${f.id}/subtitles?format=scc&mode=dialogue`);
+    expect(res.status).toBe(200);
+    expect(res.body.format).toBe("scc");
+    expect(res.body.profile).toBe("cea608");
+    expect(res.body.content.startsWith("Scenario_V1.0")).toBe(true);
+    expect(res.body.content).toContain("942f 942f");
+    expect(Array.isArray(res.body.broadcast)).toBe(true);
+    const cc2 = await app().get(`/api/script/${f.id}/subtitles?format=scc&channel=2`);
+    expect(cc2.body.channel).toBe(2);
+    expect(cc2.body.content).toContain("1c2f 1c2f");
+  });
 });

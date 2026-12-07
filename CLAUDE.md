@@ -34,10 +34,7 @@ AI audio description platform. See docs/migration-brief.md for full context.
 - Internal files (Drive, Colab, renders, decks, videos):
   `nc_<area>_<topic>_<yyyy-mm-dd>[_v2][_PRIVATE].<ext>`, lowercase, hyphens.
   Areas: sales, legal, colab, voice, demo, specs, marketing, ops, archive.
-- Drive "AI Audio Describer": Sales, Legal and Voice (private), Colab, Demo,
-  Specs, Claude Chat docs (only what Claude reads), Archive (the Replit-era
-  copy stays whole: it is 2025 evidence). Plan: `docs/roadmap.md` (Tidy-up);
-  checklist: private Drive doc "NarrateCue tidy-up checklist (PRIVATE)".
+  Drive layout: runbook "Owner's Google Drive folders".
 - Claude's work files: session scratch, never committed. Never commit key or
   credential files (an old AWS key CSV was found in `attached_assets/`, Dec 7).
 
@@ -52,74 +49,70 @@ AI audio description platform. See docs/migration-brief.md for full context.
 ## Code workflow
 - Work on the session branch; open PRs into `main`.
 - Merging (owner decided Dec 6, 2026: "auto-merge my PRs"): Claude merges its
-  own PR once every CI check (`check`, `browser`) is green on the PR's current
-  head and it has no conflict. A merge releases to the live app, so Claude
-  does NOT merge, and waits for the owner, when the PR holds a decision that
-  is the owner's (money, pricing, security or data rules, structural
+  own PR once every CI check (`check`, `browser`, `image`) is green on the PR's
+  current head and it has no conflict. A merge releases to the live app, so
+  Claude does NOT merge, and waits for the owner, when the PR holds a decision
+  that is the owner's (money, pricing, security or data rules, structural
   changes, anything marked "decision" in the PR) or the owner asked to look
-  first. (GitHub's own auto-merge needs branch protection, which a private
-  repository on the free plan doesn't have.)
+  first. Steps: runbook "Merge flow".
 - After a merge, merge `origin/main` into the branch: no rebase, no force-push.
-- Live version check (owner, Dec 7, 2026): the home page shows "Update N"
-  (next to "Connected"; at the bottom on a phone), N = the PR that released
-  it. Every PR sets `RELEASE_UPDATE` in `shared/release.ts` to its own PR
-  number (fix it right after opening if the guess was wrong). After each
-  merge, tell the owner "look for Update N" (about 10 minutes); the build
-  code stays in the label's tooltip. Sync problems in the players: ask for a screenshot of
-  the `?sync=1` timing readout before changing code; the test browser can't
-  hear buffered sound, so the owner's device is the evidence.
-- What's new deck (owner, Dec 6, 2026): PRs with something visible add a
-  section (batched, owner Dec 6, 2026: one combined section every 2-3 small
-  PRs; a big PR still gets its own), newest first, to the deck "NarrateCue: what's new, update by
-  update" (artifact 78a53884-6575-4877-8ff1-98720fbdfc6f): a divider (date,
-  PR, what changed) and close-ups of the new features with "To check" notes.
-  Screenshots come from the browser check (`node e2e/auto-flow.cjs` writes
-  `e2e-output/feature-*.png`; add a `feature(...)` close-up for each new
-  feature). Send the owner the deck link with the PR.
+- Every PR sets `RELEASE_UPDATE` in `shared/release.ts` to its own PR number;
+  after each merge tell the owner "look for Update N" (about 10 minutes).
+  Details and player sync problems: runbook "Live version check".
+- What's new deck: visible changes get a section, batched every 2-3 small PRs
+  (runbook "What's new deck").
 - Tests: `TEST_DATABASE_URL=postgres://aiad@localhost:55432/aiad_test npx jest`. If the database is gone (container restart): `bash scripts/test-db.sh`.
-- How-tos (merge commands, OpenAI agent calls, Drive folder IDs, network blocks,
-  code gotchas): `docs/claude-runbook.md`. Read the relevant section, not all of it.
-  Type errors: zero (`npx tsc --noEmit` must pass; CI checks it). Owner decided Dec 6, 2026.
+  Type errors: zero (`npx tsc --noEmit` must pass; CI checks it).
+- How-tos: `docs/claude-runbook.md`. Read the relevant section, not all of it.
 
 ## Planning every PR (owner, Dec 6, 2026)
 - Intuitive gate: before building, ask "will this work as the owner
-  intends?". If unsure, ask first. Plan so that fix-up rounds after release
-  are unlikely (think through edge cases, real data, phone and slow network),
-  and say in the PR how confident you are that it works as intended.
-- Agentic workload and delegation: in the plan, name the parts that can be
-  delegated (subagents, OpenAI agent jobs, low-cost calls, the owner by hand)
-  and whether a new agent would help; the rules under "Balancing credits"
-  still apply.
-- User-friendliness and UI: forecast how the PR changes what people see and
-  do (crowding, wording, accessibility, Spanish length, mobile), plan how to
-  soften any downside, and note what to adjust next, so quality builds from
-  PR to PR.
+  intends?". If unsure, ask first. Think through edge cases, real data, phone
+  and slow network, and say in the PR how confident you are.
+- Name the parts that can be delegated (OpenAI agent jobs, low-cost calls, the
+  owner by hand) under "Balancing credits".
+- Forecast how the PR changes what people see (crowding, wording,
+  accessibility, Spanish length, mobile), soften any downside, note what to
+  adjust next.
 
-## Budget mode (owner, Dec 6, 2026)
+## Token budget (owner, Dec 6-7, 2026)
+- This file loads on every turn: keep rules here, how-tos in the runbook.
+- Search first (grep), then read line ranges; never read a whole long file,
+  and don't re-read a file just edited.
+- Trim command output: `| tail` for jest and builds, `| head` for tsc and
+  lists, `--jq` for gh. Run related tests while building; full suite once
+  before the PR.
+- Screenshots for Claude's own checks: deviceScaleFactor 1, clipped to the
+  part that changed, one image per check.
+- Replies page: change roadmap, ideas and to-dos with `db_write`; text with
+  small `edit_version` edits from the scratch copy; republish the whole page
+  only for a new layout. Don't `read_artifact` the page when the scratch copy
+  is current (check the version with `get_artifact`).
+- Waiting on CI: subscribe to the PR and end the turn; never poll.
+- Batch independent tool calls in one message. Subagents only when the owner
+  asks; load a skill only when the task needs it.
 - After each merged PR, give a 3-line handoff (what shipped, what's next,
-  open questions) so the owner can start a fresh session.
+  open questions) so the owner can start a fresh session; a fresh session is
+  cheaper than a long one that keeps getting summarized.
 - Deep reading (long docs, SDK comparisons, research) goes to the OpenAI
-  agent via a ready-to-paste prompt; Claude reviews the result. The
-  "Working style" brief web search stays: one short search for new tools.
-- Read only what's needed: search first, then read the relevant lines,
-  not whole files.
-- While building, run the related tests; run the full suite once before
-  the PR (CI runs it again).
+  agent via a ready-to-paste prompt; Claude reviews the result. One short web
+  search for new tools stays.
 - Connectors (owner, Dec 6, 2026): before starting, list which connectors
   the task needs. If any are turned off, tell the owner which ones to switch
-  on in Settings → Connectors and wait. Don't use workarounds.
+  on in Settings → Connectors and wait. Don't use workarounds. Every connected
+  connector and plugin adds its tool list to every session: suggest turning
+  off ones this project doesn't use.
 
 ## Balancing credits: hand off what you can
-- Anything that can be handed to an agent to balance Claude usage is welcome:
-  OpenAI agent jobs (research, drafts, reviews, marketing) or a direct
-  low-cost OpenAI call (e.g. translations). Claude reviews the result.
-  The OpenAI agent never gets testers' data, client media, keys or emails,
-  and is never connected to AWS, Neon, GitHub, payment or email tools.
+- OpenAI agent jobs (research, drafts, reviews, marketing) or a direct
+  low-cost OpenAI call (e.g. translations) are welcome; Claude reviews the
+  result. The OpenAI agent never gets testers' data, client media, keys or
+  emails, and is never connected to AWS, Neon, GitHub, payment or email tools.
   Exception (owner, Dec 7, 2026): the separate "NarrateCue Code Auditor"
   agent may see the code (read-only GitHub access the owner granted, or
   diffs Claude sends after a secrets scan); never `.env` values or data.
   It audits after every 2-3 merged PRs; Claude checks each finding before
-  fixing it. Setup: `docs/claude-runbook.md` (Code auditor).
+  fixing it. Setup: runbook "Code auditor".
 - Fallback order (owner, Dec 7, 2026): if an OpenAI job or call fails (out
   of credits, an error, or a job that stops without its result), try Gemini
   (free tier, `GEMINI_API_KEY`); if that fails too, Claude does it. Tell
@@ -137,14 +130,12 @@ AI audio description platform. See docs/migration-brief.md for full context.
 - Slack posts appear under the owner's name: start them with "🤖 Claude:".
 
 ## Voice-overs
-- Two voice tiers (owner, Dec 7, 2026): Kokoro (in the app) for drafts, so the
-  Library and editor play fast; Qwen3-TTS is the "best" final voice, not in the
-  app yet (later: a rented GPU worker, no copy-paste for users).
-- Dev renders with Qwen (owner, Dec 7, 2026): Claude gives ONE paste-and-run
-  Colab cell; the owner runs it in Colab Pro and saves the zip in Drive "AI
-  Audio Describer/Colab"; Claude downloads it from there (Drive connector:
-  downloads up to 10 MB, uploads about 7.5 MB; bigger files go through chat).
-  No automation of this loop unless the owner asks.
+- Two voice tiers (owner, Dec 7, 2026): Kokoro (in the app) for drafts;
+  Qwen3-TTS is the "best" final voice, not in the app yet (later: a rented
+  GPU worker, no copy-paste for users).
+- Dev renders with Qwen: Claude gives ONE paste-and-run Colab cell; the owner
+  runs it and saves the zip in Drive "Colab" (runbook "Qwen renders"). No
+  automation of this loop unless the owner asks.
 - Spoken scripts follow docs/marketing/vo-style.md (e.g. say-it spelling
   "Narrate Cue", acronyms as "A.D.A.").
 
@@ -157,8 +148,24 @@ into the repo).
 
 ## Working style (from the owner)
 - Reports (owner, Dec 7, 2026): five short lines: what changed · estimated
-  cost · what's next · what needs the owner's call · risk. Put a price
-  (or "$0") next to every option offered.
+  cost · what's next · what needs the owner's call · risk. Put a price next
+  to every option offered, in words ("free", "no cost to you", "about $5"),
+  never a bare "$0".
+- Long replies go on the private artifact page "NarrateCue PM" (was "Claude replies")
+  (50b7ed44-2f1d-4e54-82d2-e802e42cd22d): the five-line report, done,
+  details, sources, trivia last. Chat holds only `> **👉 YOUR NEXT STEP**`
+  (1-2 lines), a warning only if urgent, and "📄 Cards updated" with the
+  page link. Short replies, live back-and-forth and quick choices stay in
+  chat. The Claude app shows `<details>` as raw text. Ask the owner's
+  decisions as clickable choices (AskUserQuestion). Page layout and data:
+  `docs/ops/replies-hub-blueprint.md`.
+- Main roadmap: replies page, tab "Roadmap". After each merge, mark the item
+  done with its Update number, set "You are here", move the next item up.
+  "Go now" there is the owner's go for that item. Each item carries a
+  `league` estimate; keep them current.
+- League table: after each major update, add a standings snapshot (db
+  `standings` on the replies page). Scores are estimates, projections
+  labelled projected; they stay on that private page, not in the repo.
 - In each PR, note which of the owner's other projects it could help; pull
   nothing into shared code across projects without the owner's yes.
 - Suite direction (owner, Dec 7, 2026): NarrateCue first, then a shared
@@ -168,35 +175,14 @@ into the repo).
   checks); never say tested or deployed without evidence.
 - Evidence over projections: pitch numbers show their formula and best, base
   and conservative cases.
-- When unsure, ask first (owner confirmed Dec 7, 2026; see "Planning every PR").
-- The office Mac is not used for this project; heavy AI work goes to free
-  Colab or a rented graphics card, cost estimate first.
-- Long replies (owner, Dec 7, 2026; the owner reads on a phone and loses the
-  thread when a reply scrolls far). The Claude app shows `<details>` as raw
-  text, so long replies go on the private artifact page "Claude replies"
-  (50b7ed44-2f1d-4e54-82d2-e802e42cd22d), republished with the newest reply:
-  the five-line report, done, details, sources, trivia last. Chat holds only
-  (owner, Dec 7, 2026): `> **👉 YOUR NEXT STEP**` (1-2 lines), a warning only
-  if urgent, and "📄 Cards updated" with the page link. No report or detail in
-  chat. Short replies, live back-and-forth and quick choices stay in chat:
-  whatever is faster and keeps the flow (owner, Dec 7, 2026). Ask the owner's decisions as clickable
-  choices (AskUserQuestion).
-- League table (owner, Dec 7, 2026): after each major update, add a
-  standings snapshot (db collection `standings` on the "Claude replies"
-  page) so NarrateCue's rank vs competitors moves up or down; scores are
-  estimates, projections labelled projected. Scores stay on that private
-  page, not in the repo.
-- Main roadmap on the replies page (owner, Dec 7, 2026): tab "Roadmap" (db
-  collections `roadmap` and `roadmapmeta/latest`). After each merge, mark
-  the item done with its Update number, set "You are here", and move the
-  next item up. "Go now" from that tab is the owner's go for that item.
-- New tech, tools, APIs, coding or media tools: do a brief web search first
-  for "things we both might not know", and fold the findings into the answer.
-- For tools not already connected, prefer free tiers, free or open-source
-  projects and repositories; look at community sources too (e.g. Reddit,
-  reverse-engineering write-ups).
-- Big-scope work: give a plan first, and warn when it will use a lot of the
-  session's usage allowance.
+- When unsure, ask first. Big-scope work: plan first, and warn when it will
+  use a lot of the session's usage allowance.
+- Heavy AI work goes to free Colab or a rented graphics card, cost estimate
+  first (the office Mac is not used for this project).
+- New tech, tools, APIs, coding or media tools: a brief web search first for
+  "things we both might not know"; prefer free tiers and open-source
+  projects; look at community sources too (Reddit, reverse-engineering
+  write-ups).
 - Keep the owner engaged so ideas keep flowing; remind them they can type
-  notes while a response is running.
-- A bit of fun is welcome: related trivia, and a joke where it fits.
+  notes while a response is running. A bit of fun is welcome: related
+  trivia, and a joke where it fits.

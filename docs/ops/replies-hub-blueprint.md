@@ -40,7 +40,7 @@ Each collection is readable and writable by the owner only.
 
 | Collection | One document per | Fields |
 |---|---|---|
-| `roadmap` | roadmap item | `order` (number), `state` (`next`, `queued`, `waiting`, `contract`, `later`, `done`), `title`, `text`, `size`, `cost`, `update` (release number, when done), `go` (date the owner pressed Go now) |
+| `roadmap` | roadmap item | `order` (number), `state` (`next`, `queued`, `waiting`, `contract`, `later`, `done`), `title`, `text`, `size`, `cost`, `update` (release number, when done), `go` (date the owner pressed Go now), `league` (optional: `cat`, `up`, `risk`, `why`; the page shows "Do it now: +N pt, rank X → Y" and "If it waits: −N pt", projected from the latest league snapshot) |
 | `roadmapmeta/latest` | one document | `lastUpdate`, `lastTitle`, `lastDate`, `building` |
 | `todos` | to-do item | `done` (true/false), `at` |
 | `ideas` | idea | `kind` (`inspiration`, `expansion`, `mine`), `from`, `title`, `text`, `date`, `created`, `status` (`new`, `liked`, `exploring`, `built`, `parked`, `no`), `reply`, `projects` (list), `roadmap` (`requested`, `added`), `when` (`now`, `next`) |

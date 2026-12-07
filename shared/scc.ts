@@ -1,0 +1,175 @@
+/**
+ * SCC broadcast captions (roadmap S5, owner's go Dec 7, 2026): CEA-608
+ * pop-on captions in the Scenarist SCC file that broadcasters and caption
+ * embedders (e.g. a delivery system that muxes captions into MXF/MOV) take.
+ *
+ * - Timecode is 29.97 drop-frame, as broadcast SCC expects.
+ * - 32 characters a row; lines sit on the bottom rows, centred.
+ * - Each caption is loaded off screen, then shown on its start frame
+ *   (End Of Caption), and cleared on its end frame. Loading takes one frame
+ *   per two bytes, so a caption that follows another too closely starts a
+ *   few frames late: the check reports it.
+ * - Spanish letters: á é í ó ú ñ Ñ ç are in the basic set; ¿ is a special
+ *   character; ¡ and capitals Á É Ó Ú Ü (and more) are extended characters,
+ *   sent after a plain fallback letter for older decoders.
+ * - Words are never changed silently: anything SCC can't show is listed in
+ *   the report (typographic quotes become straight ones, other characters
+ *   are dropped).
+ * Data channel 1 (CC1) or 2 (CC2), both in field 1, which is what an SCC
+ * file holds. CC3/CC4 live in field 2: ask the embedding tool to map them.
+ */
+import type { Issue, Report } from "./rules/core";
+import { makeReport } from "./rules/core";
+import type { SubtitleProfile, Subtitle } from "./subtitle-spec";
+
+/** Broadcast caption limits (CEA-608 screen: 32 columns; two rows is the house norm). */
+export const CEA608: SubtitleProfile = {
+  id: "cea608",
+  name: "Broadcast captions (CEA-608 / SCC)",
+  maxCharsPerLine: 32,
+  maxLines: 2,
+  cps: { adult: 20, children: 17 },
+  minDurationMs: 1000,
+  maxDurationMs: 7000,
+  minGapFrames: 2,
+  closeGapsUnderMs: 500,
+};
+
+export type SccChannel = 1 | 2;
+const FPS = 30000 / 1001;
+
+/** Odd parity on the top bit, as 608 bytes are sent. */
+export function parity(b: number): number {
+  let n = 0;
+  for (let x = b & 0x7f; x; x >>= 1) n += x & 1;
+  return n % 2 === 0 ? (b & 0x7f) | 0x80 : b & 0x7f;
+}
+const hex = (a: number, b: number) => parity(a).toString(16).padStart(2, "0") + parity(b).toString(16).padStart(2, "0");
+
+/** Basic characters that differ from ASCII. */
+const BASIC_SWAP: Record<string, number> = { "á": 0x2a, "é": 0x5c, "í": 0x5e, "ó": 0x5f, "ú": 0x60, "ç": 0x7b, "÷": 0x7c, "Ñ": 0x7d, "ñ": 0x7e, "█": 0x7f };
+/** ASCII codes that mean something else in 608 (sent as extended characters instead). */
+const BASIC_TAKEN = new Set(["*", "\\", "^", "_", "`", "{", "|", "}", "~"]);
+/** Special characters: first byte 0x11 (channel 1). */
+const SPECIAL: Record<string, number> = { "®": 0x30, "°": 0x31, "½": 0x32, "¿": 0x33, "™": 0x34, "¢": 0x35, "£": 0x36, "♪": 0x37, "à": 0x38, "è": 0x3a, "â": 0x3b, "ê": 0x3c, "î": 0x3d, "ô": 0x3e, "û": 0x3f };
+/** Extended characters: [first byte (channel 1), second byte, plain fallback]. */
+const EXTENDED: Record<string, [number, number, string]> = {
+  "Á": [0x12, 0x20, "A"], "É": [0x12, 0x21, "E"], "Ó": [0x12, 0x22, "O"], "Ú": [0x12, 0x23, "U"], "Ü": [0x12, 0x24, "U"], "ü": [0x12, 0x25, "u"],
+  "¡": [0x12, 0x27, "!"], "*": [0x12, 0x28, "'"], "—": [0x12, 0x2a, "-"], "©": [0x12, 0x2b, "c"], "•": [0x12, 0x2d, "."],
+  "À": [0x12, 0x30, "A"], "Â": [0x12, 0x31, "A"], "Ç": [0x12, 0x32, "C"], "È": [0x12, 0x33, "E"], "Ê": [0x12, 0x34, "E"], "Ë": [0x12, 0x35, "E"],
+  "ë": [0x12, 0x36, "e"], "Î": [0x12, 0x37, "I"], "Ï": [0x12, 0x38, "I"], "ï": [0x12, 0x39, "i"], "Ô": [0x12, 0x3a, "O"], "Ù": [0x12, 0x3b, "U"],
+  "ù": [0x12, 0x3c, "u"], "Û": [0x12, 0x3d, "U"], "«": [0x12, 0x3e, "\""], "»": [0x12, 0x3f, "\""],
+  "Ã": [0x13, 0x20, "A"], "ã": [0x13, 0x21, "a"], "Í": [0x13, 0x22, "I"], "Ì": [0x13, 0x23, "I"], "ì": [0x13, 0x24, "i"], "Ò": [0x13, 0x25, "O"],
+  "ò": [0x13, 0x26, "o"], "Õ": [0x13, 0x27, "O"], "õ": [0x13, 0x28, "o"], "{": [0x13, 0x29, "("], "}": [0x13, 0x2a, ")"], "\\": [0x13, 0x2b, "/"],
+  "^": [0x13, 0x2c, "'"], "_": [0x13, 0x2d, "-"], "|": [0x13, 0x2e, "!"], "~": [0x13, 0x2f, "-"], "Ä": [0x13, 0x30, "A"], "ä": [0x13, 0x31, "a"],
+  "Ö": [0x13, 0x32, "O"], "ö": [0x13, 0x33, "o"], "ß": [0x13, 0x34, "s"], "Å": [0x13, 0x38, "A"], "å": [0x13, 0x39, "a"], "Ø": [0x13, 0x3a, "O"], "ø": [0x13, 0x3b, "o"],
+};
+/** Typographic characters SCC has no code for, and what is sent instead (reported). */
+const PLAIN: Record<string, string> = { "‘": "'", "’": "'", "“": "\"", "”": "\"", "–": "-", "…": "...", " ": " " };
+
+export interface SccLineResult { words: string[]; changed: string[]; dropped: string[] }
+
+/** One row of text as 608 words (two bytes each). */
+export function encodeRow(text: string, channel: SccChannel = 1): SccLineResult {
+  const add = channel === 2 ? 0x08 : 0;
+  const words: string[] = [], changed: string[] = [], dropped: string[] = [];
+  let pending: number | null = null;
+  const byte = (b: number) => { if (pending === null) pending = b; else { words.push(hex(pending, b)); pending = null; } };
+  const flush = () => { if (pending !== null) { words.push(hex(pending, 0x00)); pending = null; } };
+  for (const raw of Array.from(text.normalize("NFC"))) {
+    let ch = raw;
+    if (PLAIN[ch] !== undefined) { changed.push(`${ch} → ${PLAIN[ch]}`); for (const c of PLAIN[ch]) byte(c.charCodeAt(0)); continue; }
+    if (BASIC_SWAP[ch] !== undefined) { byte(BASIC_SWAP[ch]); continue; }
+    if (SPECIAL[ch] !== undefined) { flush(); words.push(hex(0x11 + add, SPECIAL[ch]), hex(0x11 + add, SPECIAL[ch])); continue; }
+    if (EXTENDED[ch]) {
+      const [a, b, fallback] = EXTENDED[ch];
+      byte(fallback.charCodeAt(0)); flush();
+      words.push(hex(a + add, b), hex(a + add, b));
+      continue;
+    }
+    const code = ch.charCodeAt(0);
+    if (code >= 0x20 && code < 0x7f && !BASIC_TAKEN.has(ch)) { byte(code); continue; }
+    dropped.push(ch);
+  }
+  flush();
+  return { words, changed, dropped };
+}
+
+/** Preamble address code: row 1-15, starting column (rounded down to a multiple of 4; the rest by tab offset). */
+const ROW_PAC: Record<number, [number, number]> = {
+  1: [0x11, 0x40], 2: [0x11, 0x60], 3: [0x12, 0x40], 4: [0x12, 0x60], 5: [0x15, 0x40], 6: [0x15, 0x60], 7: [0x16, 0x40], 8: [0x16, 0x60],
+  9: [0x17, 0x40], 10: [0x17, 0x60], 11: [0x10, 0x40], 12: [0x13, 0x40], 13: [0x13, 0x60], 14: [0x14, 0x40], 15: [0x14, 0x60],
+};
+export function pac(row: number, column: number, channel: SccChannel = 1): string[] {
+  const add = channel === 2 ? 0x08 : 0;
+  const [a, base] = ROW_PAC[row];
+  const indent = Math.min(28, Math.floor(column / 4) * 4);
+  const code = hex(a + add, base + 0x10 + (indent / 4) * 2);
+  const out = [code, code];
+  const tab = column - indent;
+  if (tab > 0) { const t = hex(0x17 + add, 0x20 + tab); out.push(t, t); }
+  return out;
+}
+
+const ctrl = (second: number, channel: SccChannel) => { const c = hex(0x14 + (channel === 2 ? 0x08 : 0), second); return [c, c]; };
+
+/** Frame count (29.97) as drop-frame timecode "HH:MM:SS;FF". */
+export function dropFrameTimecode(frame: number): string {
+  const f = Math.max(0, Math.round(frame));
+  const per10 = 17982, perMin = 1798;
+  const tens = Math.floor(f / per10), rest = f % per10;
+  const extra = rest < 2 ? 0 : 2 * Math.floor((rest - 2) / perMin);
+  const n = f + 18 * tens + extra;
+  const two = (x: number) => String(x).padStart(2, "0");
+  return `${two(Math.floor(n / 108000) % 24)}:${two(Math.floor(n / 1800) % 60)}:${two(Math.floor(n / 30) % 60)};${two(n % 30)}`;
+}
+export const msToFrame = (ms: number) => Math.round((ms * FPS) / 1000);
+
+export interface SccOptions { channel?: SccChannel; /** Moves video ms onto the delivery clock (project timecode or zero). */ at?: (ms: number) => number }
+
+/** Subtitles (already shaped to 32 characters and 2 lines) as an SCC file, plus what the 608 check found. */
+export function buildScc(subs: Subtitle[], opts: SccOptions = {}): { content: string; report: Report } {
+  const channel = opts.channel ?? 1;
+  const at = opts.at ?? ((ms: number) => ms);
+  const issues: Issue[] = [];
+  const issue = (rule: string, severity: "block" | "warn", startMs: number, index: number, message: string, values?: Record<string, string | number>) =>
+    issues.push({ rule, domain: "broadcast-captions", severity, startMs, ref: { index }, message, ...(values ? { values } : {}) });
+  const lines: string[] = ["Scenario_V1.0", ""];
+  let busyUntil = -1; // last frame already used by data
+  subs.forEach((s, i) => {
+    const rows = s.lines.slice(0, 4);
+    if (s.lines.length > 4) issue("too-many-rows", "block", s.startMs, i + 1, `${s.lines.length} rows; broadcast captions show at most 4.`);
+    const data: string[] = [...ctrl(0x2e, channel), ...ctrl(0x20, channel)];
+    rows.forEach((text, r) => {
+      const row = 15 - (rows.length - 1 - r);
+      const len = Array.from(text).length;
+      if (len > 32) issue("too-wide", "block", s.startMs, i + 1, `A row has ${len} characters; broadcast captions fit 32.`, { value: len, limit: 32 });
+      const col = Math.max(0, Math.floor((32 - Math.min(32, len)) / 2));
+      const enc = encodeRow(text, channel);
+      if (enc.changed.length) issue("char-changed", "warn", s.startMs, i + 1, `Sent as plain characters for SCC: ${Array.from(new Set(enc.changed)).join(", ")}.`);
+      if (enc.dropped.length) issue("char-dropped", "warn", s.startMs, i + 1, `SCC can't show: ${Array.from(new Set(enc.dropped)).join(" ")} (left out).`);
+      data.push(...pac(row, col, channel), ...enc.words);
+    });
+    const show = msToFrame(at(s.startMs));
+    // EOC lands on the start frame: data before it takes one frame per word.
+    let loadAt = show - data.length;
+    if (loadAt <= busyUntil) {
+      const late = busyUntil + 1 - loadAt;
+      loadAt += late;
+      issue("starts-late", "warn", s.startMs, i + 1, `Shows ${late} frame${late === 1 ? "" : "s"} late: not enough time to load it after the previous caption.`, { frames: late });
+    }
+    data.push(...ctrl(0x2f, channel));
+    lines.push(`${dropFrameTimecode(loadAt)}\t${data.join(" ")}`, "");
+    busyUntil = loadAt + data.length - 1;
+    const hide = Math.max(msToFrame(at(s.endMs)), busyUntil + 1);
+    const next = subs[i + 1];
+    // Clear the screen unless the next caption replaces it before then.
+    const nextLoad = next ? msToFrame(at(next.startMs)) - 1 : Infinity;
+    if (hide < nextLoad - 4) {
+      const clear = ctrl(0x2c, channel);
+      lines.push(`${dropFrameTimecode(hide)}\t${clear.join(" ")}`, "");
+      busyUntil = hide + clear.length - 1;
+    }
+  });
+  return { content: lines.join("\n"), report: makeReport(CEA608.id, "broadcast-captions", issues) };
+}
