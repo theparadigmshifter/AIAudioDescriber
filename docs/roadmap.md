@@ -1035,6 +1035,13 @@ and drafts it, Claude reviews, the owner publishes.
      - **What the company gets for it:** a fixed low price for 12–24 months, first say on features, the owner's mixing on request, and a reference customer story. The licence stays **non-exclusive**.
      - **Why it lowers their risk:** no large fixed cost; they pay in step with sales; they can stop at the end of the term.
      - **Before offering it:** the lawyer confirms ownership (Step 0) and how to handle selling to your own employer (conflict-of-interest disclosure, written approval). Add one deck slide ("Pay as it earns") with the three numbers once chosen.
+   - **Option "2-year developer contract" (owner's angle, Dec 7, 2026; lead with ownership):** the owner keeps NarrateCue and everything built on its pipeline. The company gets:
+     - **A 2-year contract** in which the owner is the platform's developer and customer-support contact, and builds further tools for them on the same pipeline (subtitles, translation, dubbing, the localization DAW).
+     - **A non-exclusive licence** (or the "pay as it earns" access above) at a fixed price for the term, plus first say on features.
+     - **An ownership clause in the contract:** the company acknowledges the owner owns the platform and pre-existing work (listed), and gets a licence. Tools built for them during the term stay the owner's; their own deliverables are theirs.
+     - **Why it sells:** one person who knows their workflow builds and supports it, so they avoid hiring a team or buying several tools. They pay in step with use, with a clear end date.
+     - **The pitch is one package, aimed at a yes and never a dispute:** the owner stays in the job. The 2-year contract, a raise and development funding come together (figures in private Drive). A showcase shows how the pipeline could grow their business: AI agents for drafting, review and QC, faster turnaround, more languages, and marketing and sales support (demo films, outreach). It's a live demo and results only, never source code, prompts or how the timing engine works.
+     - **Before offering it:** the lawyer weighs the facts that could weaken the ownership claim (private lawyer timeline) and drafts the acknowledgement clause. The conflict-of-interest disclosure comes before the pitch. Prices are in private Drive, not here.
    - **Last resort: sale of the software,** only with a lawyer, at a price that reflects the upside, ideally with a royalty.
    - Legal preparation: `docs/marketing/2026-12-05-015-*` (agent "lawyer" briefing, reviewed).
 4. **Must-haves in any deal:** you keep the software (or are paid for it); the license is **non-exclusive**, so you can sell outside their client base; a clear end date and exit terms; who owns client deliverables; data and media handling; written in a contract, not a handshake.
@@ -1250,6 +1257,37 @@ Goal: money for development from things we can build in days, that cost little t
 - The compliance pack (2) uses the spec-profile engine.
 
 **Source:** [Federal Register, Apr 20, 2026: Title II compliance dates extended](https://www.federalregister.gov/documents/2026/04/20/2026-07663/extension-of-compliance-dates-for-nondiscrimination-on-the-basis-of-disability-accessibility-of-web); [ada.gov Title II web rule](https://www.ada.gov/title-ii-web-rule/); [EDUCAUSE: deadlines extended to 2027–2028](https://er.educause.edu/articles/2026/6/doj-and-hhs-extend-web-accessibility-deadlines-to-2027-2028).
+
+### Employer integration: if the 2-year contract is signed (planned Dec 7, 2026, owner's request; conditional)
+**Built only after a signed contract and written permission.** Nothing touches the employer's systems, data or website before then. The platform and everything built on its pipeline stay the owner's. The employer's data, clients and deliverables stay theirs. The contract says who owns integration code, and the licence is non-exclusive (see the employer pitch).
+
+- **What they use today (to confirm with the owner):**
+  - A **Master Services Agreement (MSA)** with each client.
+  - A **self-built web platform** (clients, orders, billing). Its hosting service is to be confirmed: the owner recalls something like "pages" or "workers", possibly Cloudflare Pages or Workers.
+- **Phase 0, discovery (1–2 weeks, read-only, with their IT's permission):**
+  - Map their site's data: clients, orders, rates, invoices, users.
+  - List the MSA terms the work must follow: deliverable specs, turnaround, data handling, confidentiality, acceptance.
+  - A short report: what to connect first, and the risks.
+- **Phase 1, NarrateCue API (2–3 PRs):**
+  - A versioned API their site can call: create a project, upload media (presigned, private), check status, download deliverables.
+  - **Webhooks** when a job is done.
+  - Per-client API keys with their own limits, plus an audit log.
+  - Their website then orders AD without anyone retyping it.
+- **Phase 2, MSA terms in the pipeline (2 PRs):**
+  - Each client account carries its MSA terms as **project defaults**: spec profile, deliverables, turnaround, data retention, and whether AI may be used on its media. The final check enforces them.
+  - Orders link to the MSA version they were accepted under.
+  - Billing data **exported** to their system (usage per order, per minute). NarrateCue doesn't replace their billing in this phase.
+- **Phase 3, one place to run it all (larger; scope with the owner):**
+  - Clients, orders and billing synced into NarrateCue, or NarrateCue embedded in their site with sign-in from it.
+  - The localization suite inside: subtitles, translation, dubbing.
+  - A CMS for their site, sales and marketing tools (CRM, outreach, demo films), and AI agents for drafting, review and QC.
+  - Analysis and improvement of their website: speed, accessibility (their own WCAG compliance), conversion.
+- **Rules:**
+  - Their client data never goes into the repo, demos or outside AI agents unless the contract allows it.
+  - Security to TPN standards (see TPN readiness).
+  - Their IT keeps the keys.
+- **Shared-core candidates:** the API, webhooks, MSA-terms engine and billing export serve every future studio customer, not only this one.
+- **Rough effort:** Phase 0–2 about 4–6 weeks of Claude-built PRs. Phase 3 is scoped after Phase 2. These are estimates: the real cost depends on their site.
 
 ### TPN readiness: content-security certification for studio work (owner's request, Dec 6, 2026; research: docs/marketing/2026-12-06-025-tpn-readiness.md)
 Goal: make NarrateCue something a studio or streamer's vendor team can approve for pre-release media, through the Trusted Partner Network (MPA): register as a service provider offering software as a service, with an **application + cloud** assessment against the MPA Content Security Best Practices v5.3.2 and its AI supplement. Shields: **Blue** = self-assessment (free and private; public with paid membership), **Silver** = accredited assessor, valid two years, **Gold** = every finding fixed and verified. Membership $250/year (self-employed) or $1,000/year (up to $2M revenue); assessor and pen test quoted separately.
