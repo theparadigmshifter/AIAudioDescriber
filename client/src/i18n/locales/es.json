@@ -1216,5 +1216,8 @@
  "Too short on screen: {{v}} s (at least {{l}} s), and no room to stretch it": "Muy poco tiempo en pantalla: {{v}} s (mínimo {{l}} s), y no hay espacio para alargarlo",
  "What to include": "Qué incluir",
  "{{n}} subtitles, all within the rules.": "{{n}} subtítulos, todos dentro de las reglas.",
- "{{n}} subtitles; {{k}} still break the rules. Fix these lines in the script (shorter words or more time), or deliver as is.": "{{n}} subtítulos; {{k}} aún no cumplen las reglas. Corrige esas líneas en el guion (menos palabras o más tiempo), o entrega así."
+ "{{n}} subtitles; {{k}} still break the rules. Fix these lines in the script (shorter words or more time), or deliver as is.": "{{n}} subtítulos; {{k}} aún no cumplen las reglas. Corrige esas líneas en el guion (menos palabras o más tiempo), o entrega así.",
+ "Subtitles on": "Subtítulos sí",
+ "Subtitles off": "Subtítulos no",
+ "Subtitles for {{sound}}": "Subtítulos para {{sound}}"
 }

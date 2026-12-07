@@ -7,6 +7,7 @@
  * around it is trimmed, as on the editor's video.
  */
 import { formatSrtTime } from "./script";
+import { NETFLIX_EN, splitForSubtitles } from "./subtitle-spec";
 
 export type CaptionMode = "off" | "dialogue" | "all" | "ad";
 export const CAPTION_MODES: CaptionMode[] = ["dialogue", "all", "ad"];
@@ -33,7 +34,7 @@ export function captionCues(lines: CaptionLine[], mode: CaptionMode): Cue[] {
   const ad: Cue[] = mode === "dialogue" ? [] : sorted
     .filter((l) => l.type === "ad" && l.description?.trim())
     .map((l) => ({ startMs: l.startMs, endMs: adCaptionEndMs(l), kind: "ad" as const, text: `[${l.description!.trim()}]` }));
-  if (mode === "ad") return ad;
+  if (mode === "ad") return readable(ad);
   const out: Cue[] = [...ad];
   for (const l of sorted) {
     if (l.type === "ad" || !l.text?.trim()) continue;
@@ -45,7 +46,31 @@ export function captionCues(lines: CaptionLine[], mode: CaptionMode): Cue[] {
     }
     for (const [s, e] of pieces) if (e - s >= MIN_PIECE_MS) out.push({ startMs: s, endMs: e, kind: "dialogue", text: l.text.trim() });
   }
-  return out.sort((a, b) => a.startMs - b.startMs);
+  return readable(out).sort((a, b) => a.startMs - b.startMs);
+}
+
+/**
+ * Long captions split into pieces a viewer can read (owner, Dec 7, 2026): a
+ * paragraph-long description became one wall of text for its whole voice-over.
+ * Each piece fits 2 lines of 42 characters (split at sentence, then clause
+ * ends) and gets its share of the cue's time by length, so the words follow
+ * the narrator. Words are never changed.
+ */
+export function readable(cues: Cue[]): Cue[] {
+  const max = NETFLIX_EN.maxCharsPerLine, lines = NETFLIX_EN.maxLines;
+  return cues.flatMap((c) => {
+    const bare = c.kind === "ad" ? c.text.replace(/^\[|\]$/g, "") : c.text;
+    const pieces = splitForSubtitles(bare, max, lines);
+    if (pieces.length < 2) return [c];
+    const total = pieces.reduce((n, p) => n + p.length, 0);
+    let at = c.startMs;
+    return pieces.map((p, i) => {
+      const end = i === pieces.length - 1 ? c.endMs : Math.round(at + ((c.endMs - c.startMs) * p.length) / total);
+      const cue: Cue = { startMs: at, endMs: end, kind: c.kind, text: c.kind === "ad" ? `[${p}]` : p };
+      at = end;
+      return cue;
+    });
+  });
 }
 
 /** The caption to show at a time (ms): a description first, else dialogue. */

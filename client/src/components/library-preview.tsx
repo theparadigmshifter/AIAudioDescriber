@@ -4,12 +4,7 @@ import { FileAudio, Loader2, VideoOff } from "lucide-react";
 import { t as tx } from "@/i18n";
 import { LibrarySound } from "./library-sound";
 
-// Labels are read as the menu is drawn, in the app's language.
-const CAPTIONS = [
-  { mode: "dialogue", label: () => tx("Dialogue") },
-  { mode: "all", label: () => tx("Dialogue + AD") },
-  { mode: "ad", label: () => tx("AD only") },
-] as const;
+import type { CaptionMode } from "@shared/captions";
 /**
  * A Library card's video, with the browser's own play controls. The private
  * (presigned) link is asked for only once the card scrolls into view, and the
@@ -24,6 +19,13 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
   const video = useRef<HTMLVideoElement>(null);
   // Fresh captions each time the page opens (they follow the script and its takes).
   const [opened] = useState(() => Date.now());
+  // Subtitles follow the sound chosen under the video (owner, Dec 7, 2026): one track at a time.
+  const [captions, setCaptions] = useState<CaptionMode>("off");
+  const track = useRef<HTMLTrackElement>(null);
+  useEffect(() => {
+    const t = track.current?.track;
+    if (t) t.mode = captions === "off" ? "disabled" : "showing";
+  }, [captions]);
 
   useEffect(() => {
     const el = box.current;
@@ -80,15 +82,16 @@ export function LibraryPreview({ fileId, title, isAudio }: { fileId: number; tit
           onError={() => setFailed(true)}
         >
           {/* Captions (owner, Dec 6, 2026): the same choices as the editor's video, whatever the
-              sound (Original, +AD, AD only), in the player's own captions menu, full screen too.
-              Descriptions last as long as their voice-over. */}
-          {CAPTIONS.map((c) => (
-            <track key={c.mode} kind="subtitles" label={c.label()} src={`/api/script/${fileId}/captions.vtt?mode=${c.mode}&v=${opened}`} />
-          ))}
+              sound: the Subtitles switch under each sound shows its own (Original: dialogue, +AD:
+              dialogue + AD, AD only: descriptions), full screen too. Long descriptions are split
+              into readable pieces timed across their voice-over. */}
+          {captions !== "off" && (
+            <track ref={track} key={captions} kind="subtitles" default label={tx("Subtitles")} src={`/api/script/${fileId}/captions.vtt?mode=${captions}&v=${opened}`} />
+          )}
         </video>
       )}
     </div>
-    {playable && <LibrarySound fileId={fileId} videoRef={video} />}
+    {playable && <LibrarySound fileId={fileId} videoRef={video} onCaptions={setCaptions} />}
     </div>
   );
 }
