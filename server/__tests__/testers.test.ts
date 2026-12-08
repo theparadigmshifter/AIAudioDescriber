@@ -35,7 +35,8 @@ describe("Testers page (owner only)", () => {
   test("the owner adds a tester, who signs in with the password shown once", async () => {
     const { app, storage } = await makeApp();
     const owner = await signIn(app, "studio-owner", OWNER_PASSWORD);
-    expect((await owner.get("/api/auth/me")).body).toEqual({ username: "studio-owner", isOwner: true, language: null });
+    // Only the owner gets the link to the private planning page.
+    expect((await owner.get("/api/auth/me")).body).toEqual({ username: "studio-owner", isOwner: true, language: null, pmUrl: expect.stringMatching(/^https:\/\//) });
 
     const added = await owner.post("/api/testers").send({ username: " ana.tester " });
     expect(added.status).toBe(201);

@@ -110,7 +110,7 @@ async function run() {
     });
     const transcribeCalls = [];
     page.on("request", (r) => { if (/\/api\/files\/\d+\/transcribe/.test(r.url())) transcribeCalls.push(r.url()); });
-    await page.locator("input[type=file]").first().setInputFiles(["drop-test.mp4", "drop-test.vtt", "drop-test notes.pdf"].map((n) => path.join(dropDir, n)));
+    await page.getByLabel("Choose a video and its files").setInputFiles(["drop-test.mp4", "drop-test.vtt", "drop-test notes.pdf"].map((n) => path.join(dropDir, n)));
     await page.getByText(/WebVTT captions/).waitFor({ timeout: 30_000 });
     await feature(page.locator("ul, ol").filter({ hasText: "drop-test.vtt" }).filter({ hasText: "drop-test notes.pdf" }).last(), "one-drop-checklist.png");
     await page.getByRole("button", { name: "Add to library" }).click();

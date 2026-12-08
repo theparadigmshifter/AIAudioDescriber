@@ -1323,5 +1323,7 @@
  "You're offline: the upload goes on when the connection is back.": "Estás sin conexión: la carga sigue cuando vuelva la conexión.",
  "The connection keeps dropping. Pick Try again: the upload continues where it stopped.": "La conexión se sigue cayendo. Elige Inténtalo de nuevo: la carga sigue donde se detuvo.",
  "Lost touch with the server. Pick Try again to see if the upload finished.": "Se perdió el contacto con el servidor. Elige Inténtalo de nuevo para ver si la carga terminó.",
- "This upload is no longer on the server. Start it again.": "Esta carga ya no está en el servidor. Empiézala de nuevo."
+ "This upload is no longer on the server. Start it again.": "Esta carga ya no está en el servidor. Empiézala de nuevo.",
+ "PM": "PM",
+ "Your planning page (opens in a new tab)": "Tu página de planificación (se abre en una pestaña nueva)"
 }
