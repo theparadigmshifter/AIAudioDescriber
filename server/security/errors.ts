@@ -18,6 +18,30 @@ export function hidingErrors(): boolean {
 
 const newRef = () => randomBytes(4).toString("hex");
 
+/**
+ * A short reference for every request (H2 item 5): sent back as X-Request-Id,
+ * written next to any server error in the log, and shown to the person as the
+ * reference to send us. A safe id from the load balancer is kept.
+ */
+export function requestId() {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const given = req.get("x-request-id");
+    const id = given && /^[\w-]{1,64}$/.test(given) ? given : newRef();
+    res.locals.requestId = id;
+    res.set("X-Request-Id", id);
+    next();
+  };
+}
+const refOf = (res: Response): string => (typeof res.locals?.requestId === "string" ? res.locals.requestId : newRef());
+
+/**
+ * One log line that alarms can watch for (CloudWatch metric filter on "[ALERT]").
+ * Only what's needed to find the problem: never passwords, keys or script text.
+ */
+export function alert(what: string, details: Record<string, unknown> = {}) {
+  console.error("[ALERT] " + JSON.stringify({ what, at: new Date().toISOString(), ...details }));
+}
+
 /** Replaces the error text in any 5xx JSON reply with a plain message and a reference. */
 export function hideServerErrors(enabled = hidingErrors()) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -25,8 +49,9 @@ export function hideServerErrors(enabled = hidingErrors()) {
     const json = res.json.bind(res);
     res.json = (body?: unknown) => {
       if (res.statusCode < 500 || !body || typeof body !== "object" || Array.isArray(body)) return json(body);
-      const ref = newRef();
+      const ref = refOf(res);
       console.error(`[error ${ref}] ${req.method} ${req.path} ${res.statusCode}`, body);
+      if (!res.locals.alerted) alert("server_error", { ref, method: req.method, path: req.path, status: res.statusCode });
       const safe: Record<string, unknown> = { ...(body as Record<string, unknown>) };
       for (const k of LEAKY_KEYS) delete safe[k];
       return json({ ...safe, error: SERVER_ERROR, ref });
@@ -44,8 +69,12 @@ export function errorHandler(show = !hidingErrors()) {
     if (known) return res.status(known.status).json({ error: known.message });
     const status = Number(err?.status || err?.statusCode) || 500;
     if (status < 500 && err?.expose) return res.status(status).json({ error: String(err.message) });
-    const ref = newRef();
+    const ref = refOf(res);
     console.error(`[error ${ref}] ${req.method} ${req.path}`, err);
+    if (status >= 500 || status < 400) {
+      alert("server_error", { ref, method: req.method, path: req.path, status: status >= 400 ? status : 500 });
+      res.locals.alerted = true; // the reply passes hideServerErrors next: one alert per error
+    }
     res.status(status >= 400 ? status : 500).json(show ? { error: String(err?.message ?? err), ref } : { error: SERVER_ERROR, ref });
   };
 }
