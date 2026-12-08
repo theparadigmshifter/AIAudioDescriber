@@ -15,7 +15,9 @@ describe("rules engine core (S1)", () => {
   });
 
   it("lists the profiles we have, Netflix first", () => {
-    expect(RULE_PROFILES.map((p) => p.id)).toEqual(["netflix-ad-final", NETFLIX_EN.id]);
+    // S2 (Dec 8, 2026): every listed language follows, as subtitles and SDH.
+    expect(RULE_PROFILES.map((p) => p.id).slice(0, 3)).toEqual(["netflix-ad-final", NETFLIX_EN.id, "netflix-en-us-sdh"]);
+    expect(RULE_PROFILES.map((p) => p.id)).toContain("netflix-es-419");
     expect(ruleProfile(NETFLIX_EN.id)?.limits.maxCharsPerLine).toBe(NETFLIX_EN.maxCharsPerLine);
   });
 

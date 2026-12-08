@@ -5,7 +5,7 @@
  * Netflix is the default reference (CLAUDE.md); other profiles apply only
  * when chosen for a project.
  */
-import { NETFLIX_EN, type SubtitleProfile } from "../subtitle-spec";
+import { SUBTITLE_PROFILES, type SubtitleProfile } from "../subtitle-spec";
 import { LEAD_IN_MS } from "../constants";
 import type { RuleProfile } from "./core";
 
@@ -14,7 +14,7 @@ export function subtitleRuleProfile(p: SubtitleProfile): RuleProfile {
     id: p.id,
     name: p.name,
     domain: "subtitles",
-    source: "Netflix English (USA) Timed Text Style Guide (checked Dec 6, 2026, research 027)",
+    source: p.source ?? "Netflix English (USA) Timed Text Style Guide (checked Dec 6, 2026, research 027)",
     limits: {
       maxCharsPerLine: p.maxCharsPerLine,
       maxLines: p.maxLines,
@@ -37,6 +37,6 @@ export const NETFLIX_AD_FINAL: RuleProfile = {
   limits: { leadInMs: LEAD_IN_MS },
 };
 
-export const RULE_PROFILES: RuleProfile[] = [NETFLIX_AD_FINAL, subtitleRuleProfile(NETFLIX_EN)];
+export const RULE_PROFILES: RuleProfile[] = [NETFLIX_AD_FINAL, ...SUBTITLE_PROFILES.map(subtitleRuleProfile)];
 
 export const ruleProfile = (id: string): RuleProfile | undefined => RULE_PROFILES.find((p) => p.id === id);

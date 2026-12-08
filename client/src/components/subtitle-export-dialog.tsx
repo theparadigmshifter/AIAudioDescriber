@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { saveBlob } from "@/lib/download";
 import { formatSrtTime } from "@shared/script";
-import type { SubtitleIssue } from "@shared/subtitle-spec";
+import { SUBTITLE_LANGUAGES, subtitleProfileFor, type SubtitleIssue, type SubtitleKind } from "@shared/subtitle-spec";
 import { t as tx } from "@/i18n";
 
 type Mode = "dialogue" | "all";
@@ -32,6 +32,26 @@ function broadcastText(i: BroadcastIssue): string {
   }
 }
 
+/** Language names, translated (the list itself is data in shared/subtitle-spec.ts). */
+function languageName(code: string): string {
+  switch (code) {
+    case "en-US": return tx("English (US)");
+    case "en-GB": return tx("English (UK)");
+    case "es-419": return tx("Spanish (Latin America)");
+    case "es-ES": return tx("Spanish (Spain)");
+    case "fr-FR": return tx("French (France)");
+    case "fr-CA": return tx("French (Canada)");
+    case "pt-BR": return tx("Portuguese (Brazil)");
+    case "pt-PT": return tx("Portuguese (Portugal)");
+    case "de-DE": return tx("German");
+    case "it-IT": return tx("Italian");
+    default: return SUBTITLE_LANGUAGES.find((l) => l.code === code)?.name ?? code;
+  }
+}
+
+const LANG_KEY = "nc-subtitle-language";
+const savedLanguage = () => { try { return localStorage.getItem(LANG_KEY) ?? "en-US"; } catch { return "en-US"; } };
+
 const clock = (ms: number) => formatSrtTime(ms).slice(0, 8);
 
 function issueText(i: SubtitleIssue): string {
@@ -51,6 +71,11 @@ export function SubtitleExportDialog({ fileId, fileName, basis, open, onOpenChan
   const [audience, setAudience] = useState<Audience>("adult");
   const [format, setFormat] = useState<Format>("srt");
   const [channel, setChannel] = useState<1 | 2>(1);
+  // Rules engine S2 (Dec 8, 2026): the subtitles' language and kind pick the limits; remembered in this browser.
+  const [language, setLanguageState] = useState<string>(savedLanguage);
+  const setLanguage = (code: string) => { setLanguageState(code); try { localStorage.setItem(LANG_KEY, code); } catch { /* not kept */ } };
+  const [kind, setKind] = useState<SubtitleKind>("subtitles");
+  const profile = subtitleProfileFor(language, kind);
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,20 +84,20 @@ export function SubtitleExportDialog({ fileId, fileName, basis, open, onOpenChan
     if (!open) return;
     let live = true;
     setLoading(true); setError(null); setResult(null); // never offer the previous choice's file
-    fetch(`/api/script/${fileId}/subtitles?profile=netflix-en&mode=${mode}&audience=${audience}&basis=${basis}&format=${format}&channel=${channel}`, { credentials: "include" })
+    fetch(`/api/script/${fileId}/subtitles?profile=${profile.id}&mode=${mode}&audience=${audience}&basis=${basis}&format=${format}&channel=${channel}`, { credentials: "include" })
       .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error ?? String(r.status)); return d as Result; })
       .then((d) => { if (live) setResult(d); })
       .catch(() => { if (live) setError(tx("Couldn't make the subtitles. Try again.")); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [open, fileId, mode, audience, basis, format, channel]);
+  }, [open, fileId, mode, audience, basis, format, channel, profile.id]);
 
   const download = () => {
     if (!result) return;
     const base = fileName.replace(/\.[^/.]+$/, "") || "script";
     const what = mode === "all" ? "Subtitles with AD" : "Subtitles";
     if (format === "scc") saveBlob(new Blob([result.content.replace(/\n/g, "\r\n")], { type: "text/plain" }), `${base} - ${what} - Broadcast CC${channel} - DRAFT.scc`);
-    else saveBlob(new Blob([result.content], { type: "text/plain" }), `${base} - ${what} - Netflix EN - DRAFT.srt`);
+    else saveBlob(new Blob([result.content], { type: "text/plain" }), `${base} - ${what} - ${profile.label ?? "Netflix EN"} - DRAFT.srt`);
   };
 
   const choice = (on: boolean) => `rounded-md border px-3 py-1.5 text-sm ${on ? "border-primary bg-primary/10 font-medium" : "border-gray-300 dark:border-gray-600"}`;
@@ -84,7 +109,7 @@ export function SubtitleExportDialog({ fileId, fileName, basis, open, onOpenChan
           <DialogDescription>
             {format === "scc"
               ? tx("CEA-608 pop-on captions for TV: at most 32 characters per row and 2 rows, 29.97 drop-frame timecode. English and Spanish accents included. Line breaks and timing are adjusted; words are never changed.")
-              : tx("Netflix English: at most 42 characters per line and 2 lines, 5/6 s to 7 s on screen, 2 frames between subtitles. Line breaks and timing are adjusted; words are never changed.")}
+              : tx("Netflix {{language}}{{sdh}}: at most {{chars}} characters per line and 2 lines, 5/6 s to 7 s on screen, 2 frames between subtitles. Line breaks and timing are adjusted; words are never changed.", { language: languageName(language), sdh: kind === "sdh" ? " SDH" : "", chars: profile.maxCharsPerLine })}
           </DialogDescription>
         </DialogHeader>
         <fieldset className="space-y-2">
@@ -104,6 +129,25 @@ export function SubtitleExportDialog({ fileId, fileName, basis, open, onOpenChan
             <p className="text-xs text-gray-500">{tx("For CC3 (often Spanish), export CC1 and ask the embedding tool to place it on CC3.")}</p>
           </fieldset>
         )}
+        {format === "srt" && (
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+              {tx("Subtitle language")}
+              <select className="h-9 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+                value={language} onChange={(e) => setLanguage(e.target.value)} data-testid="subtitle-language">
+                {SUBTITLE_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{languageName(l.code)}</option>)}
+              </select>
+            </label>
+            <fieldset className="space-y-1">
+              <legend className="text-xs font-medium text-gray-600 dark:text-gray-400">{tx("Kind")}</legend>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={choice(kind === "subtitles")} aria-pressed={kind === "subtitles"} onClick={() => setKind("subtitles")}>{tx("Subtitles")}</button>
+                <button type="button" className={choice(kind === "sdh")} aria-pressed={kind === "sdh"} onClick={() => setKind("sdh")} title={tx("Subtitles for the deaf and hard of hearing")} data-testid="subtitle-kind-sdh">{tx("SDH")}</button>
+              </div>
+            </fieldset>
+            <p className="w-full text-xs text-gray-500">{tx("Pick the language the script is written in: this sets the limits, it doesn't translate.")}</p>
+          </div>
+        )}
         <fieldset className="space-y-2">
           <legend className="text-xs font-medium text-gray-600 dark:text-gray-400">{tx("What to include")}</legend>
           <div className="flex flex-wrap gap-2">
@@ -114,8 +158,8 @@ export function SubtitleExportDialog({ fileId, fileName, basis, open, onOpenChan
         <fieldset className="space-y-2">
           <legend className="text-xs font-medium text-gray-600 dark:text-gray-400">{tx("Reading speed")}</legend>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={choice(audience === "adult")} aria-pressed={audience === "adult"} onClick={() => setAudience("adult")}>{tx("Adults (20 a second)")}</button>
-            <button type="button" className={choice(audience === "children")} aria-pressed={audience === "children"} onClick={() => setAudience("children")}>{tx("Children (17 a second)")}</button>
+            <button type="button" className={choice(audience === "adult")} aria-pressed={audience === "adult"} onClick={() => setAudience("adult")}>{tx("Adults ({{n}} a second)", { n: format === "scc" ? 20 : profile.cps.adult })}</button>
+            <button type="button" className={choice(audience === "children")} aria-pressed={audience === "children"} onClick={() => setAudience("children")}>{tx("Children ({{n}} a second)", { n: format === "scc" ? 17 : profile.cps.children })}</button>
           </div>
         </fieldset>
         <div aria-live="polite" className="min-h-[3rem]" data-testid="subtitle-check">

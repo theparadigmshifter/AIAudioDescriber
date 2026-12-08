@@ -28,21 +28,83 @@ export interface SubtitleProfile {
   minGapFrames: number;
   /** A gap shorter than this is closed to minGapFrames (chained subtitles). */
   closeGapsUnderMs: number;
+  /** Language code (BCP 47) of the subtitles this profile is for. */
+  language?: string;
+  /** Subtitles (translation or same-language) or SDH (for deaf and hard-of-hearing viewers). */
+  kind?: SubtitleKind;
+  /** Where the numbers come from. */
+  source?: string;
+  /** Short name for file names, e.g. "Netflix es-419 SDH". */
+  label?: string;
+}
+export type SubtitleKind = "subtitles" | "sdh";
+
+/**
+ * Rules engine S2, languages as data (Dec 8, 2026): each language's line
+ * length and reading speeds, for subtitles and for SDH, from the Netflix
+ * locale Timed Text Style Guides (research 027, Appendix 2, in
+ * docs/marketing/2026-12-06-021-netflix-localization-delivery-research.md).
+ * Reading speeds are characters a second, spaces and punctuation included.
+ * These are reading speeds for subtitles, not the AD speaking rate (that
+ * stays the one constant in shared/constants.ts). Languages that count
+ * characters differently (Japanese, Chinese, Thai, Korean) need their own
+ * counting first and are not listed yet.
+ */
+export interface SubtitleLanguage {
+  code: string;
+  /** English name; the client translates it. */
+  name: string;
+  maxCharsPerLine: number;
+  cps: { adult: number; children: number };
+  sdhCps: { adult: number; children: number };
+  guide: string;
+  /** Date of the last change seen in the locale guide. */
+  changed: string;
+}
+const NF = "https://partnerhelp.netflixstudios.com/hc/en-us/articles/";
+export const SUBTITLE_LANGUAGES: SubtitleLanguage[] = [
+  { code: "en-US", name: "English (US)", maxCharsPerLine: 42, cps: { adult: 20, children: 17 }, sdhCps: { adult: 20, children: 17 }, guide: NF + "217350977", changed: "2025-12-19" },
+  { code: "en-GB", name: "English (UK)", maxCharsPerLine: 42, cps: { adult: 20, children: 17 }, sdhCps: { adult: 20, children: 17 }, guide: NF + "30806198616339", changed: "2025-12-19" },
+  // One Netflix guide covers both Spanish variants; since May 2026 SDH reads at the subtitle speed.
+  { code: "es-419", name: "Spanish (Latin America)", maxCharsPerLine: 42, cps: { adult: 17, children: 13 }, sdhCps: { adult: 17, children: 13 }, guide: NF + "217349997", changed: "2026-05-12" },
+  { code: "es-ES", name: "Spanish (Spain)", maxCharsPerLine: 42, cps: { adult: 17, children: 13 }, sdhCps: { adult: 17, children: 13 }, guide: NF + "217349997", changed: "2026-05-12" },
+  { code: "fr-FR", name: "French (France)", maxCharsPerLine: 42, cps: { adult: 17, children: 13 }, sdhCps: { adult: 20, children: 17 }, guide: NF + "217351577", changed: "2025-10-17" },
+  { code: "fr-CA", name: "French (Canada)", maxCharsPerLine: 42, cps: { adult: 17, children: 13 }, sdhCps: { adult: 20, children: 17 }, guide: NF + "42738240066835", changed: "2025-10-17" },
+  { code: "pt-BR", name: "Portuguese (Brazil)", maxCharsPerLine: 42, cps: { adult: 17, children: 13 }, sdhCps: { adult: 20, children: 17 }, guide: NF + "215600497", changed: "2025-07-07" },
+  { code: "pt-PT", name: "Portuguese (Portugal)", maxCharsPerLine: 42, cps: { adult: 17, children: 13 }, sdhCps: { adult: 20, children: 17 }, guide: NF + "216787938", changed: "2025-12-19" },
+  { code: "de-DE", name: "German", maxCharsPerLine: 42, cps: { adult: 17, children: 13 }, sdhCps: { adult: 20, children: 17 }, guide: NF + "217351587", changed: "2025-12-19" },
+  { code: "it-IT", name: "Italian", maxCharsPerLine: 42, cps: { adult: 17, children: 13 }, sdhCps: { adult: 20, children: 17 }, guide: NF + "215349898", changed: "2025-10-17" },
+];
+
+/** Timing rules shared by every Netflix locale (General Requirements). */
+const NETFLIX_TIMING = { maxLines: 2, minDurationMs: Math.round(5000 / 6), maxDurationMs: 7000, minGapFrames: 2, closeGapsUnderMs: 500 };
+
+export function netflixProfile(lang: SubtitleLanguage, kind: SubtitleKind): SubtitleProfile {
+  const sdh = kind === "sdh";
+  // "netflix-en" stays the id of US English subtitles (links and tests made before S2 use it).
+  const id = lang.code === "en-US" && !sdh ? "netflix-en" : `netflix-${lang.code.toLowerCase()}${sdh ? "-sdh" : ""}`;
+  return {
+    id,
+    name: lang.code === "en-US" && !sdh ? "Netflix English" : `Netflix ${lang.name}${sdh ? " SDH" : ""}`,
+    maxCharsPerLine: lang.maxCharsPerLine,
+    cps: sdh ? lang.sdhCps : lang.cps,
+    ...NETFLIX_TIMING,
+    language: lang.code,
+    kind,
+    source: `Netflix ${lang.name} Timed Text Style Guide (${lang.guide}), changed ${lang.changed}; checked Dec 6, 2026, research 027`,
+    label: lang.code === "en-US" && !sdh ? "Netflix EN" : `Netflix ${lang.code}${sdh ? " SDH" : ""}`,
+  };
 }
 
-export const NETFLIX_EN: SubtitleProfile = {
-  id: "netflix-en",
-  name: "Netflix English",
-  maxCharsPerLine: 42,
-  maxLines: 2,
-  cps: { adult: 20, children: 17 },
-  minDurationMs: Math.round(5000 / 6),
-  maxDurationMs: 7000,
-  minGapFrames: 2,
-  closeGapsUnderMs: 500,
-};
+export const NETFLIX_EN: SubtitleProfile = netflixProfile(SUBTITLE_LANGUAGES[0], "subtitles");
 
-export const SUBTITLE_PROFILES: SubtitleProfile[] = [NETFLIX_EN];
+export const SUBTITLE_PROFILES: SubtitleProfile[] = SUBTITLE_LANGUAGES.flatMap((l) =>
+  l.code === "en-US" ? [NETFLIX_EN, netflixProfile(l, "sdh")] : [netflixProfile(l, "subtitles"), netflixProfile(l, "sdh")]);
+
+/** The profile for a language and kind, or US English subtitles when the language isn't listed. */
+export function subtitleProfileFor(language: string | null | undefined, kind: SubtitleKind = "subtitles"): SubtitleProfile {
+  return SUBTITLE_PROFILES.find((p) => p.language === language && p.kind === kind) ?? NETFLIX_EN;
+}
 export type Audience = "adult" | "children";
 /** Frame rate used for the 2-frame gap when the project has none set (Netflix's example rate). */
 export const FALLBACK_FPS = 24;

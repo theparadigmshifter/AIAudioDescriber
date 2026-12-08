@@ -4,7 +4,8 @@ import express from "express";
 import request from "supertest";
 import { scriptRouter } from "../routes/script";
 import { storage } from "../storage";
-import { NETFLIX_EN, breakLines, splitForSubtitles, shapeSubtitles, buildSubtitleSrt } from "@shared/subtitle-spec";
+import { NETFLIX_EN, SUBTITLE_LANGUAGES, SUBTITLE_PROFILES, subtitleProfileFor, breakLines, splitForSubtitles, shapeSubtitles, buildSubtitleSrt } from "@shared/subtitle-spec";
+import { ruleProfile } from "@shared/rules";
 
 function app() {
   const a = express();
@@ -116,5 +117,47 @@ describe("subtitles route", () => {
     const cc2 = await app().get(`/api/script/${f.id}/subtitles?format=scc&channel=2`);
     expect(cc2.body.channel).toBe(2);
     expect(cc2.body.content).toContain("1c2f 1c2f");
+  });
+});
+
+describe("languages as data (rules engine S2)", () => {
+  test("each listed language has subtitles and SDH profiles with distinct ids", () => {
+    const ids = SUBTITLE_PROFILES.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(SUBTITLE_PROFILES).toHaveLength(SUBTITLE_LANGUAGES.length * 2);
+    for (const p of SUBTITLE_PROFILES) {
+      expect(p.maxLines).toBe(2);
+      expect(p.cps.adult).toBeGreaterThan(p.cps.children);
+      expect(p.source).toMatch(/^Netflix .*partnerhelp\.netflixstudios\.com/);
+      expect(ruleProfile(p.id)?.limits.maxCharsPerLine).toBe(p.maxCharsPerLine);
+    }
+  });
+
+  test("US English keeps its old id and numbers; Spanish and French read slower; French SDH reads faster", () => {
+    expect(NETFLIX_EN.id).toBe("netflix-en");
+    expect(NETFLIX_EN.cps).toEqual({ adult: 20, children: 17 });
+    expect(subtitleProfileFor("es-419").cps).toEqual({ adult: 17, children: 13 });
+    expect(subtitleProfileFor("es-419", "sdh").id).toBe("netflix-es-419-sdh");
+    expect(subtitleProfileFor("fr-FR", "subtitles").cps.adult).toBe(17);
+    expect(subtitleProfileFor("fr-FR", "sdh").cps.adult).toBe(20);
+    expect(subtitleProfileFor("xx-XX")).toBe(NETFLIX_EN);
+  });
+
+  test("Spanish subtitles flag a line that is fine in English", () => {
+    // 36 characters in 2 s: 18 a second, under the English 20 but over the Spanish 17.
+    const cue = [{ startMs: 0, endMs: 2000, text: "Vamos ahora, la tormenta ya llegó." + "!!" }];
+    expect(shapeSubtitles(cue, NETFLIX_EN, { fps: 24, audience: "adult" }).issues.filter((i) => i.kind === "too-fast")).toHaveLength(0);
+    expect(shapeSubtitles(cue, subtitleProfileFor("es-419"), { fps: 24, audience: "adult" }).issues.filter((i) => i.kind === "too-fast")).toHaveLength(1);
+  });
+
+  test("the route serves a Spanish SDH profile", async () => {
+    const f = await storage.createFile({
+      filename: "es.mp4", originalName: "es.mp4", mimeType: "video/mp4", size: 1,
+      s3Key: "uploads/es.mp4", s3Url: null, status: "transcribed", processingProgress: 100,
+      transcript: [{ start: 0, end: 3, text: "Hola.", speaker: "A" }], metadata: { duration: 4 },
+    } as any);
+    const res = await app().get(`/api/script/${f.id}/subtitles?profile=netflix-es-419-sdh&mode=dialogue`);
+    expect(res.status).toBe(200);
+    expect(res.body.profile).toBe("netflix-es-419-sdh");
   });
 });
