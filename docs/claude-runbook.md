@@ -23,11 +23,17 @@ Read the section you need; CLAUDE.md keeps only the rules. (Owner, Dec 7, 2026.)
 - Each section: a divider (date, PR, what changed) and close-ups of the new features with "To check" notes. Screenshots: `node e2e/auto-flow.cjs` writes `e2e-output/feature-*.png` (add a `feature(...)` close-up per new feature). Send the owner the deck link with the PR.
 
 ## Qwen renders (owner, Dec 7, 2026)
-- Claude gives ONE paste-and-run Colab cell; the owner runs it in Colab Pro and saves the zip in Drive "AI Audio Describer/Colab"; Claude downloads it from there (Drive connector: downloads up to 10 MB, uploads about 7.5 MB; bigger files go through chat).
+- Claude gives ONE paste-and-run Colab cell; the owner runs it in Colab Pro and saves the zip in Drive "AI Audio Describer/Colab" (later: a rented GPU worker in the app, no copy-paste for users); Claude downloads it from there (Drive connector: downloads up to 10 MB, uploads about 7.5 MB; bigger files go through chat).
 
 ## OpenAI agent (research, drafts)
+- Fallback when it fails (out of credits, an error, a job that stops without a result): Gemini free tier (`GEMINI_API_KEY`), then Claude.
 - Setup and API calls: `docs/marketing/openai-agent-setup.md` (start a session, poll status, read `/items`).
 - Give it blanks such as `[FIRST NAME]`, `[TRUE FACT 1]` instead of any real person's details; never testers' data, client media, keys or emails (CLAUDE.md).
+
+## Files and Drive (owner, Dec 7, 2026)
+- Internal files (Drive, Colab, renders, decks, videos): `nc_<area>_<topic>_<yyyy-mm-dd>[_v2][_PRIVATE].<ext>`, lowercase, hyphens. Areas: sales, legal, colab, voice, demo, specs, marketing, ops, archive.
+- Drive layout: "Owner's Google Drive folders" below. An old AWS key CSV was once found in `attached_assets/` (Dec 7): never commit key files.
+- Owner's sensitive plans (pitch, legal, funding): read the private Drive index first, not every doc in full.
 
 ## Owner's Google Drive folders
 - Layout of "AI Audio Describer": Sales, Legal and Voice (private), Colab, Demo, Specs, Claude Chat docs (only what Claude reads), Archive (the Replit-era copy stays whole: it is 2025 evidence). Plan: `docs/roadmap.md` (Tidy-up); checklist: private Drive doc "NarrateCue tidy-up checklist (PRIVATE)".
@@ -40,13 +46,20 @@ Read the section you need; CLAUDE.md keeps only the rules. (Owner, Dec 7, 2026.)
 
 ## Known network blocks
 - ChatGPT share links (`chatgpt.com`) can't be opened here: ask the owner to paste the text.
-- ffmpeg can't resolve hosts through the proxy: download with curl first, then cut with ffmpeg. The archive.org download hosts already allowed are on the environment.
+- ffmpeg can't resolve hosts through the proxy: download with curl first, then cut with ffmpeg. The archive.org download hosts already allowed are on the environment; archive.org can redirect to other `dn*` hosts that answer 403.
+- `download.blender.org` ignores byte ranges: a "sample" of a film downloads the whole file (Sintel 1080p is 1.18 GB). Delete it after cutting.
+- `huggingface.co` is reachable (kokoro-js voices for demo renders).
+- AWS MCP with the app user: ListObjectsV2 on the media bucket (us-east-2) works; ListBuckets, GetBucketLocation and presigned URLs are refused. Don't ask to widen the user.
+- Drive connector: downloads at most 10 MB; uploads take a `sha256:<hash>:<path>` file reference (run `sha256sum` first, a wrong hash fails).
 
 ## Code gotchas (each cost a test round)
 - TypeScript targets es5 for regexes: no `u` flag or `\p{L}`; use explicit ranges such as `\u00c0-\u024f`.
 - `client/src/i18n/locales/es.json` is written with Python `json.dumps(d, ensure_ascii=False, indent=1) + "\n"`; call `tx()` inside functions, not at module level; Spanish UI verbs in the infinitive for actions ("Empezar…").
 - `ScriptSegment` type comes from `@shared/schema`.
 - Playwright e2e (`e2e/auto-flow.cjs`): wait for an element to go with `waitFor({ state: "detached" })`, not an immediate `count()` after a click; add a `feature(...)` close-up for every new visible feature.
+- Decks (pptx skill): install `pptxgenjs` in a scratch folder and run with `NODE_PATH=$PWD/node_modules` so the skill's `apply_theme.js` finds it.
+- Browser checks: start from `e2e/auto-flow.cjs` (`startApp`, sign-in steps); a home-made sign-in script stalled waiting for a password field (Dec 8).
+- Upload text and i18n: `node scripts/i18n-extract.cjs --write` wraps new texts in `tx()`.
 - Google Drive upload of Markdown: 4-byte emoji (🔒) come out garbled in the converted Doc; ✅ ⏳ ⚠️ survive.
 
 ## Code auditor (OpenAI agent, owner's request Dec 7, 2026)
