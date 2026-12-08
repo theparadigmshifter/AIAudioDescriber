@@ -274,3 +274,14 @@ export const locks = pgTable("locks", {
   holder: text("holder").notNull(),
   expiresAt: timestamp("expires_at").notNull(),
 });
+
+/**
+ * Failed sign-ins per key ("ip:…" or "user:…"), so the sign-in limit holds
+ * across restarts and every copy of the server (H2 item 4). A row older than
+ * the window no longer counts and is cleared on the next look.
+ */
+export const loginFails = pgTable("login_fails", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  firstAt: timestamp("first_at").notNull(),
+});

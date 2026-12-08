@@ -14,6 +14,7 @@ import os from "os";
 import type { Job, NewJob } from "@shared/schema";
 import { STOPPED_TOO_OFTEN, type JobKind, type JobView } from "@shared/jobs";
 import type { IStorage } from "../storage";
+import { alert } from "../security/errors";
 
 export type StopReason = "cancelled" | "timeout" | "lost";
 
@@ -129,6 +130,7 @@ export class JobRunner {
 
     if (job.attempts > job.maxAttempts) {
       console.warn(`[jobs] ${job.kind} #${job.id} (project ${job.fileId}): given up after ${job.maxAttempts} attempts`);
+      alert("job_failed", { kind: job.kind, job: job.id, project: job.fileId, why: "stopped too often" });
       await handler.onGiveUp?.(job, this.storage, STOPPED_TOO_OFTEN).catch(() => {});
       await finish({ status: "failed", error: STOPPED_TOO_OFTEN });
       return;
@@ -164,6 +166,7 @@ export class JobRunner {
         error: reason === "timeout" ? timeoutMessage(handler.timeoutMs) : null,
         result: (result ?? null) as Job["result"],
       });
+      if (reason === "timeout") alert("job_failed", { kind: job.kind, job: job.id, project: job.fileId, why: "timeout" });
       if (stopped) await handler.onGiveUp?.(job, this.storage, reason === "timeout" ? timeoutMessage(handler.timeoutMs) : "Stopped").catch(() => {});
       console.log(`[jobs] ${job.kind} #${job.id} ${reason ?? "done"} in ${Math.round((Date.now() - startedAt) / 1000)} s`);
     } catch (e) {
@@ -171,6 +174,8 @@ export class JobRunner {
       if (reason === "lost") return;
       const message = reason === "timeout" ? timeoutMessage(handler.timeoutMs) : publicMessage(e);
       console.error(`[jobs] ${job.kind} #${job.id} failed:`, e instanceof Error ? e.message : e);
+      // A JobError is a plain reason for the person ("no lines yet"), not a fault: no alert.
+      if (reason !== "cancelled" && (reason === "timeout" || !(e instanceof JobError))) alert("job_failed", { kind: job.kind, job: job.id, project: job.fileId, why: reason === "timeout" ? "timeout" : "error" });
       await handler.onGiveUp?.(job, this.storage, message).catch(() => {});
       await finish({ status: reason === "cancelled" ? "cancelled" : "failed", error: reason === "cancelled" ? null : message });
     } finally {

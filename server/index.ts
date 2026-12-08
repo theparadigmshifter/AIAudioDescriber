@@ -10,12 +10,13 @@ import { serveThumbnail } from "./services/media-store";
 import { storage } from "./storage";
 import { databaseUrl, migrateDatabase } from "./db";
 import { securityHeaders } from "./security/headers";
-import { errorHandler, hideServerErrors } from "./security/errors";
+import { errorHandler, hideServerErrors, requestId } from "./security/errors";
 
 const app = express();
 // Browser security headers first, so every reply carries them.
 securityHeaders(app);
 // Server failures reach users as a plain message and a reference, never internals.
+app.use(requestId()); // a reference on every reply and error (H2)
 app.use(hideServerErrors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));

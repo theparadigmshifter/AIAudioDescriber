@@ -38,24 +38,62 @@ const SESSION_DAYS = 7;
 let dummy: Promise<string> | null = null;
 const dummyHash = () => (dummy ??= hashPassword(randomBytes(16).toString("hex")));
 
+/** Where failed sign-ins are counted: in memory (development, tests) or in Postgres (H2 item 4). */
+export interface SignInLimit {
+  /** Milliseconds until the key may try again; 0 when it may try now. */
+  blocked(key: string): Promise<number>;
+  fail(key: string): Promise<void>;
+  clear(key: string): Promise<void>;
+}
+
 /** Counts failed sign-ins per key; blocks a key after LOGIN_LIMIT.attempts within the window. */
-export class LoginThrottle {
+export class LoginThrottle implements SignInLimit {
   private fails = new Map<string, { count: number; first: number }>();
   constructor(private limit = LOGIN_LIMIT, private now = () => Date.now()) {}
-  blocked(key: string): number {
+  async blocked(key: string): Promise<number> {
     const f = this.fails.get(key);
     if (!f) return 0;
     const left = f.first + this.limit.windowMs - this.now();
     if (left <= 0) { this.fails.delete(key); return 0; }
     return f.count >= this.limit.attempts ? left : 0;
   }
-  fail(key: string) {
+  async fail(key: string) {
     const f = this.fails.get(key);
     if (!f || f.first + this.limit.windowMs <= this.now()) this.fails.set(key, { count: 1, first: this.now() });
     else f.count++;
   }
-  clear(key: string) {
+  async clear(key: string) {
     this.fails.delete(key);
+  }
+}
+
+/**
+ * The same limit kept in Postgres (table login_fails): it survives restarts and
+ * holds across every copy of the server during a release.
+ */
+export class PgLoginThrottle implements SignInLimit {
+  constructor(private pool: { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> }, private limit = LOGIN_LIMIT, private now = () => Date.now()) {}
+  async blocked(key: string): Promise<number> {
+    const { rows } = await this.pool.query(`SELECT count, first_at FROM login_fails WHERE key = $1`, [key]);
+    if (!rows.length) return 0;
+    const left = new Date(rows[0].first_at).getTime() + this.limit.windowMs - this.now();
+    if (left <= 0) { await this.clear(key); return 0; }
+    return rows[0].count >= this.limit.attempts ? left : 0;
+  }
+  async fail(key: string) {
+    const now = new Date(this.now());
+    const windowStart = new Date(this.now() - this.limit.windowMs);
+    // One statement, so two copies of the server counting at once both count.
+    await this.pool.query(
+      `INSERT INTO login_fails (key, count, first_at) VALUES ($1, 1, $2)
+       ON CONFLICT (key) DO UPDATE SET
+         count = CASE WHEN login_fails.first_at <= $3 THEN 1 ELSE login_fails.count + 1 END,
+         first_at = CASE WHEN login_fails.first_at <= $3 THEN $2 ELSE login_fails.first_at END`,
+      [key, now, windowStart],
+    );
+  }
+  async clear(key: string) {
+    await this.pool.query(`DELETE FROM login_fails WHERE key = $1`, [key]);
   }
 }
 
@@ -138,7 +176,7 @@ export async function ensureOwner(storage: IStorage): Promise<void> {
 }
 
 /** Session, the sign-in routes and the guard. Call before any route or static folder. */
-export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: LoginThrottle } = {}) {
+export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: SignInLimit } = {}) {
   const production = process.env.NODE_ENV === "production";
   const store = sessionStore();
   activeStore = store;
@@ -154,13 +192,13 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
     cookie: { httpOnly: true, sameSite: "lax", secure: production, maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000 },
   }));
 
-  const throttle = opts.throttle ?? new LoginThrottle();
+  const throttle: SignInLimit = opts.throttle ?? (databaseUrl() ? new PgLoginThrottle(getPool()) : new LoginThrottle());
 
   app.post("/api/auth/login", async (req, res) => {
     const username = typeof req.body?.username === "string" ? req.body.username.trim() : "";
     const password = typeof req.body?.password === "string" ? req.body.password : "";
     const keys = [`ip:${req.ip}`, `user:${username.toLowerCase()}`];
-    const wait = Math.max(...keys.map((k) => throttle.blocked(k)));
+    const wait = Math.max(...(await Promise.all(keys.map((k) => throttle.blocked(k)))));
     if (wait > 0) {
       res.set("Retry-After", String(Math.ceil(wait / 1000)));
       return res.status(429).json({ error: `Too many attempts. Try again in ${Math.ceil(wait / 60000)} minutes.` });
@@ -169,10 +207,10 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
     // An unknown name still costs one hash check, so timing does not reveal which names exist.
     const ok = await verifyPassword(password, user?.password ?? (await dummyHash()));
     if (!user || !ok) {
-      keys.forEach((k) => throttle.fail(k));
+      await Promise.all(keys.map((k) => throttle.fail(k)));
       return res.status(401).json({ error: "Wrong name or password." });
     }
-    keys.forEach((k) => throttle.clear(k));
+    await Promise.all(keys.map((k) => throttle.clear(k)));
     // New session id on sign-in, so an id set before sign-in cannot be reused.
     req.session.regenerate((err) => {
       if (err) return res.status(500).json({ error: "Could not sign in." });
@@ -215,19 +253,19 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
     const user = await storage.getUser(userId);
     if (!user) return res.status(401).json({ error: "Please sign in." });
     const key = `user:${user.username.toLowerCase()}`;
-    const wait = throttle.blocked(key);
+    const wait = await throttle.blocked(key);
     if (wait > 0) {
       res.set("Retry-After", String(Math.ceil(wait / 1000)));
       return res.status(429).json({ error: `Too many attempts. Try again in ${Math.ceil(wait / 60000)} minutes.` });
     }
     if (!(await verifyPassword(current, user.password))) {
-      throttle.fail(key);
+      await throttle.fail(key);
       return res.status(400).json({ error: "Your current password is not right." });
     }
     const problem = passwordProblem(next);
     if (problem) return res.status(400).json({ error: problem });
     if (next === current) return res.status(400).json({ error: "Choose a password different from the current one." });
-    throttle.clear(key);
+    await throttle.clear(key);
     await storage.setUserPassword(user.id, await hashPassword(next));
     await endSessionsOf(user.id);
     req.session.regenerate((err) => {

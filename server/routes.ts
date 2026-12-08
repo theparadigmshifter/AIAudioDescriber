@@ -7,7 +7,6 @@ import { storage } from "./storage";
 import { deleteFile as deleteS3File, testS3Connection } from "./services/s3";
 import { removeAllAttachments } from "./services/attachments";
 import { testOpenAIConnection } from "./services/openai";
-import { errorHandler } from "./middleware/error-handler";
 import { requestLogger } from "./middleware/request-logger";
 import { appBuild, appVersion } from "./services/app-version";
 
@@ -173,8 +172,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerLibraryRoutes(app, storage);
   registerJobRoutes(app, storage, jobRunner);
 
-  // Add error handling middleware (must be last)
-  app.use(errorHandler);
+  // Thrown errors go to the one error handler in server/index.ts (one error format, with a reference).
 
   const httpServer = createServer(app);
   return httpServer;
