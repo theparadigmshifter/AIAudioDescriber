@@ -33,7 +33,9 @@ i18n
     interpolation: { escapeValue: false }, // React escapes already
     returnEmptyString: false,
     detection: {
-      order: ["localStorage", "navigator"],
+      // ?lang=es in a shared link opens the app in Spanish (and remembers it).
+      order: ["querystring", "localStorage", "navigator"],
+      lookupQuerystring: "lang",
       lookupLocalStorage: LANGUAGE_STORAGE_KEY,
       caches: ["localStorage"],
     },

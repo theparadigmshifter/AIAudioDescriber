@@ -1340,5 +1340,15 @@
  "Kind": "Tipo",
  "SDH": "SDH",
  "Subtitles for the deaf and hard of hearing": "Subtítulos para personas sordas y con dificultades auditivas",
- "Pick the language the script is written in: this sets the limits, it doesn't translate.": "Elige el idioma en el que está escrito el guion: esto fija los límites, no traduce."
+ "Pick the language the script is written in: this sets the limits, it doesn't translate.": "Elige el idioma en el que está escrito el guion: esto fija los límites, no traduce.",
+ "Add a description here": "Agregar una descripción aquí",
+ "Add a description before the first line": "Agregar una descripción antes de la primera línea",
+ "Add a description after this line": "Agregar una descripción después de esta línea",
+ "Only {{s}} s here: too short for a description.": "Aquí solo hay {{s}} s: es muy poco para una descripción.",
+ "No time between these two lines for a description.": "No hay tiempo entre estas dos líneas para una descripción.",
+ "Shorten or move a neighbouring description first; dialogue and locked lines can't give time.": "Primero acorta o mueve una descripción vecina; los diálogos y las líneas bloqueadas no pueden ceder tiempo.",
+ "Take time from the line above ({{s}} s)": "Tomar tiempo de la línea de arriba ({{s}} s)",
+ "Take time from the line below ({{s}} s)": "Tomar tiempo de la línea de abajo ({{s}} s)",
+ "Couldn't add the line": "No se pudo agregar la línea",
+ "Try again in a moment.": "Vuelve a intentarlo en un momento."
 }

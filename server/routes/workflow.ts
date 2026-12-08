@@ -8,7 +8,7 @@ import { suggestShorter } from "../services/shorten";
 import { getCharacters, saveCharacters, lineCounts, descriptionsBeforeCast, keepDescription } from "../services/character-store";
 import { approve, getReadiness } from "../services/readiness";
 import { AI_MODELS } from "../config/ai-models";
-import { getOrCreateScript, saveSegmentEdit, saveSegmentTiming, LockedLineError, RetimeError } from "../services/script-store";
+import { getOrCreateScript, insertLine, saveSegmentEdit, saveSegmentTiming, LockedLineError, RetimeError } from "../services/script-store";
 import { DraftError, DraftStageError, draftEmptySlots, draftForSlot } from "../services/gap-describer";
 import { AiBusyError, AiLimitError, MAX_DRAFT_BATCH, checkAiAllowance, guardDescriber, onceAtATime, type AiKind } from "../services/ai-guard";
 import { viewerOf } from "../auth/project-access";
@@ -207,6 +207,26 @@ export function createWorkflowRoutes(storage: IStorage) {
       if (error instanceof LockedLineError) return res.status(409).json({ error: error.message, locked: true });
       console.error('[SEGMENT UPDATE] Error updating segment:', error);
       res.status(500).json({ error: 'Failed to update segment' });
+    }
+  });
+
+  // "+" between lines (owner's go, Dec 8, 2026): { afterId: number | null, borrow?: "above" | "below" }.
+  // 201 with the new line; 409 { noRoom, gapMs, borrow: [...] } when there's no time between the two lines.
+  router.post('/script/:fileId/segments/insert', async (req, res) => {
+    try {
+      const fileId = parseInt(req.params.fileId);
+      const rawAfter = req.body?.afterId;
+      const afterId = rawAfter === null || rawAfter === undefined ? null : Number(rawAfter);
+      if (afterId !== null && !Number.isInteger(afterId)) return res.status(400).json({ error: 'afterId must be a line id or null.' });
+      const borrow = req.body?.borrow === 'above' || req.body?.borrow === 'below' ? req.body.borrow : undefined;
+      const out = await insertLine(fileId, afterId, borrow);
+      if (out.ok) return res.status(201).json({ success: true, segment: toEditorSegment(out.segment), lent: out.lent ? toEditorSegment(out.lent) : null });
+      const plan = out.plan;
+      if (plan.reason === 'error') return res.status(plan.status).json({ error: plan.error });
+      res.status(409).json({ error: 'No room for a new line here.', noRoom: true, gapMs: plan.gapMs, borrow: plan.borrow });
+    } catch (error) {
+      console.error('[INSERT LINE] Error:', error);
+      res.status(500).json({ error: 'Failed to add the line' });
     }
   });
 

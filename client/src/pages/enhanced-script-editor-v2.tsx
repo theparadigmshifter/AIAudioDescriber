@@ -2,7 +2,8 @@ import { StemPlayer } from "@/components/stem-player";
 import { useAutoGate } from "@/components/auto-run";
 import { AiReview, AiScoreChip, ApproveAll, linesToReview, ReviewNavigator, ScoreChip, shows, stepToReview, useApproveLevel, useViewFilter, ViewFilterSwitch } from "@/components/review-tools";
 import { QualitySwitch } from "@/components/quality-switch";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { Fragment, useState, useRef, useEffect, useCallback } from "react";
+import { InsertLine } from "@/components/insert-line";
 import { friendlyError } from "@shared/friendly-error";
 import { useParams, Link, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -479,6 +480,13 @@ function EditorScreen() {
   };
 
   // Segment editing functions
+  /** A line just added with "+": open it for typing and bring it into view. */
+  const openNewLine = (segmentId: number) => {
+    setEditingSegments(prev => new Set(prev).add(segmentId));
+    setSegmentTexts(prev => ({ ...prev, [segmentId]: '' }));
+    requestAnimationFrame(() => document.querySelector(`[data-segment-id="${segmentId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  };
+
   const startEditing = (segmentId: number | string) => {
     if (scriptData?.segments.find(s => s.id === segmentId)?.reviewStatus === 'locked') {
       toast({ title: tx("This line is locked"), description: tx("Open its status and choose \"Unlock to edit\" first. It goes back to Needs review.") });
@@ -1255,7 +1263,12 @@ function EditorScreen() {
                   <p className="mt-1.5 text-xs text-purple-800">{tx("This runs on the server: you can close this page and come back.")}</p>
                 </div>
               )}
+              {/* "+" between lines (owner's go, Dec 8, 2026): a new description in the time between two lines. */}
+              {shows(viewFilter, 'ad') && scriptData.segments.length > 0 && (
+                <InsertLine fileId={fileId!} afterId={null} label={tx("Add a description before the first line")} onAdded={openNewLine} />
+              )}
               {scriptData.segments.map((segment, index) => !shows(viewFilter, segment.type) ? null : (
+                <Fragment key={segment.id}>{
                 segment.type === 'ad'
                 && isShortGap(segment.endTime - segment.startTime)
                 && !(segment.description || segment.text)
@@ -1617,6 +1630,9 @@ function EditorScreen() {
                   </Card>
                 </div>
                 )
+                }{shows(viewFilter, 'ad') && (
+                  <InsertLine fileId={fileId!} afterId={Number(segment.id)} label={tx("Add a description after this line")} onAdded={openNewLine} />
+                )}</Fragment>
               ))}
             </div>
           </div>
