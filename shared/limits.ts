@@ -6,6 +6,12 @@
 /** Longest video or audio a project may hold, in seconds (15 minutes). */
 export const MAX_MEDIA_SECONDS = 15 * 60;
 
+/** Largest video or audio file one upload may be, in bytes (2 GB; owner, Dec 8, 2026). */
+export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+
+/** Size of each piece of a resumable upload (the last piece is smaller). */
+export const UPLOAD_PIECE_BYTES = 10 * 1024 * 1024;
+
 /** Storage each person gets for their own projects, in bytes (5 GB). */
 export const STORAGE_ALLOWANCE_BYTES = 5 * 1024 * 1024 * 1024;
 

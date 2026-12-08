@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { BRAND } from "@shared/brand";
 import { LanguageSwitcher, saveAccountLanguage } from "@/components/language-switcher";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { LogOut, UserRound, Users, X } from "lucide-react";
+import { ClipboardList, LogOut, UserRound, Users, X } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { getQueryFn, queryClient, ME_KEY } from "@/lib/queryClient";
 
 import i18n, { t as tx } from "@/i18n";
-type Me = { username: string; isOwner?: boolean; language?: string | null } | null;
+type Me = { username: string; isOwner?: boolean; language?: string | null; pmUrl?: string } | null;
 
 /** Drops every cached answer except "who is signed in", so one user never sees another's data. */
 function forgetOtherData() {
@@ -78,7 +78,7 @@ function SignIn() {
   );
 }
 
-function SignOutButton({ username, isOwner }: { username: string; isOwner?: boolean }) {
+function SignOutButton({ username, isOwner, pmUrl }: { username: string; isOwner?: boolean; pmUrl?: string }) {
   const signOut = async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
     forgetOtherData();
@@ -106,6 +106,12 @@ function SignOutButton({ username, isOwner }: { username: string; isOwner?: bool
           <Link href="/testers" className="inline-flex h-7 items-center rounded-md px-2 hover:bg-gray-100">
             <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {tx("Testers")}
           </Link>
+        )}
+        {isOwner && pmUrl && (
+          <a href={pmUrl} target="_blank" rel="noopener noreferrer" data-testid="pm-link"
+            className="inline-flex h-7 items-center rounded-md px-2 hover:bg-gray-100" title={tx("Your planning page (opens in a new tab)")}>
+            <ClipboardList className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {tx("PM")}
+          </a>
         )}
         <Button variant="ghost" size="sm" className="h-7 px-2" onClick={signOut}>
           <LogOut className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> {tx("Sign out")}
@@ -138,7 +144,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
-      <SignOutButton username={me.username} isOwner={me.isOwner} />
+      <SignOutButton username={me.username} isOwner={me.isOwner} pmUrl={me.pmUrl} />
     </>
   );
 }

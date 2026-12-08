@@ -90,6 +90,12 @@ export function ownerName(): string | null {
   return process.env.AIAD_OWNER_USERNAME?.trim() || null;
 }
 
+/** The owner's private planning page (claude.ai, opens only for the owner's own account). Override with PM_PAGE_URL. */
+const PM_PAGE_URL = process.env.PM_PAGE_URL || "https://claude.ai/artifact/Ay7Y54T5p1pyQ7angbqvE8";
+/** What "who is signed in" answers; the planning link goes to the owner only. */
+export const whoIs = (username: string, language: string | null) =>
+  isOwner(username) ? { username, isOwner: true, language, pmUrl: PM_PAGE_URL } : { username, isOwner: false, language };
+
 export function isOwner(username: string | undefined): boolean {
   const owner = ownerName();
   return !!owner && username === owner;
@@ -172,7 +178,7 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
       if (err) return res.status(500).json({ error: "Could not sign in." });
       req.session.userId = user.id;
       req.session.username = user.username;
-      res.json({ username: user.username, isOwner: isOwner(user.username), language: user.language ?? null });
+      res.json(whoIs(user.username, user.language ?? null));
     });
   });
 
@@ -186,7 +192,7 @@ export function setupAuth(app: Express, storage: IStorage, opts: { throttle?: Lo
   app.get("/api/auth/me", async (req, res) => {
     if (!req.session.userId) return res.status(401).json({ error: "Please sign in." });
     const user = await storage.getUser(req.session.userId);
-    res.json({ username: req.session.username, isOwner: isOwner(req.session.username), language: user?.language ?? null });
+    res.json(whoIs(req.session.username ?? "", user?.language ?? null));
   });
 
   app.use(requireAuth);

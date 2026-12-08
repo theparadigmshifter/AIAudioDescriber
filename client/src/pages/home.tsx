@@ -9,10 +9,15 @@ import { IntroTour } from "@/components/intro-tour";
 import { BuildLabel } from "@/components/build-label";
 import { Settings } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { t as tx } from "@/i18n";
 export default function Home() {
   const [showSettings, setShowSettings] = useState(false);
+  // Library first (owner, Dec 8, 2026) once a person has a project; someone new sees the welcome and upload first.
+  // Same query as the Library, so no extra request. While it loads, the Library goes first (returning people are most).
+  const { data: files, isLoading } = useQuery<unknown[]>({ queryKey: ['/api/files'] });
+  const libraryFirst = isLoading || (files?.length ?? 0) > 0;
 
   return (
     <div className="min-h-screen bg-brand-tint">
@@ -58,6 +63,8 @@ export default function Home() {
           }}
         />
 
+        {libraryFirst && <LibraryView />}
+
         {/* Centerpiece: welcome and upload on the left, the self-playing tour on the right */}
         <section className="grid gap-6 lg:grid-cols-5" aria-labelledby="welcome-heading">
           <div className="lg:col-span-3 flex flex-col justify-between gap-6 rounded-2xl bg-white p-6 sm:p-8 shadow-sm ring-1 ring-gray-200">
@@ -92,7 +99,7 @@ export default function Home() {
         <WhyNow />
 
         <StatusCards />
-        <LibraryView />
+        {!libraryFirst && <LibraryView />}
       </main>
       {/* On a phone the header hides it: the same label at the bottom. */}
       <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 text-center text-xs text-gray-500">
