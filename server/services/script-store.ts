@@ -6,6 +6,7 @@ import type { ScriptSegment } from "@shared/schema";
 import { buildScriptFromTranscript, type TranscriptLine } from "@shared/script";
 import { storage } from "../storage";
 import { checkRetime } from "@shared/retime";
+import { planNewLine, type BorrowSide, type NewLinePlan } from "@shared/insert-line";
 import { asLineStatus, editBlockedReason, statusAfterEdit, type LineFields } from "@shared/line-review";
 
 /** An edit to a locked line: refused until someone clicks "Unlock to edit". */
@@ -111,4 +112,41 @@ export async function saveSegmentTiming(fileId: number, segmentId: number, want:
   const updates: Partial<ScriptSegment> = { startMs: out.startMs, endMs: out.endMs };
   if (out.status !== asLineStatus(row.reviewStatus)) Object.assign(updates, { reviewStatus: out.status, statusAt: new Date() });
   return storage.updateScriptSegment(segmentId, updates);
+}
+
+/**
+ * "+" between lines (shared/insert-line.ts): adds an empty description line
+ * after `afterId` (null: before the first line). With `borrow`, a neighbouring
+ * description line first gives up the time the plan offered. Answers the new
+ * line, or the plan when there's no room (and no borrow was asked).
+ */
+export async function insertLine(fileId: number, afterId: number | null, borrow?: BorrowSide):
+  Promise<{ ok: true; segment: ScriptSegment; lent: ScriptSegment | null } | { ok: false; plan: Exclude<NewLinePlan, { ok: true }> }> {
+  const file = await storage.getFile(fileId);
+  const rows = await getOrCreateScript(fileId);
+  if (!file || rows === null) return { ok: false, plan: { ok: false, reason: "error", error: "File not found", status: 404 } };
+  const videoMs = Math.round(Number((file.metadata as { duration?: unknown } | null)?.duration) * 1000);
+  const programEndMs = Math.max(Number.isFinite(videoMs) ? videoMs : 0, ...rows.map((r) => r.endMs));
+  const plan = planNewLine(rows, afterId, { programEndMs, clock: { startTimecode: file.startTimecode ?? null, frameRate: file.frameRate ?? null } });
+  let times: { startMs: number; endMs: number };
+  let lent: ScriptSegment | null = null;
+  if (plan.ok) times = plan;
+  else {
+    const offer = plan.reason === "no-room" && borrow ? plan.borrow.find((b) => b.side === borrow) : undefined;
+    if (!offer) return { ok: false, plan };
+    const before = rows.find((r) => r.id === offer.neighbourId)!;
+    const updates: Partial<ScriptSegment> = { startMs: offer.neighbourStartMs, endMs: offer.neighbourEndMs };
+    if (offer.neighbourStatus !== asLineStatus(before.reviewStatus)) Object.assign(updates, { reviewStatus: offer.neighbourStatus, statusAt: new Date() });
+    lent = await storage.updateScriptSegment(offer.neighbourId, updates);
+    times = offer;
+  }
+  // Script order: the new line goes right after `afterId`; every later line moves down one.
+  const at = afterId === null ? -1 : rows.findIndex((r) => r.id === afterId);
+  const order = at >= 0 ? rows[at].order + 1 : (rows[0]?.order ?? 0);
+  for (const r of rows) if (r.order >= order) await storage.updateScriptSegment(r.id, { order: r.order + 1 });
+  const segment = await storage.createScriptSegment({
+    fileId, order, type: "ad", startMs: times.startMs, endMs: times.endMs,
+    originalText: "", speaker: null, confidence: null, thumbnail: null,
+  });
+  return { ok: true, segment, lent };
 }

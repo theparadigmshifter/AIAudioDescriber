@@ -320,6 +320,25 @@ async function run() {
       log("snap to", label.trim(), ":", before, "->", after);
       if (after === before && !(await adCard.getByRole("alert").count())) throw new Error("Starting the line at a moment didn't move it or say why");
     }
+    // "+" between lines (Update 96): a new description line opens ready to type, or the app says why not.
+    {
+      const before = await page.locator("[data-segment-id]").count();
+      await page.getByTestId("insert-line-button").first().click({ force: true });
+      const box = page.locator("[data-segment-id] textarea");
+      const grew = () => page.waitForFunction((n) => document.querySelectorAll("[data-segment-id]").length > n, before, { timeout: 20_000 });
+      await Promise.race([grew(), page.getByTestId("insert-line-no-room").first().waitFor({ timeout: 20_000 })]);
+      if (await page.getByTestId("insert-line-no-room").count()) {
+        log("+ at the top: no room —", (await page.getByTestId("insert-line-no-room").first().innerText()).split("\n")[0]);
+        await feature(page.getByTestId("insert-line-no-room"), "insert-line-no-room.png");
+        const borrow = page.locator("[data-testid^=insert-line-borrow-]");
+        if (await borrow.count()) { await borrow.first().click(); await grew(); }
+      }
+      const after = await page.locator("[data-segment-id]").count();
+      log("+ at the top: lines", before, "->", after);
+      if (after <= before && !(await page.getByTestId("insert-line-no-room").count())) throw new Error("+ added no line and said nothing");
+      if (after > before) await feature(page.locator("[data-segment-id]").filter({ has: box }).first(), "insert-line-new.png");
+      await page.keyboard.press("Escape");
+    }
     // Subtitles to Netflix rules (PR 71): the dialog checks the cues and lists what still breaks the rules.
     {
       await page.getByRole("button", { name: "More exports" }).click();
