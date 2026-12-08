@@ -334,6 +334,18 @@ async function run() {
       await page.getByTestId("subtitle-download").click();
       const name = (await dl).suggestedFilename();
       if (!/Subtitles with AD - Netflix EN - DRAFT\.srt$/.test(name)) throw new Error("Unexpected subtitle file name: " + name);
+      // Languages as data (rules engine S2): Spanish (Latin America) SDH reads at 17 a second; the file says so.
+      await page.getByTestId("subtitle-language").selectOption("es-419");
+      await page.getByTestId("subtitle-kind-sdh").click();
+      await page.getByRole("button", { name: "Adults (17 a second)" }).waitFor();
+      await check.getByText(/\d+ subtitles/).waitFor({ timeout: 20_000 });
+      await feature(page.getByRole("dialog"), "subtitles-languages.png");
+      const dlEs = page.waitForEvent("download", { timeout: 15_000 });
+      await page.getByTestId("subtitle-download").click();
+      const esName = (await dlEs).suggestedFilename();
+      if (!/Subtitles with AD - Netflix es-419 SDH - DRAFT\.srt$/.test(esName)) throw new Error("Unexpected Spanish subtitle file name: " + esName);
+      log("subtitles es-419 SDH:", esName);
+      await page.getByTestId("subtitle-language").selectOption("en-US");
       // Broadcast captions (Update 88): SCC on CC1, checked and downloaded.
       await page.getByTestId("subtitle-format-scc").click();
       await check.getByText(/\d+ subtitles/).waitFor({ timeout: 20_000 });
