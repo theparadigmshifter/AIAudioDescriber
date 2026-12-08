@@ -3,6 +3,7 @@ import { databaseUrl, getDb } from "./db";
 import { DbStorage } from "./db-storage";
 import { afterTranscriptChange } from "./storage-rules";
 import { files, processingConfigs, users, scriptSegments, type File, type InsertFile, type ProcessingConfig, type InsertProcessingConfig, type User, type InsertUser, type ScriptSegment, type InsertScriptSegment, type PronunciationRow, type VoiceTake, type InsertVoiceTake, type SegmentComment, type AiUsage, type InsertAiUsage, type Job, type NewJob } from "@shared/schema";
+import type { TakeQc } from "@shared/audio-qc";
 
 export interface IStorage {
   // User methods
@@ -51,6 +52,8 @@ export interface IStorage {
   // Voice takes
   createTake(take: InsertVoiceTake): Promise<VoiceTake>;
   getTake(id: number): Promise<VoiceTake | undefined>;
+  /** Saves a take's audio QC result (shared/audio-qc.ts). */
+  setTakeQc(id: number, qc: TakeQc): Promise<void>;
   /** Newest first. */
   listTakes(segmentId: number, limit?: number): Promise<VoiceTake[]>;
   /** Every take of one project, newest first (the editor's take numbers). */
@@ -398,7 +401,7 @@ export class MemStorage implements IStorage {
     return this.pronunciationRows.delete(id);
   }
   async createTake(take: InsertVoiceTake): Promise<VoiceTake> {
-    const row: VoiceTake = { ...take, id: this.nextTakeId++, createdAt: new Date() };
+    const row: VoiceTake = { ...take, qc: take.qc ?? null, id: this.nextTakeId++, createdAt: new Date() };
     this.takes.set(row.id, row);
     return row;
   }
@@ -407,6 +410,10 @@ export class MemStorage implements IStorage {
   }
   async listTakes(segmentId: number, limit = 20): Promise<VoiceTake[]> {
     return Array.from(this.takes.values()).filter((t) => t.segmentId === segmentId).sort((a, b) => b.id - a.id).slice(0, limit);
+  }
+  async setTakeQc(id: number, qc: TakeQc): Promise<void> {
+    const row = this.takes.get(id);
+    if (row) row.qc = qc;
   }
   async listFileTakes(fileId: number): Promise<VoiceTake[]> {
     return Array.from(this.takes.values()).filter((t) => t.fileId === fileId).sort((a, b) => b.id - a.id);

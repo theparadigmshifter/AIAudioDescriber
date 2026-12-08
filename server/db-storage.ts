@@ -11,6 +11,7 @@ import {
   type File, type InsertFile, type InsertProcessingConfig, type InsertScriptSegment, type InsertUser,
   type ProcessingConfig, type ScriptSegment, type User,
 } from "@shared/schema";
+import type { TakeQc } from "@shared/audio-qc";
 import type { Db } from "./db";
 import type { IStorage } from "./storage";
 import { afterTranscriptChange } from "./storage-rules";
@@ -160,6 +161,9 @@ export class DbStorage implements IStorage {
   async getTake(id: number): Promise<VoiceTake | undefined> {
     const [row] = await this.db().select().from(voiceTakes).where(eq(voiceTakes.id, id));
     return row;
+  }
+  async setTakeQc(id: number, qc: TakeQc): Promise<void> {
+    await this.db().update(voiceTakes).set({ qc }).where(eq(voiceTakes.id, id));
   }
   async listTakes(segmentId: number, limit = 20): Promise<VoiceTake[]> {
     return this.db().select().from(voiceTakes).where(eq(voiceTakes.segmentId, segmentId)).orderBy(desc(voiceTakes.id)).limit(limit);

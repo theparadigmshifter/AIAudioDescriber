@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { Character } from "./characters";
+import type { TakeQc } from "./audio-qc";
 
 export const files = pgTable("files", {
   id: serial("id").primaryKey(),
@@ -178,12 +179,14 @@ export const voiceTakes = pgTable("voice_takes", {
   durationMs: integer("duration_ms").notNull(),
   availableMs: integer("available_ms"),
   fits: boolean("fits").notNull(),
+  /** Audio QC of the take (shared/audio-qc.ts): dropouts, clicks, clipping, quiet. Null until checked. */
+  qc: jsonb("qc").$type<TakeQc>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => [index("voice_takes_segment_idx").on(t.segmentId), index("voice_takes_user_idx").on(t.userId)]);
 
 export type PronunciationRow = typeof pronunciations.$inferSelect;
 export type VoiceTake = typeof voiceTakes.$inferSelect;
-export type InsertVoiceTake = Omit<VoiceTake, "id" | "createdAt">;
+export type InsertVoiceTake = Omit<VoiceTake, "id" | "createdAt" | "qc"> & { qc?: TakeQc | null };
 
 /** Review notes on one line, like comments in a translation tool. */
 export const segmentComments = pgTable("segment_comments", {

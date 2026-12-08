@@ -8,6 +8,8 @@ import { storage } from "../storage";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
 import { saveAdTrack } from "../services/ad-track";
 import { audioFingerprint } from "../services/final-check";
+import { saveTakeAudio } from "../services/take-audio";
+import { QC_VERSION } from "@shared/audio-qc";
 import { audioKey, draftName, filmTitle, finalCheck, readsTitle, type CheckFacts, type CheckRow } from "@shared/final-check";
 
 const noFacts: CheckFacts = { lockedTakes: {}, takeMs: {}, openComments: {} };
@@ -98,6 +100,26 @@ describe("final exports", () => {
     });
     await storage.updateScriptSegment(slotId, { reviewStatus: "locked", lockedTakeId: take.id });
   }
+
+  test("a take made before Audio QC is listened to once, and the result is kept", async () => {
+    const { fileId, slotId } = await project();
+    await lock(fileId, slotId);
+    const take = (await storage.listTakes(slotId, 1))[0];
+    expect(take.qc).toBeNull();
+    // 2 s of voice-like sound with 0.1 s cut out at 0.8 s.
+    const SR = 24000, n = SR * 2, wav = Buffer.alloc(44 + n * 2);
+    wav.write("RIFF", 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(SR, 24); wav.writeUInt32LE(SR * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(n * 2, 40);
+    for (let i = 0; i < n; i++) {
+      const t = i / SR, cut = t >= 0.8 && t < 0.9;
+      wav.writeInt16LE(cut ? 0 : Math.round(9000 * Math.sin(Math.PI * t / 2) * Math.sin(2 * Math.PI * 200 * t)), 44 + i * 2);
+    }
+    await saveTakeAudio(fileId, take.id, wav);
+    const res = await request(app).get(`/api/script/${fileId}/final-check`);
+    const drop = res.body.items.find((i: any) => i.code === "audio_dropout");
+    expect(drop).toMatchObject({ severity: "warn", audioOnly: true, segmentId: slotId, startMs: 1000 + 800 });
+    expect((await storage.getTake(take.id))!.qc).toMatchObject({ v: QC_VERSION, findings: [expect.objectContaining({ kind: "dropout" })] });
+  });
 
   test("the check route lists what's left", async () => {
     const { fileId } = await project();

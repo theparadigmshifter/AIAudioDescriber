@@ -1306,5 +1306,9 @@
  "Waiting for the server (one split at a time)…": "Esperando al servidor (una separación a la vez)…",
  "You can close this window and come back. An app update restarts the split from the beginning.": "Puedes cerrar esta ventana y volver. Una actualización de la app reinicia la separación desde el principio.",
  "SCC broadcast captions, {{n}}+ timed lines": "Subtítulos de transmisión SCC, {{n}}+ líneas con tiempo",
- "Please upload a .txt, .srt, .vtt or .scc file": "Sube un archivo .txt, .srt, .vtt o .scc"
+ "Please upload a .txt, .srt, .vtt or .scc file": "Sube un archivo .txt, .srt, .vtt o .scc",
+ "Its take drops out {{at}} s in ({{s}} s of silence): listen, and make a new take if you hear a gap.": "Su toma se corta a los {{at}} s ({{s}} s de silencio): escúchala y crea una nueva toma si oyes el hueco.",
+ "Its take has a click or skip {{at}} s in: listen, and make a new take if you hear it.": "Su toma tiene un clic o un salto a los {{at}} s: escúchala y crea una nueva toma si lo oyes.",
+ "Its take is distorted (clipping) {{at}} s in: listen, and make a new take if it sounds harsh.": "Su toma se satura (distorsión) a los {{at}} s: escúchala y crea una nueva toma si suena áspera.",
+ "Its take is much quieter than a normal take ({{db}} dB): listen, and make a new take if it's hard to hear.": "Su toma suena mucho más baja que una toma normal ({{db}} dB): escúchala y crea una nueva toma si cuesta oírla."
 }
