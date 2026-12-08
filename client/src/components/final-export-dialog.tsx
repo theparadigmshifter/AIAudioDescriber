@@ -35,6 +35,10 @@ function itemText(i: CheckItem): string {
     case "runs_into_dialogue": return tx("Runs into dialogue by {{s}} s.", { s: v.s });
     case "starts_too_early": return tx("Starts in the first {{s}} s: move it later so its voice isn't cut off on play.", { s: v.s });
     case "title_not_read": return tx("No description reads the film's title. If it appears on screen, add a line that reads it (for example: \"{{title}}.\").", { title: v.title });
+    case "audio_dropout": return tx("Its take drops out {{at}} s in ({{s}} s of silence): listen, and make a new take if you hear a gap.", { at: v.at, s: v.s });
+    case "audio_click": return tx("Its take has a click or skip {{at}} s in: listen, and make a new take if you hear it.", { at: v.at });
+    case "audio_clipping": return tx("Its take is distorted (clipping) {{at}} s in: listen, and make a new take if it sounds harsh.", { at: v.at });
+    case "audio_quiet": return tx("Its take is much quieter than a normal take ({{db}} dB): listen, and make a new take if it's hard to hear.", { db: v.db });
     default: return i.message;
   }
 }

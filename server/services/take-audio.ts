@@ -21,6 +21,7 @@ import { UPLOADS_DIR } from "./media-store";
 import { renderLine, type LineAudio } from "./tts";
 import { adTrackInfo } from "./ad-track";
 import { audioFingerprint } from "./final-check";
+import { checkTakeWav } from "@shared/audio-qc";
 
 export const takeAudioKey = (fileId: number, takeId: number) => `uploads/takes/${fileId}/${takeId}.wav`;
 const localPath = (fileId: number, takeId: number) => path.join(UPLOADS_DIR, "takes", String(fileId), `${takeId}.wav`);
@@ -133,6 +134,7 @@ export async function recordTake(
     fileId: row.fileId, segmentId: row.id, userId, text, spokenText: spoken, engine: line.engine, voice: line.voice,
     baseSpeedMilli: Math.round(line.baseSpeed * 1000), speedMilli: Math.round(line.speed * line.stretch * 1000),
     durationMs: line.durationMs, availableMs: line.availableMs, fits: line.fits,
+    qc: checkTakeWav(line.wav),
   });
   await saveTakeAudio(row.fileId, take.id, line.wav);
   return { take, line };

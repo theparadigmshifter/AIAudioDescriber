@@ -18,6 +18,7 @@
 import { asLineStatus } from "./line-review";
 import { lineFit, type TimedRow } from "./retime";
 import { LEAD_IN_MS } from "./constants";
+import type { QcFinding, TakeQc } from "./audio-qc";
 
 export interface CheckRow extends TimedRow {
   lockedTakeId?: number | null;
@@ -33,10 +34,13 @@ export interface CheckFacts {
   openComments: Record<number, number>;
   /** The project's name, to look for a line that reads the film's main title. */
   title?: string;
+  /** Audio QC of the take each line uses (shared/audio-qc.ts), by line id; missing: not checked. */
+  takeQc?: Record<number, TakeQc | null>;
 }
 
 export type CheckCode =
-  | "no_lines" | "not_approved" | "not_locked" | "take_missing" | "too_long" | "open_comments" | "runs_into_dialogue" | "starts_too_early" | "title_not_read";
+  | "no_lines" | "not_approved" | "not_locked" | "take_missing" | "too_long" | "open_comments" | "runs_into_dialogue" | "starts_too_early" | "title_not_read"
+  | "audio_dropout" | "audio_click" | "audio_clipping" | "audio_quiet";
 
 export interface CheckItem {
   code: CheckCode;
@@ -97,6 +101,7 @@ export function finalCheck(rows: CheckRow[], facts: CheckFacts): FinalCheck {
       items.push({ ...at, code: "open_comments", severity: "block", audioOnly: false,
         message: open === 1 ? "1 open comment: resolve it." : `${open} open comments: resolve them.`, values: { n: open } });
     }
+    for (const f of facts.takeQc?.[r.id]?.findings ?? []) items.push(qcItem(r, f));
     if (fit.overlapsDialogueMs > 0) {
       items.push({ ...at, code: "runs_into_dialogue", severity: "warn", audioOnly: false,
         message: `Runs into dialogue by ${s1(fit.overlapsDialogueMs)} s.`, values: { s: s1(fit.overlapsDialogueMs) } });
@@ -115,6 +120,25 @@ export function finalCheck(rows: CheckRow[], facts: CheckFacts): FinalCheck {
     readyAudio: blocks.length === 0,
     items,
   };
+}
+
+/**
+ * Audio QC findings are warnings: a person listens and decides (the check
+ * never changes audio). The time points into the line, where the take plays.
+ */
+function qcItem(r: CheckRow, f: QcFinding): CheckItem {
+  const at = { segmentId: r.id, startMs: r.startMs + f.atMs, severity: "warn" as const, audioOnly: true };
+  const into = s1(f.atMs);
+  switch (f.kind) {
+    case "dropout":
+      return { ...at, code: "audio_dropout", message: `Its take drops out ${into} s in (${s1(f.ms ?? 0)} s of silence): listen, and make a new take if you hear a gap.`, values: { at: into, s: s1(f.ms ?? 0) } };
+    case "click":
+      return { ...at, code: "audio_click", message: `Its take has a click or skip ${into} s in: listen, and make a new take if you hear it.`, values: { at: into } };
+    case "clipping":
+      return { ...at, code: "audio_clipping", message: `Its take is distorted (clipping) ${into} s in: listen, and make a new take if it sounds harsh.`, values: { at: into } };
+    case "quiet":
+      return { ...at, startMs: r.startMs, code: "audio_quiet", message: `Its take is much quieter than a normal take (${f.db ?? "?"} dB): listen, and make a new take if it's hard to hear.`, values: { db: f.db ?? "?" } };
+  }
 }
 
 /** A working (not final) export's file name: "DRAFT" before the extension (names have one extension only). */

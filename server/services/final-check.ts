@@ -3,14 +3,17 @@
  * and the gate the Final export routes go through.
  */
 import crypto from "crypto";
-import type { ScriptSegment } from "@shared/schema";
+import type { ScriptSegment, VoiceTake } from "@shared/schema";
+import { QC_VERSION, checkTakeWav } from "@shared/audio-qc";
+import { readTakeAudio } from "./take-audio";
 import { audioKey, finalCheck, type CheckFacts, type FinalCheck } from "@shared/final-check";
 import { storage } from "../storage";
 import { getOrCreateScript } from "./script-store";
 import { checkLeadInFix } from "@shared/retime";
 
 export async function checkFacts(fileId: number, rows: ScriptSegment[]): Promise<CheckFacts> {
-  const facts: CheckFacts = { lockedTakes: {}, takeMs: {}, openComments: await storage.countOpenComments(fileId) };
+  const facts: CheckFacts = { lockedTakes: {}, takeMs: {}, takeQc: {}, openComments: await storage.countOpenComments(fileId) };
+  const unchecked: { lineId: number; take: VoiceTake }[] = [];
   for (const r of rows) {
     if (r.type !== "ad" || !r.description.trim()) continue;
     const takes = await storage.listTakes(r.id, 200); // newest first
@@ -18,8 +21,31 @@ export async function checkFacts(fileId: number, rows: ScriptSegment[]): Promise
     if (locked) facts.lockedTakes[r.id] = { id: locked.id, durationMs: locked.durationMs };
     const using = (r.reviewStatus === "locked" && locked) || takes.find((t) => t.text === r.description);
     facts.takeMs[r.id] = using ? using.durationMs : null;
+    if (using && using.qc?.v === QC_VERSION) facts.takeQc![r.id] = using.qc;
+    else if (using) unchecked.push({ lineId: r.id, take: using });
   }
+  await checkOlderTakes(unchecked, facts);
   return facts;
+}
+
+/**
+ * Takes made before Audio QC (or under older rules) are listened to once,
+ * here, and the result is kept with the take. A few at a time; a take whose
+ * audio can't be read is skipped (it is checked again next time).
+ */
+async function checkOlderTakes(list: { lineId: number; take: VoiceTake }[], facts: CheckFacts): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < list.length) {
+      const { lineId, take } = list[next++];
+      const wav = await readTakeAudio(take.fileId, take.id);
+      const qc = wav ? checkTakeWav(wav) : null;
+      if (!qc) continue;
+      facts.takeQc![lineId] = qc;
+      await storage.setTakeQc(take.id, qc).catch(() => {});
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, list.length) }, worker));
 }
 
 export async function getFinalCheck(fileId: number): Promise<{ check: FinalCheck; rows: ScriptSegment[] } | null> {
