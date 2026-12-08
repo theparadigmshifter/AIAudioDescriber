@@ -14,6 +14,7 @@ import { removeTakeAudio } from "../services/take-audio";
 import { addDemoProjects, DemoError, isDemoId } from "../services/demo-projects";
 import { probeDurationSec } from "../services/duration";
 import { viewerOf } from "../auth/project-access";
+import { registerResumableUploads } from "./resumable-uploads";
 import { transcribeMedia } from "../services/transcription";
 import { AiLimitError, checkAiAllowance, recordTranscription } from "../services/ai-guard";
 import { importTimedScript, probeMediaClock, type ImportOptions, type MediaClock } from "../services/script-import";
@@ -110,6 +111,8 @@ export interface LibraryOptions {
   readClock?: (filePath: string) => Promise<MediaClock>;
   /** Where background jobs go. Tests pass their own. */
   jobs?: Pick<JobRunner, "enqueue">;
+  /** Where resumable uploads keep their pieces. Tests pass a temporary folder. */
+  resumeDir?: string;
 }
 
 export function registerLibraryRoutes(app: express.Application, storage: IStorage, opts: LibraryOptions = {}) {
@@ -118,7 +121,109 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
   const jobs = opts.jobs ?? jobRunner;
 
   
-  // Upload file to library (Step 1: Upload and transcribe only)
+  type Incoming = { path: string; size: number; originalname: string };
+  /**
+   * Takes in a media file already on the server's disk (sent whole, or put
+   * together from pieces): checks it, keeps it, and makes the project.
+   */
+  const acceptMedia = async (
+    file: Incoming,
+    scriptFile: Incoming | undefined,
+    fields: { frameRate?: unknown; startTimecode?: unknown },
+    viewer: ReturnType<typeof viewerOf>,
+    ownerId: number | null,
+  ): Promise<{ status: number; body: Record<string, unknown> }> => {
+    // What the file really is, from its first bytes (the browser's type and name can be faked).
+    const check = checkMediaFile(file.path);
+    const script = scriptFile ? checkScriptFile(scriptFile.path) : null;
+    if (!check.ok || (script && !script.ok)) {
+      discardUpload(file);
+      discardUpload(scriptFile);
+      const error = !check.ok ? check.error : script && !script.ok ? script.error : "Upload failed.";
+      return { status: 400, body: { error } };
+    }
+
+    // Limits checked here, not only in the browser: a request sent straight to the API can't get round them.
+    const refuse = (status: number, error: string) => {
+      discardUpload(file);
+      discardUpload(scriptFile);
+      return { status, body: { error } };
+    };
+    if (viewer) {
+      const used = storageUsedBy(await storage.getFiles(), viewer);
+      if (used + file.size > STORAGE_ALLOWANCE_BYTES) {
+        return refuse(413, "This would go over your 5 GB of storage. Delete a project you no longer need, then try again.");
+      }
+    }
+    const seconds = await measure(file.path);
+    if (seconds === null) return refuse(400, "The app couldn't read this file's length. Export it again as MP4 or WAV and retry.");
+    if (seconds > MAX_MEDIA_SECONDS + 1) return refuse(400, "This video is longer than 15 minutes. Trim it or split it into parts.");
+
+    // The project's clock: what the person typed with the upload, else what the file records.
+    const typedRate = typeof fields.frameRate === "string" && fields.frameRate ? fields.frameRate : null;
+    const fromFile = clockFromMedia(await readClock(file.path));
+    let clockFields = fromFile ?? { startTimecode: null, frameRate: null, timecodeSource: null };
+    const typedTc = typeof fields.startTimecode === "string" ? fields.startTimecode.trim() : "";
+    if (typedRate || (typedTc && clockFields.frameRate)) {
+      const typed = clockFromTyped({ startTimecode: typedTc, frameRate: typedRate }, clockFields);
+      if (!typed.ok) return refuse(400, typed.error);
+      clockFields = typed.fields;
+    }
+
+    // A name that is safe on disk (no folders, no odd characters)
+    const cleanFilename = safeFileName(file.originalname);
+    const originalName = cleanFilename;
+    const timestampedFilename = `${Date.now()}-${cleanFilename}`;
+    
+    // Keep it: the private S3 bucket holds the real copy, uploads/ a working copy
+    const stored = await storeUpload(file.path, timestampedFilename, check.kind);
+
+    // Create file record
+    const fileData = {
+      filename: cleanFilename,
+      originalName: originalName,
+      fileName: timestampedFilename,
+      size: file.size,
+      mimeType: check.kind.mime,
+      s3Key: stored.s3Key,
+      s3Url: null, // links are made fresh on each request (presigned, private)
+      status: "uploaded" as const,
+      processingProgress: 0,
+      transcript: null,
+      speakerSegments: null,
+      thumbnailMap: null,
+      hasCustomTranscript: false, // set by the script import, if it succeeds
+      ...clockFields,
+      metadata: { 
+        duration: Math.round(seconds * 1000) / 1000,
+        hasScriptFile: !!scriptFile,
+        scriptFileName: scriptFile ? safeFileName(scriptFile.originalname, "script") : undefined,
+      },
+    };
+
+    const validatedData = insertFileSchema.parse(fileData);
+    const savedFile = await storage.createFile({ ...validatedData, ownerId });
+
+    // A script sent with the upload: placed now if its timecodes fit (the
+    // video's own start timecode, or one the user typed); otherwise it waits
+    // for the transcript and is placed by matching its words.
+    let scriptPending = false;
+    if (scriptFile && script?.ok) {
+      discardUpload(scriptFile);
+      const startTimecode = typedTc || undefined;
+      const imported = await importTimedScript(savedFile.id, script.text, { startTimecode });
+      if (!imported.ok) {
+        scriptPending = true;
+        const now = (await storage.getFile(savedFile.id))!;
+        const pending: PendingScript = { text: script.text, name: safeFileName(scriptFile.originalname, "script"), startTimecode, error: imported.error };
+        await storage.updateFile(savedFile.id, { metadata: { ...((now.metadata as Record<string, unknown>) ?? {}), pendingScript: pending } });
+      }
+    }
+
+    return { status: 200, body: { ...((await storage.getFile(savedFile.id)) ?? savedFile), scriptPending } };
+  };
+
+  // Upload file to library, sent whole (Step 1: upload only; transcription is asked for separately)
   app.post("/api/library/upload", upload.fields([
     { name: 'file', maxCount: 1 },
     { name: 'scriptFile', maxCount: 1 }
@@ -127,105 +232,20 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
       const files = req.files as { [fieldname: string]: Express.Multer.File[] };
       const file = files?.file?.[0];
       const scriptFile = files?.scriptFile?.[0];
-      
       if (!file) {
+        discardUpload(scriptFile);
         return res.status(400).json({ error: "No file provided" });
       }
-
-      // What the file really is, from its first bytes (the browser's type and name can be faked).
-      const check = checkMediaFile(file.path);
-      const script = scriptFile ? checkScriptFile(scriptFile.path) : null;
-      if (!check.ok || (script && !script.ok)) {
-        discardUpload(file);
-        discardUpload(scriptFile);
-        const error = !check.ok ? check.error : script && !script.ok ? script.error : "Upload failed.";
-        return res.status(400).json({ error });
-      }
-
-      // Limits checked here, not only in the browser: a request sent straight to the API can't get round them.
-      const refuse = (status: number, error: string) => {
-        discardUpload(file);
-        discardUpload(scriptFile);
-        return res.status(status).json({ error });
-      };
-      const viewer = viewerOf(req);
-      if (viewer) {
-        const used = storageUsedBy(await storage.getFiles(), viewer);
-        if (used + file.size > STORAGE_ALLOWANCE_BYTES) {
-          return refuse(413, "This would go over your 5 GB of storage. Delete a project you no longer need, then try again.");
-        }
-      }
-      const seconds = await measure(file.path);
-      if (seconds === null) return refuse(400, "The app couldn't read this file's length. Export it again as MP4 or WAV and retry.");
-      if (seconds > MAX_MEDIA_SECONDS + 1) return refuse(400, "This video is longer than 15 minutes. Trim it or split it into parts.");
-
-      // The project's clock: what the person typed with the upload, else what the file records.
-      const typedRate = typeof req.body?.frameRate === "string" && req.body.frameRate ? req.body.frameRate : null;
-      const fromFile = clockFromMedia(await readClock(file.path));
-      let clockFields = fromFile ?? { startTimecode: null, frameRate: null, timecodeSource: null };
-      const typedTc = typeof req.body?.startTimecode === "string" ? req.body.startTimecode.trim() : "";
-      if (typedRate || (typedTc && clockFields.frameRate)) {
-        const typed = clockFromTyped({ startTimecode: typedTc, frameRate: typedRate }, clockFields);
-        if (!typed.ok) return refuse(400, typed.error);
-        clockFields = typed.fields;
-      }
-
-      // A name that is safe on disk (no folders, no odd characters)
-      const cleanFilename = safeFileName(file.originalname);
-      const originalName = cleanFilename;
-      const timestampedFilename = `${Date.now()}-${cleanFilename}`;
-      
-      // Keep it: the private S3 bucket holds the real copy, uploads/ a working copy
-      const stored = await storeUpload(file.path, timestampedFilename, check.kind);
-
-      // Create file record
-      const fileData = {
-        filename: cleanFilename,
-        originalName: originalName,
-        fileName: timestampedFilename,
-        size: file.size,
-        mimeType: check.kind.mime,
-        s3Key: stored.s3Key,
-        s3Url: null, // links are made fresh on each request (presigned, private)
-        status: "uploaded" as const,
-        processingProgress: 0,
-        transcript: null,
-        speakerSegments: null,
-        thumbnailMap: null,
-        hasCustomTranscript: false, // set by the script import, if it succeeds
-        ...clockFields,
-        metadata: { 
-          duration: Math.round(seconds * 1000) / 1000,
-          hasScriptFile: !!scriptFile,
-          scriptFileName: scriptFile ? safeFileName(scriptFile.originalname, "script") : undefined,
-        },
-      };
-
-      const validatedData = insertFileSchema.parse(fileData);
-      const savedFile = await storage.createFile({ ...validatedData, ownerId: req.session?.userId ?? null });
-
-      // A script sent with the upload: placed now if its timecodes fit (the
-      // video's own start timecode, or one the user typed); otherwise it waits
-      // for the transcript and is placed by matching its words.
-      let scriptPending = false;
-      if (scriptFile && script?.ok) {
-        discardUpload(scriptFile);
-        const startTimecode = typeof req.body?.startTimecode === "string" && req.body.startTimecode.trim() ? req.body.startTimecode.trim() : undefined;
-        const imported = await importTimedScript(savedFile.id, script.text, { startTimecode });
-        if (!imported.ok) {
-          scriptPending = true;
-          const now = (await storage.getFile(savedFile.id))!;
-          const pending: PendingScript = { text: script.text, name: safeFileName(scriptFile.originalname, "script"), startTimecode, error: imported.error };
-          await storage.updateFile(savedFile.id, { metadata: { ...((now.metadata as Record<string, unknown>) ?? {}), pendingScript: pending } });
-        }
-      }
-
-      res.json({ ...((await storage.getFile(savedFile.id)) ?? savedFile), scriptPending });
+      const out = await acceptMedia(file, scriptFile, req.body ?? {}, viewerOf(req), req.session?.userId ?? null);
+      res.status(out.status).json(out.body);
     } catch (error) {
       console.error("Library upload error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
+
+  // Upload in pieces (resumable): server/services/resumable-upload.ts
+  registerResumableUploads(app, { accept: acceptMedia, storage, dir: opts.resumeDir });
 
   // Attachments: files that come with the video but aren't read (yet), kept with the project.
   const attachUpload = uploader(MAX_ATTACHMENT_BYTES + 1);

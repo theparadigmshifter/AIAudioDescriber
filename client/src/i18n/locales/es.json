@@ -761,7 +761,6 @@
  "Uploading {{name}}": "Subiendo {{name}}",
  "Uploading": "Subiendo",
  "Video": "Video",
- "Video: MP4, MOV, AVI, MP3, WAV or OGG · up to 500 MB and 15 minutes. Captions: SRT or a Premiere text export.": "Video: MP4, MOV, AVI, MP3, WAV u OGG · hasta 500 MB y 15 minutos. Subtítulos: SRT o una exportación de texto de Premiere.",
  "Waiting for transcript": "Esperando la transcripción",
  "WebVTT isn't read yet: use SRT or a Premiere text export": "Todavía no se lee WebVTT: usa SRT o una exportación de texto de Premiere",
  "Will be placed by matching its words once the transcript is ready.": "Se ubicará comparando sus palabras cuando la transcripción esté lista.",
@@ -1310,5 +1309,19 @@
  "Its take drops out {{at}} s in ({{s}} s of silence): listen, and make a new take if you hear a gap.": "Su toma se corta a los {{at}} s ({{s}} s de silencio): escúchala y crea una nueva toma si oyes el hueco.",
  "Its take has a click or skip {{at}} s in: listen, and make a new take if you hear it.": "Su toma tiene un clic o un salto a los {{at}} s: escúchala y crea una nueva toma si lo oyes.",
  "Its take is distorted (clipping) {{at}} s in: listen, and make a new take if it sounds harsh.": "Su toma se satura (distorsión) a los {{at}} s: escúchala y crea una nueva toma si suena áspera.",
- "Its take is much quieter than a normal take ({{db}} dB): listen, and make a new take if it's hard to hear.": "Su toma suena mucho más baja que una toma normal ({{db}} dB): escúchala y crea una nueva toma si cuesta oírla."
+ "Its take is much quieter than a normal take ({{db}} dB): listen, and make a new take if it's hard to hear.": "Su toma suena mucho más baja que una toma normal ({{db}} dB): escúchala y crea una nueva toma si cuesta oírla.",
+ "Connection lost: trying again…": "Se perdió la conexión: intentando de nuevo…",
+ "Continuing an upload that stopped earlier.": "Continuando una carga que se detuvo antes.",
+ "Pause": "Pausar",
+ "Paused at {{n}}%": "En pausa al {{n}}%",
+ "Paused. Pick Resume to go on; what was sent is kept for a day.": "En pausa. Elige Reanudar para seguir; lo que ya se envió se guarda por un día.",
+ "Pick Add to library: the upload continues where it stopped.": "Elige Agregar a la biblioteca: la carga sigue donde se detuvo.",
+ "Putting the pieces together and checking the file…": "Uniendo las partes y revisando el archivo…",
+ "Resume": "Reanudar",
+ "Upload progress for {{name}}": "Progreso de carga de {{name}}",
+ "Video: MP4, MOV, AVI, MP3, WAV or OGG · up to 2 GB and 15 minutes. Captions: SRT or a Premiere text export.": "Video: MP4, MOV, AVI, MP3, WAV u OGG · hasta 2 GB y 15 minutos. Subtítulos: SRT o una exportación de texto de Premiere.",
+ "You're offline: the upload goes on when the connection is back.": "Estás sin conexión: la carga sigue cuando vuelva la conexión.",
+ "The connection keeps dropping. Pick Try again: the upload continues where it stopped.": "La conexión se sigue cayendo. Elige Inténtalo de nuevo: la carga sigue donde se detuvo.",
+ "Lost touch with the server. Pick Try again to see if the upload finished.": "Se perdió el contacto con el servidor. Elige Inténtalo de nuevo para ver si la carga terminó.",
+ "This upload is no longer on the server. Start it again.": "Esta carga ya no está en el servidor. Empiézala de nuevo."
 }

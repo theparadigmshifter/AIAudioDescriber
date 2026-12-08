@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useDropzone } from "react-dropzone";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle, Edit, FileQuestion, FileText, FileVideo, FileAudio, Loader2, ScrollText, Upload, Users, X } from "lucide-react";
+import { AlertCircle, CheckCircle, Edit, FileQuestion, FileText, FileVideo, FileAudio, Loader2, Pause, Play, RotateCcw, ScrollText, Upload, Users, X } from "lucide-react";
 import { friendlyError } from "@shared/friendly-error";
 import { validateFile, formatFileSize } from "@shared/utils";
 import { MAX_MEDIA_SECONDS } from "@shared/limits";
@@ -15,6 +15,7 @@ import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { t as tx } from "@/i18n";
 import { FrameRateSelect } from "@/components/project-clock-dialog";
+import { UploadPauser, uploadResumable, type UploadNote } from "@/lib/resumable-upload";
 
 /**
  * One drop for a video and its supporting files. Each file's role is worked
@@ -44,6 +45,9 @@ interface Item {
   frameRate: string;
   status: Status;
   progress: number;
+  /** While uploading: paused by the person, or what the connection is doing. */
+  paused?: boolean;
+  note?: UploadNote;
   message?: string;
   durationS?: number;
   /** For uploaded videos: the library file, and whether its captions are already placed (so the cast is ready). */
@@ -95,23 +99,6 @@ function mediaDuration(file: File): Promise<number> {
   });
 }
 
-/** Upload with progress (fetch can't report upload progress). */
-function send(form: FormData, onProgress: (pct: number) => void): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/library/upload");
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
-    xhr.onload = () => {
-      let body: any = {};
-      try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(body);
-      else reject(new Error(body.error || `${tx("Upload failed")} (${xhr.status})`));
-    };
-    xhr.onerror = () => reject(new Error(tx("The connection dropped during the upload. Check your connection and try again.")));
-    xhr.send(form);
-  });
-}
-
 /** `embedded`: no card of its own (it sits inside the home page's welcome panel). */
 export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {}) {
   const { toast } = useToast();
@@ -119,6 +106,8 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [announce, setAnnounce] = useState("");
+  /** Pause and Resume, per uploading video. */
+  const pausers = useRef<Record<string, UploadPauser>>({});
 
   const videos = useMemo(() => items.filter((i) => (i.found.role === "video" || i.found.role === "audio") && !i.skip), [items]);
   const videoIndex = (it: Item) => videos.findIndex((v) => v.key === it.key);
@@ -206,19 +195,22 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
       if (captions) update(captions.key, { status: "uploading" });
       setAnnounce(tx("Uploading {{name}}", { name: v.file.name }));
       try {
-        const form = new FormData();
-        form.append("file", v.file);
-        if (captions) form.append("scriptFile", captions.file);
-        if (v.startTimecode.trim()) form.append("startTimecode", v.startTimecode.trim());
-        if (v.frameRate) form.append("frameRate", v.frameRate);
-        const out = await send(form, (pct) => update(v.key, { progress: pct }));
+        // In pieces: a dropped connection only loses the piece on its way (roadmap P1b).
+        const pauser = (pausers.current[v.key] = new UploadPauser());
+        const out = await uploadResumable(
+          v.file,
+          { scriptFile: captions?.file, startTimecode: v.startTimecode.trim() || undefined, frameRate: v.frameRate || undefined },
+          (pct, note) => update(v.key, { progress: pct, note }),
+          pauser,
+        );
+        delete pausers.current[v.key];
         // Captions that came with the video are its transcript: no paid
         // transcription then (owner, Dec 6, 2026). Without captions, it transcribes in the background.
         if (!captions) await fetch(`/api/files/${out.id}/transcribe`, { method: "POST" }).catch(() => undefined);
         const placed = !!captions && !out.scriptPending;
         if (placed) castReady.push(out.id);
         update(v.key, {
-          status: "done", progress: 100, fileId: out.id, castReady: placed,
+          status: "done", progress: 100, paused: false, note: null, fileId: out.id, castReady: placed,
           message: placed ? tx("In your library. Its captions are its transcript (no paid transcription), so the cast is ready to check.")
             : captions ? tx("In your library. Its captions need the video's start timecode: use Finish script import on its card.")
             : tx("In your library. Transcription is running."),
@@ -243,8 +235,9 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
         }
         ok++;
       } catch (e) {
+        delete pausers.current[v.key];
         const message = friendlyError(e);
-        update(v.key, { status: "error", message });
+        update(v.key, { status: "error", paused: false, note: null, message });
         if (captions) update(captions.key, { status: "ready" });
         setAnnounce(tx("{{name}} failed: {{message}}", { name: v.file.name, message }));
       }
@@ -269,7 +262,19 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
     return <FileQuestion className={`${cls} text-gray-400`} aria-hidden="true" />;
   };
 
+  const noteText = (it: Item): string => {
+    if (it.paused) return tx("Paused. Pick Resume to go on; what was sent is kept for a day.");
+    switch (it.note) {
+      case "retrying": return tx("Connection lost: trying again…");
+      case "offline": return tx("You're offline: the upload goes on when the connection is back.");
+      case "resumed": return tx("Continuing an upload that stopped earlier.");
+      case "finishing": return tx("Putting the pieces together and checking the file…");
+      default: return "";
+    }
+  };
+
   const statusBadge = (it: Item) => {
+    if (it.status === "uploading" && it.paused) return <span className="flex items-center gap-1 text-xs text-amber-700"><Pause className="h-3.5 w-3.5" aria-hidden="true" />{tx("Paused at {{n}}%", { n: it.progress })}</span>;
     if (it.status === "uploading") return <span className="flex items-center gap-1 text-xs text-brand-blue-strong"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />{it.progress ? `${it.progress}%` : tx("Uploading")}</span>;
     if (it.status === "done") return <span className="flex items-center gap-1 text-xs text-green-700"><CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />{tx("Done")}</span>;
     if (it.status === "waiting") return <span className="text-xs text-amber-700">{tx("Waiting for transcript")}</span>;
@@ -304,7 +309,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
             <> <button type="button" onClick={open} className="font-medium text-brand-blue-strong underline">{tx("choose files")}</button></>
           )}
         </p>
-        <p className="text-xs text-gray-500 mt-0.5">{tx("Video: MP4, MOV, AVI, MP3, WAV or OGG · up to 500 MB and 15 minutes. Captions: SRT or a Premiere text export.")}</p>
+        <p className="text-xs text-gray-500 mt-0.5">{tx("Video: MP4, MOV, AVI, MP3, WAV or OGG · up to 2 GB and 15 minutes. Captions: SRT or a Premiere text export.")}</p>
       </div>
     </div>
   );
@@ -401,12 +406,37 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                             </div>
                           )}
 
-                          {it.status === "uploading" && isMedia && <Progress value={it.progress} className="mt-2 h-1.5" />}
+                          {it.status === "uploading" && isMedia && (
+                            <div className="mt-2 flex items-center gap-2">
+                              <Progress value={it.progress} className="h-1.5 flex-1" aria-label={tx("Upload progress for {{name}}", { name: it.file.name })} />
+                              {it.note !== "finishing" && pausers.current[it.key] && (
+                                <Button
+                                  variant="outline" size="sm" className="h-7 px-2 text-xs"
+                                  onClick={() => {
+                                    const p = pausers.current[it.key];
+                                    if (!p) return;
+                                    if (it.paused) p.resume(); else p.pause();
+                                    update(it.key, { paused: !it.paused });
+                                  }}
+                                  data-testid="upload-pause"
+                                >
+                                  {it.paused ? <Play className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> : <Pause className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
+                                  {it.paused ? tx("Resume") : tx("Pause")}
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                          {it.status === "uploading" && isMedia && noteText(it) && <p className="mt-1 text-xs text-gray-600" aria-live="polite">{noteText(it)}</p>}
                           {it.message && <p className={`mt-1 text-xs ${it.status === "error" ? "text-red-700" : "text-gray-600"}`}>{it.message}</p>}
                         </div>
 
                         {!busy && it.status !== "done" && it.status !== "waiting" && (
                           <div className="flex shrink-0 items-center gap-1">
+                            {it.status === "error" && isMedia && !it.blocked && (
+                              <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => update(it.key, { status: "ready", progress: 0, message: tx("Pick Add to library: the upload continues where it stopped.") })}>
+                                <RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tx("Try again")}
+                              </Button>
+                            )}
                             {!it.blocked && (
                               <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => update(it.key, { skip: !it.skip, message: undefined, matchWhy: undefined, video: it.skip ? null : it.video }, true)}>
                                 {it.skip ? tx("Include") : tx("Leave out")}

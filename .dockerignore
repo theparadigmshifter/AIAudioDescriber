@@ -14,3 +14,4 @@ docs
 *.log
 *.tar.gz
 server/assets/models/htdemucs*.onnx
+uploads-resume

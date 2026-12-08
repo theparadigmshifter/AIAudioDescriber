@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from "uuid";
 import fs from "fs";
 import path from "path";
 import { pipeline } from "stream/promises";
+import { MAX_UPLOAD_BYTES } from "@shared/limits";
 
 /**
  * Every object in the bucket is private: nothing is uploaded with a public
@@ -51,7 +52,7 @@ export function s3Configured(): boolean {
 }
 
 /**
- * Uploads a file from disk, streamed (a 500 MB video is not read into memory).
+ * Uploads a file from disk, streamed (a 2 GB video is not read into memory).
  * Private, like every object in the bucket. Pass `key` to choose where it goes.
  */
 export async function uploadFile(
@@ -165,6 +166,5 @@ export function validateFileType(mimeType: string): boolean {
 }
 
 export function validateFileSize(size: number): boolean {
-  const maxSize = 500 * 1024 * 1024; // 500MB
-  return size <= maxSize;
+  return size <= MAX_UPLOAD_BYTES;
 }

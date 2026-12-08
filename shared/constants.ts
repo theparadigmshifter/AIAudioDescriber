@@ -1,6 +1,8 @@
 // Shared constants for the application
+import { MAX_UPLOAD_BYTES } from './limits';
+
 export const FILE_CONSTRAINTS = {
-  MAX_SIZE: 500 * 1024 * 1024, // 500MB
+  MAX_SIZE: MAX_UPLOAD_BYTES, // 2 GB (shared/limits.ts)
   // What browsers actually report (audio/mpeg, video/quicktime, ...) plus older
   // spellings. The server checks the file's real contents anyway (server/security/uploads.ts).
   SUPPORTED_AUDIO: ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/vnd.wave', 'audio/ogg'],

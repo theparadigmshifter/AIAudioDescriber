@@ -12,7 +12,7 @@ export function validateFile(file: File): { valid: boolean; error?: string } {
   }
   
   if (file.size > FILE_CONSTRAINTS.MAX_SIZE) {
-    return { valid: false, error: 'File size exceeds 500MB limit.' };
+    return { valid: false, error: 'File size exceeds the 2 GB limit.' };
   }
   
   return { valid: true };
