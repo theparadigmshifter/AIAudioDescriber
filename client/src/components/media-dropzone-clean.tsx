@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useDropzone } from "react-dropzone";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle, Edit, FileQuestion, FileText, FileVideo, FileAudio, Loader2, Pause, Play, RotateCcw, ScrollText, Upload, Users, X } from "lucide-react";
+import { AlertCircle, CheckCircle, Edit, Eye, EyeOff, FileQuestion, FileText, FileVideo, FileAudio, Loader2, Pause, Play, RotateCcw, ScrollText, Upload, Users, X } from "lucide-react";
 import { friendlyError } from "@shared/friendly-error";
 import { validateFile, formatFileSize } from "@shared/utils";
 import { MAX_MEDIA_SECONDS } from "@shared/limits";
@@ -15,6 +15,7 @@ import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { t as tx } from "@/i18n";
 import { FrameRateSelect } from "@/components/project-clock-dialog";
+import { LocalPreview } from "@/components/local-preview";
 import { UploadPauser, uploadResumable, type UploadNote } from "@/lib/resumable-upload";
 
 /**
@@ -106,6 +107,9 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [announce, setAnnounce] = useState("");
+  /** Videos shown in a preview from this computer (opens by itself when the upload starts). */
+  const [watching, setWatching] = useState<Set<string>>(new Set());
+  const watch = (key: string, on: boolean) => setWatching((prev) => { const n = new Set(prev); if (on) n.add(key); else n.delete(key); return n; });
   /** Pause and Resume, per uploading video. */
   const pausers = useRef<Record<string, UploadPauser>>({});
 
@@ -175,7 +179,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
       return again ? rematch(next) : next;
     });
   const remove = (key: string) => setItems((prev) => rematch(prev.filter((i) => i.key !== key)));
-  const clear = () => { setItems([]); setAnnounce(""); };
+  const clear = () => { setItems([]); setAnnounce(""); setWatching(new Set()); };
   /** The Cast window, opened by itself after a video and its captions are in, or from a button. */
   const [castFor, setCastFor] = useState<number | null>(null);
 
@@ -192,6 +196,7 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
       const vi = videoIndex(v);
       const captions = items.find((i) => i.found.role === "captions" && !i.skip && i.video === vi);
       update(v.key, { status: "uploading", progress: 0 });
+      if (ready.length === 1) watch(v.key, true);
       if (captions) update(captions.key, { status: "uploading" });
       setAnnounce(tx("Uploading {{name}}", { name: v.file.name }));
       try {
@@ -428,6 +433,20 @@ export function MediaDropzone({ embedded = false }: { embedded?: boolean } = {})
                           )}
                           {it.status === "uploading" && isMedia && noteText(it) && <p className="mt-1 text-xs text-gray-600" aria-live="polite">{noteText(it)}</p>}
                           {it.message && <p className={`mt-1 text-xs ${it.status === "error" ? "text-red-700" : "text-gray-600"}`}>{it.message}</p>}
+                          {isMedia && !it.skip && (
+                            <>
+                              <Button
+                                variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs"
+                                aria-expanded={watching.has(it.key)}
+                                onClick={() => watch(it.key, !watching.has(it.key))}
+                                data-testid="local-preview-toggle"
+                              >
+                                {watching.has(it.key) ? <EyeOff className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
+                                {watching.has(it.key) ? tx("Hide preview") : it.found.role === "audio" ? tx("Listen here") : tx("Watch here")}
+                              </Button>
+                              {watching.has(it.key) && <LocalPreview file={it.file} />}
+                            </>
+                          )}
                         </div>
 
                         {!busy && it.status !== "done" && it.status !== "waiting" && (

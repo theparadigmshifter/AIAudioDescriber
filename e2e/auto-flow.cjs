@@ -113,7 +113,16 @@ async function run() {
     await page.getByLabel("Choose a video and its files").setInputFiles(["drop-test.mp4", "drop-test.vtt", "drop-test notes.pdf"].map((n) => path.join(dropDir, n)));
     await page.getByText(/WebVTT captions/).waitFor({ timeout: 30_000 });
     await feature(page.locator("ul, ol").filter({ hasText: "drop-test.vtt" }).filter({ hasText: "drop-test notes.pdf" }).last(), "one-drop-checklist.png");
+    // Preview from this computer while it uploads (Update 97): opens by itself for one video.
     await page.getByRole("button", { name: "Add to library" }).click();
+    {
+      const pv = page.getByTestId("local-preview"), no = page.getByTestId("local-preview-cant-play");
+      await Promise.race([pv.waitFor({ timeout: 20_000 }), no.waitFor({ timeout: 20_000 })]);
+      const state = (await no.count()) ? "this browser can't play it (message shown)"
+        : await pv.evaluate((v) => new Promise((r) => { if (v.readyState >= 1) return r("playable, " + Math.round(v.duration) + " s"); v.onloadedmetadata = () => r("playable, " + Math.round(v.duration) + " s"); v.onerror = () => r("error"); setTimeout(() => r("no metadata yet"), 8000); }));
+      log("local preview:", state);
+      await feature(page.locator("li").filter({ has: page.getByTestId("local-preview-toggle") }).first(), "ingest-preview.png");
+    }
     await page.getByText(/Its captions are its transcript/).waitFor({ timeout: 60_000 });
     await page.getByText("Kept with the project.").waitFor({ timeout: 60_000 });
     await shot(page, "0-one-drop.png");

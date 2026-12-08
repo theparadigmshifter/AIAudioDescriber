@@ -1350,5 +1350,10 @@
  "Take time from the line above ({{s}} s)": "Tomar tiempo de la línea de arriba ({{s}} s)",
  "Take time from the line below ({{s}} s)": "Tomar tiempo de la línea de abajo ({{s}} s)",
  "Couldn't add the line": "No se pudo agregar la línea",
- "Try again in a moment.": "Vuelve a intentarlo en un momento."
+ "Try again in a moment.": "Vuelve a intentarlo en un momento.",
+ "Hide preview": "Ocultar vista previa",
+ "Watch here": "Ver aquí",
+ "Listen here": "Escuchar aquí",
+ "Preview of {{name}}": "Vista previa de {{name}}",
+ "This browser can't play this file here. It still uploads and works as usual.": "Este navegador no puede reproducir este archivo aquí. Igual se sube y funciona como siempre."
 }
