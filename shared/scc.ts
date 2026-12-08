@@ -201,9 +201,11 @@ export function sccFrame(tc: string): number | null {
   return nominal - 2 * (minutes - Math.floor(minutes / 10));
 }
 
-const ndfTimecode = (frame: number) => {
+/** A non-drop frame count as "HH:MM:SS,mmm" (milliseconds), at 29.97 frames a second. */
+const ndfAsMs = (frame: number) => {
+  const ms = Math.round((frame * 1001) / 30);
   const two = (x: number) => String(x).padStart(2, "0");
-  return `${two(Math.floor(frame / 108000) % 24)}:${two(Math.floor(frame / 1800) % 60)}:${two(Math.floor(frame / 30) % 60)}:${two(frame % 30)}`;
+  return `${two(Math.floor(ms / 3600000))}:${two(Math.floor(ms / 60000) % 60)}:${two(Math.floor(ms / 1000) % 60)},${String(ms % 1000).padStart(3, "0")}`;
 };
 
 interface Channel {
@@ -327,7 +329,12 @@ export const isScc = (content: string) => /^﻿?\s*Scenario_V1\.0/.test(content)
 export function sccToTimedText(content: string): { text: string; channel: SccChannel; cues: number; otherChannelCues: number } {
   const { channels, dropFrame } = readScc(content);
   const channel: SccChannel = channels[1].length || !channels[2].length ? 1 : 2;
-  const tc = dropFrame ? dropFrameTimecode : ndfTimecode;
+  // Non-drop SCC counts 30 frame numbers a second on 29.97 video. Written as
+  // frames, the script reader counted them at the clip's own rate (24 on a
+  // 23.976 clip), so a line landed up to 0.24 s late (owner's go, Dec 8, 2026).
+  // Written as milliseconds instead: frame x 1001/30. That clock runs 0.1% slow
+  // like 23.976 and 29.97 non-drop timecode, so a start timecode still lines up.
+  const tc = dropFrame ? dropFrameTimecode : ndfAsMs;
   const text = channels[channel].map((c) => `${tc(c.startFrame)} --> ${tc(c.endFrame)}\n${c.rows.join(" ")}\n`).join("\n");
   return { text, channel, cues: channels[channel].length, otherChannelCues: channels[channel === 1 ? 2 : 1].length };
 }

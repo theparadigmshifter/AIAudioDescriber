@@ -108,6 +108,31 @@ describe("SCC import", () => {
     expect(script.map((c: any) => c.text)).toEqual(["Hello there.", "¿Qué? ¡Sí! Ñandú Á É"]);
   });
 
+  it("places non-drop captions on a film-speed clip without the 0.24 s wobble (scc-ndf, Dec 8)", () => {
+    const { placeCues, parseTimedScript } = require("../script-import");
+    const { frameRateInfo } = require("../timecode");
+    const ctl = (b: number) => { const w = parity(0x14).toString(16) + parity(b).toString(16).padStart(2, "0"); return `${w} ${w}`; };
+    const row = (t: string) => encodeRow(t).words.join(" ");
+    // Roll-up, non-drop (":"). The text arrives about 4 frames after 01:00:10:25, at frame 29 of that second:
+    // counted at 24 a second that showed 0.2 s late on a 23.976 clip.
+    const content = [
+      "Scenario_V1.0", "",
+      `01:00:10:25\t${ctl(0x25)} ${pac(15, 0).join(" ")} ${row("Late frame")}`, "",
+      `01:00:14:00\t${ctl(0x2c)}`, "",
+    ].join("\n");
+    const cues = parseTimedScript(content);
+    expect(cues).toHaveLength(1);
+    for (const id of ["23.976", "29.97"]) {
+      const rate = frameRateInfo(id);
+      const startMs = require("../script-import").timecodeToMs({ h: 1, m: 0, s: 0, f: 0, ms: false, dropFrame: false }, rate);
+      const [line] = placeCues(cues, rate, startMs);
+      // 10 s + 25 frames at 29.97, plus the few frames roll-up text takes to arrive (under 0.2 s).
+      const expected = ((10 * 30 + 25) * 1001) / 30;
+      expect(line.startMs - expected).toBeGreaterThanOrEqual(0);
+      expect(line.startMs - expected).toBeLessThan(200);
+    }
+  });
+
   it("falls back to channel 2 when channel 1 is empty", () => {
     const { content } = buildScc([{ startMs: 1000, endMs: 2000, lines: ["Second channel."] }], { channel: 2 });
     const out = sccToTimedText(content);
