@@ -25,6 +25,7 @@ import type { Response } from "express";
 import { isActiveJob } from "@shared/jobs";
 import { mediaStatus } from "@shared/media-retention";
 import { audioFingerprint, finalizedKey, gateFailure, getFinalCheck, wantsFinal, withFinalized } from "../services/final-check";
+import { REQUEST_SCAN_WAIT_MS, scanRefusal } from "../services/malware-scan";
 
 const userOf = (req: Request): number | null => req.session?.userId ?? null;
 
@@ -438,10 +439,12 @@ voiceRouter.get("/files/:fileId/program-peaks", async (req, res) => {
     const fileId = parseInt(req.params.fileId);
     const file = await storage.getFile(fileId);
     if (!file) return res.status(404).json({ error: "File not found" });
-    const media = await localMediaPath(file);
+    const media = await localMediaPath(file, REQUEST_SCAN_WAIT_MS);
     if (!media) return res.status(404).json({ error: "The video is no longer stored" });
     res.json(await programPeaks(fileId, media));
   } catch (error) {
+    const refused = scanRefusal(error);
+    if (refused) return res.status(refused.status).json(refused.body);
     console.error("[voice] Programme waveform failed:", error);
     res.status(500).json({ error: "Could not read the programme audio" });
   }

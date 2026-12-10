@@ -6,6 +6,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { ensureOwner, setupAuth } from "./auth";
 import { registerTesterRoutes } from "./auth/testers";
 import { projectGate, thumbnailGate, uploadsGate } from "./auth/project-access";
+import { uploadsScanGate } from "./services/malware-scan";
 import { serveThumbnail } from "./services/media-store";
 import { storage } from "./storage";
 import { databaseUrl, migrateDatabase } from "./db";
@@ -34,7 +35,7 @@ registerTesterRoutes(app, storage);
 app.get('/thumbnails/:name', thumbnailGate(storage), serveThumbnail);
 // Private projects: every /api route that names a project checks it is yours first.
 app.use('/api', projectGate(storage));
-app.use('/uploads', uploadsGate(storage), express.static('uploads'));
+app.use('/uploads', uploadsGate(storage), uploadsScanGate(storage), express.static('uploads'));
 
 // Log each API call: method, path, status and time only. Response bodies
 // are never logged (they can hold transcripts and private playback links).

@@ -18,6 +18,7 @@ import { detectDrift, driftTime } from "@shared/drift";
 import { findSpeechOnsets, LISTEN_MS, type SpeechOnsets } from "./speech-onsets";
 import { stemFile } from "./dialogue-stem";
 import { frameRateInfo, parseTimecodeEntry } from "@shared/timecode";
+import { REQUEST_SCAN_WAIT_MS, scanRefusal } from "./malware-scan";
 
 /** What the video itself says: frame rate, start timecode (if recorded), length. */
 export interface MediaClock {
@@ -85,6 +86,9 @@ export interface ImportOptions {
   speech?: (fileId: number) => Promise<SpeechOnsets | null>;
 }
 
+/** The virus check isn't done (or blocked the file): the script imports without reading the video. */
+const skipIfScan = (e: unknown): null => { if (scanRefusal(e)) return null; throw e; };
+
 async function defaultSpeech(fileId: number): Promise<SpeechOnsets | null> {
   // Tests pass their own speech starts and never fetch media from the bucket.
   if (process.env.NODE_ENV === "test") return null;
@@ -92,13 +96,13 @@ async function defaultSpeech(fileId: number): Promise<SpeechOnsets | null> {
   const stem = await stemFile(fileId, "dialogue").catch(() => null);
   if (stem) return findSpeechOnsets(stem);
   const file = await storage.getFile(fileId);
-  const local = file ? await localMediaPath(file) : null;
+  const local = file ? await localMediaPath(file, REQUEST_SCAN_WAIT_MS).catch(skipIfScan) : null;
   return local ? findSpeechOnsets(local) : null;
 }
 
 async function defaultClock(fileId: number): Promise<MediaClock> {
   const file = await storage.getFile(fileId);
-  const local = file ? await localMediaPath(file) : null;
+  const local = file ? await localMediaPath(file, REQUEST_SCAN_WAIT_MS).catch(skipIfScan) : null;
   return local ? probeMediaClock(local) : { fps: null, startTimecode: null, durationMs: null };
 }
 

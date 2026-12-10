@@ -16,6 +16,7 @@ import { randomUUID } from "crypto";
 import { deleteFile, downloadToFile, s3Configured, uploadFile } from "./s3";
 import type { NextFunction, Request, Response } from "express";
 import type { MediaKind } from "../security/uploads";
+import { JOB_SCAN_WAIT_MS, requireClean } from "./malware-scan";
 
 export const UPLOADS_DIR = "uploads";
 const LOCAL_PREFIX = "local/";
@@ -44,7 +45,8 @@ export async function storeUpload(tempPath: string, fileName: string, kind: Medi
 
   if (s3Configured()) {
     try {
-      const { key } = await uploadFile(local, fileName, kind.mime, `uploads/${randomUUID()}${kind.ext}`);
+      // uploads/in/: the folder AWS scans for viruses (services/malware-scan.ts).
+      const { key } = await uploadFile(local, fileName, kind.mime, `uploads/in/${randomUUID()}${kind.ext}`);
       return { fileName, s3Key: key };
     } catch (e) {
       if (process.env.NODE_ENV === "production") {
@@ -60,9 +62,13 @@ export async function storeUpload(tempPath: string, fileName: string, kind: Medi
   return { fileName, s3Key: `${LOCAL_PREFIX}${fileName}` };
 }
 
-/** The working copy on disk, fetched from S3 if it is missing. Null if there is none anywhere. */
-export async function localMediaPath(file: { fileName: string | null; s3Key: string | null }): Promise<string | null> {
+/**
+ * The working copy on disk, fetched from S3 if it is missing. Null if there is none anywhere.
+ * Waits for the virus check first (throws MalwareBlocked or ScanPending).
+ */
+export async function localMediaPath(file: { fileName: string | null; s3Key: string | null }, scanWaitMs = JOB_SCAN_WAIT_MS): Promise<string | null> {
   if (!file.fileName) return null;
+  if (inS3(file.s3Key)) await requireClean(file.s3Key, scanWaitMs);
   const local = workingCopyPath(file.fileName);
   if (fs.existsSync(local)) return local;
   if (!inS3(file.s3Key)) return null;

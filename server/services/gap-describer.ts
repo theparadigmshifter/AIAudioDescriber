@@ -19,6 +19,7 @@ import { getOrCreateScript, saveSegmentEdit } from "./script-store";
 import { getFileUrl } from "./s3";
 import { inS3, localMediaPath } from "./media-store";
 import { storage } from "../storage";
+import { JOB_SCAN_WAIT_MS, requireClean } from "./malware-scan";
 
 export interface DraftDeps {
   describer?: Describer;
@@ -179,7 +180,7 @@ export async function draftForSlot(fileId: number, segmentId: number, deps: Draf
   // Media kept on this server's disk (no S3 in development, demo copies there) is read in place.
   const source = await step("storage", async () => {
     if (deps.resolveSource) return deps.resolveSource(file.s3Key);
-    if (inS3(file.s3Key)) return getFileUrl(file.s3Key);
+    if (inS3(file.s3Key)) { await requireClean(file.s3Key, JOB_SCAN_WAIT_MS); return getFileUrl(file.s3Key); }
     const local = await localMediaPath(file);
     if (!local) throw new Error("No copy of the video on this server.");
     return local;
