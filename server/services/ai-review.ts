@@ -18,6 +18,7 @@ import { framesForGap, type GapFrame } from "./frames";
 import { getFileUrl } from "./s3";
 import { inS3, localMediaPath } from "./media-store";
 import { storage } from "../storage";
+import { JOB_SCAN_WAIT_MS, requireClean } from "./malware-scan";
 
 export interface ReviewDeps {
   resolveSource?: (s3Key: string) => Promise<string>;
@@ -87,7 +88,7 @@ export async function reviewLine(fileId: number, rows: ScriptSegment[], slot: Sc
   const videoEndMs = typeof durationSec === "number" ? Math.round(durationSec * 1000) : undefined;
   let source: string;
   if (deps.resolveSource) source = await deps.resolveSource(file.s3Key);
-  else if (inS3(file.s3Key)) source = await getFileUrl(file.s3Key);
+  else if (inS3(file.s3Key)) { await requireClean(file.s3Key, JOB_SCAN_WAIT_MS); source = await getFileUrl(file.s3Key); }
   else {
     const local = await localMediaPath(file);
     if (!local) throw new Error("No copy of the video on this server.");

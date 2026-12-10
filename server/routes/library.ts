@@ -21,6 +21,7 @@ import { importTimedScript, probeMediaClock, type ImportOptions, type MediaClock
 import { clockFromMedia, clockFromTyped } from "../services/project-clock";
 
 import { forgetStems } from "../services/ad-track";
+import { scanRefusal } from "../services/malware-scan";
 /**
  * Transcribes in the background (a long programme takes minutes); the
  * library polls the project's status. The transcript is the engine's words,
@@ -274,7 +275,12 @@ export function registerLibraryRoutes(app: express.Application, storage: IStorag
     const file = await storage.getFile(parseInt(req.params.id));
     const a = file ? attachmentsOf(file).find((x) => x.id === req.params.aid) : undefined;
     if (!a) return res.status(404).json({ error: "Not found" });
-    const from = await attachmentSource(a);
+    let from: Awaited<ReturnType<typeof attachmentSource>>;
+    try { from = await attachmentSource(a); } catch (e) {
+      const refused = scanRefusal(e);
+      if (refused) return res.status(refused.status).json(refused.body);
+      throw e;
+    }
     if (!from) return res.status(404).json({ error: "This file is no longer stored." });
     res.setHeader("X-Content-Type-Options", "nosniff");
     if ("url" in from) return res.redirect(302, from.url);

@@ -14,11 +14,13 @@ import { asTimeBasis, exportClock, frameRateInfo } from "@shared/timecode";
 import type { ScriptSegment } from "@shared/schema";
 import { applyPronunciations } from "@shared/pronunciation";
 import { scoreScript } from "../services/line-score";
+import { REQUEST_SCAN_WAIT_MS, requireClean, scanRefusal } from "../services/malware-scan";
 
 const router = Router();
 
 async function playbackUrl(file: { s3Key: string | null; fileName: string | null }): Promise<string> {
   if (inS3(file.s3Key)) {
+    await requireClean(file.s3Key, REQUEST_SCAN_WAIT_MS); // outside the try: a blocked file never falls back to the local copy
     try {
       return await getFileUrl(file.s3Key, PLAYBACK_LINK_SECONDS);
     } catch (e) {
@@ -143,6 +145,8 @@ router.get("/script/:fileId", async (req, res) => {
       gaps: adSlots.map(g => ({ start: g.startTime, end: g.endTime, duration: g.duration })),
     });
   } catch (error) {
+    const refused = scanRefusal(error);
+    if (refused) return res.status(refused.status).json(refused.body);
     console.error("Error fetching script:", error);
     res.status(500).json({ error: "Failed to fetch script" });
   }
@@ -156,6 +160,8 @@ router.get("/script/:fileId/media", async (req, res) => {
     const media = mediaStatus(file);
     res.json({ url: media.state === "expired" ? null : await playbackUrl(file), media });
   } catch (error) {
+    const refused = scanRefusal(error);
+    if (refused) return res.status(refused.status).json(refused.body);
     console.error("Error making a preview link:", error);
     res.status(500).json({ error: "Failed to make a preview link" });
   }

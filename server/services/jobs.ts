@@ -101,6 +101,11 @@ export class JobRunner {
     await Promise.allSettled(Array.from(this.running.values()));
   }
 
+  /** True while a job is running on this copy (auto-sleep waits for it). */
+  get busy(): boolean {
+    return this.running.size > 0;
+  }
+
   /** Waits for every running job (tests). */
   async idle(): Promise<void> {
     while (this.running.size) await Promise.allSettled(Array.from(this.running.values()));
@@ -175,7 +180,7 @@ export class JobRunner {
       const message = reason === "timeout" ? timeoutMessage(handler.timeoutMs) : publicMessage(e);
       console.error(`[jobs] ${job.kind} #${job.id} failed:`, e instanceof Error ? e.message : e);
       // A JobError is a plain reason for the person ("no lines yet"), not a fault: no alert.
-      if (reason !== "cancelled" && (reason === "timeout" || !(e instanceof JobError))) alert("job_failed", { kind: job.kind, job: job.id, project: job.fileId, why: reason === "timeout" ? "timeout" : "error" });
+      if (reason !== "cancelled" && (reason === "timeout" || (!(e instanceof JobError) && !(e as { alerted?: boolean })?.alerted))) alert("job_failed", { kind: job.kind, job: job.id, project: job.fileId, why: reason === "timeout" ? "timeout" : "error" });
       await handler.onGiveUp?.(job, this.storage, message).catch(() => {});
       await finish({ status: reason === "cancelled" ? "cancelled" : "failed", error: reason === "cancelled" ? null : message });
     } finally {

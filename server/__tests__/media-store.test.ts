@@ -51,7 +51,7 @@ const tempUpload = (data = "video bytes") => {
 
 it("keeps the real copy in S3 and a working copy on disk", async () => {
   const stored = await storeUpload(tempUpload(), "123-clip.mp4", mp4);
-  expect(stored.s3Key).toMatch(/^uploads\/[0-9a-f-]{36}\.mp4$/);
+  expect(stored.s3Key).toMatch(/^uploads\/in\/[0-9a-f-]{36}\.mp4$/);
   expect(inS3(stored.s3Key)).toBe(true);
   expect(bucket.get(stored.s3Key)?.toString()).toBe("video bytes");
   expect(fs.readFileSync("uploads/123-clip.mp4", "utf8")).toBe("video bytes");

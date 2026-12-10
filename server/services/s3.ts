@@ -12,7 +12,7 @@ import { MAX_UPLOAD_BYTES } from "@shared/limits";
  * Credentials come from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY when set;
  * otherwise the SDK's default chain (e.g. an IAM role when hosted on AWS).
  */
-const s3Client = new S3Client({
+export const s3Client = new S3Client({
   region: process.env.AWS_REGION || "us-east-1",
   ...(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
     ? { credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY } }

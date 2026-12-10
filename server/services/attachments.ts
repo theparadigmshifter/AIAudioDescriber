@@ -15,6 +15,7 @@ import { deleteFile, getFileUrl, s3Configured, uploadFile } from "./s3";
 import { UPLOADS_DIR } from "./media-store";
 import { safeFileName } from "../security/uploads";
 import { STORAGE_ALLOWANCE_BYTES, storageUsedBy } from "@shared/limits";
+import { REQUEST_SCAN_WAIT_MS, requireClean } from "./malware-scan";
 
 export const MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024;
 export const MAX_ATTACHMENTS = 20;
@@ -77,6 +78,7 @@ export async function attachmentSource(a: Attachment): Promise<{ url: string } |
     const p = localPath(a.key);
     return fs.existsSync(p) ? { path: p } : null;
   }
+  await requireClean(a.key, REQUEST_SCAN_WAIT_MS);
   return { url: await getFileUrl(a.key, 300, a.name) };
 }
 

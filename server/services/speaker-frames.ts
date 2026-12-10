@@ -14,6 +14,7 @@ import { getOrCreateScript } from "./script-store";
 import { inS3, keepThumbnail, localMediaPath, localThumbnailPath, THUMBNAILS_DIR } from "./media-store";
 import { getFileUrl, s3Configured } from "./s3";
 import { grabFrame } from "./frames";
+import { JOB_SCAN_WAIT_MS, requireClean } from "./malware-scan";
 
 export interface SpeakerFrame {
   atMs: number;
@@ -27,7 +28,7 @@ export interface SpeakerFrameDeps {
 }
 
 const defaultDeps: SpeakerFrameDeps = {
-  source: async (file) => (inS3(file.s3Key) && s3Configured() ? getFileUrl(file.s3Key) : localMediaPath(file)),
+  source: async (file) => (inS3(file.s3Key) && s3Configured() ? requireClean(file.s3Key, JOB_SCAN_WAIT_MS).then(() => getFileUrl(file.s3Key!)) : localMediaPath(file)),
   grab: grabFrame,
 };
 
