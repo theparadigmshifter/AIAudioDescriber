@@ -101,6 +101,11 @@ export class JobRunner {
     await Promise.allSettled(Array.from(this.running.values()));
   }
 
+  /** True while a job is running on this copy (auto-sleep waits for it). */
+  get busy(): boolean {
+    return this.running.size > 0;
+  }
+
   /** Waits for every running job (tests). */
   async idle(): Promise<void> {
     while (this.running.size) await Promise.allSettled(Array.from(this.running.values()));

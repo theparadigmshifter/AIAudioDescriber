@@ -133,6 +133,7 @@ shows as failed; `bash deploy/aws/why.sh` says why.
 | `bash deploy/aws/custom-domain.sh app.yourstudio.com` | Put the app on your own address (see below); safe to re-run |
 | `bash deploy/aws/stop.sh` | Pause between test sessions (saves ~$35/month) |
 | `bash deploy/aws/start.sh` | Start again (2–4 min) |
+| `bash deploy/aws/auto-sleep.sh` | Automatic pause: the app switches itself off after 1 hour with no signed-in use and no job running, and wakes when someone opens it (the first visit sees a 503 page; refresh after about 3 minutes). `show` lists it, `off` stops it. About 20 cents a month |
 
 CloudShell keeps your home folder between visits, so next time just
 `cd AIAudioDescriber-*/` first.
