@@ -1,0 +1,54 @@
+{
+  "fingerprint": {
+    "golden/vision/labels.json": "40ae696a8e5f23869250f89dab94053ca4c926b3bad5d7359b8f0084ee87406c",
+    "server/vision/observe.py": "4ba44b20dc313204ff2185fb61be61ed0cf48337abfa617784afe817b0ef6f69",
+    "server/services/visual-review.ts": "ed546be8e0ddbc172e69b24246a8be01d3f8523b902f5c58063da37041b45584",
+    "server/vision/requirements.txt": "73f88a396cc164b7c5914634be110fe10aa5091a7ad329abb58cfba46c5a1abf",
+    "golden/vision/holdout.json": "90a6b2e9c6b81dd22fb653f6d438fe5987163c0064887827aff3f46412533dc2",
+    "shared/visual-review.ts": "8e1ab570f7157a53ecf67c432663b73f1147345b5fc36ab7ebe323080ad6f670",
+    "server/test-support/vision-score.ts": "5984be558a27ef9f7bd1722433e929d6d4a7594ec75aa94791460899154413ff",
+    "golden/vision/turns.json": "1f07fe8db05aa6f5fc5692eb8974a042097ff936b434c79295d7c63dec4680a9"
+  },
+  "results": [
+    {
+      "id": "d-drink",
+      "mode": "adaptive",
+      "samples": 23,
+      "refinedFrames": 0,
+      "elapsedMs": 7236,
+      "peakKiB": 417320,
+      "rgbBytes": 20170080,
+      "hints": []
+    },
+    {
+      "id": "d-drink-again",
+      "mode": "adaptive",
+      "samples": 23,
+      "refinedFrames": 0,
+      "elapsedMs": 6293,
+      "peakKiB": 418936,
+      "rgbBytes": 20170080,
+      "hints": []
+    },
+    {
+      "id": "d-unwrapping",
+      "mode": "adaptive",
+      "samples": 23,
+      "refinedFrames": 0,
+      "elapsedMs": 7931,
+      "peakKiB": 419060,
+      "rgbBytes": 20170080,
+      "hints": []
+    },
+    {
+      "id": "d-bottle-low",
+      "mode": "adaptive",
+      "samples": 23,
+      "refinedFrames": 0,
+      "elapsedMs": 8049,
+      "peakKiB": 421480,
+      "rgbBytes": 20170080,
+      "hints": []
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { jobRunner } from "./services/job-runner";
 import { idleTracker } from "./services/idle";
 import { registerJobHandlers } from "./services/job-handlers";
 import { registerRoutes } from "./routes";
+import { createLocalBridge, localBridgeEnabled } from "./routes/zol10";
 import { setupVite, serveStatic, log } from "./vite";
 import { ensureOwner, setupAuth } from "./auth";
 import { registerTesterRoutes } from "./auth/testers";
@@ -39,6 +40,9 @@ registerTesterRoutes(app, storage);
 app.get('/thumbnails/:name', thumbnailGate(storage), serveThumbnail);
 // Private projects: every /api route that names a project checks it is yours first.
 app.use('/api', projectGate(storage));
+// Keep the optional local API behind the existing gates and outside response-body logging.
+const localZol10 = localBridgeEnabled(process.env);
+if (localZol10) app.use("/api", createLocalBridge(storage));
 app.use('/uploads', uploadsGate(storage), uploadsScanGate(storage), express.static('uploads'));
 
 // Log each API call: method, path, status and time only. Response bodies
@@ -81,7 +85,7 @@ app.use((req, res, next) => {
   const port = parseInt(process.env.PORT || '5000', 10);
   server.listen({
     port,
-    host: "0.0.0.0",
+    host: localZol10 ? "127.0.0.1" : "0.0.0.0",
     reusePort: true,
   }, () => {
     log(`serving on port ${port}`);

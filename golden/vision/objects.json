@@ -1,0 +1,17 @@
+[
+  {"id":"approach","file":"d","anchorMs":66600,"events":[["toward_mouth",66600]]},
+  {"id":"return","file":"d","anchorMs":72000,"events":[["toward_mouth",71000],["away_from_mouth",72900]]},
+  {"id":"exchange","file":"d","anchorMs":366800,"events":[["possible_handoff",366800]]},
+  {"id":"unwrapping","file":"d","anchorMs":223500,"events":[]},
+  {"id":"bottle-low","file":"d","anchorMs":372500,"events":[]},
+  {"id":"phone","file":"d","anchorMs":30500,"events":[]},
+  {"id":"glare","file":"d","anchorMs":45000,"events":[]},
+  {"id":"wheel","file":"d","anchorMs":340500,"events":[]},
+  {"id":"paired-turn","file":"c","anchorMs":122750,"events":[]},
+  {"id":"brows","file":"c","anchorMs":72000,"events":[]},
+  {"id":"cut-to-contact","file":"d","anchorMs":59500,"fresh":true,"events":[]},
+  {"id":"earlier-lower","file":"d","anchorMs":63400,"fresh":true,"events":[["away_from_mouth",63300]]},
+  {"id":"later-lift","file":"d","anchorMs":384700,"fresh":true,"events":[["toward_mouth",383700]]},
+  {"id":"other-driver","file":"d","anchorMs":196000,"fresh":true,"events":[]},
+  {"id":"lean","file":"d","anchorMs":389000,"fresh":true,"events":[]}
+]

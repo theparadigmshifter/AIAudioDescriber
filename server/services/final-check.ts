@@ -7,25 +7,33 @@ import type { ScriptSegment, VoiceTake } from "@shared/schema";
 import { QC_VERSION, checkTakeWav } from "@shared/audio-qc";
 import { readTakeAudio } from "./take-audio";
 import { audioKey, finalCheck, type CheckFacts, type FinalCheck } from "@shared/final-check";
-import { storage } from "../storage";
+import { storage, type IStorage } from "../storage";
 import { getOrCreateScript } from "./script-store";
 import { checkLeadInFix } from "@shared/retime";
 
 export async function checkFacts(fileId: number, rows: ScriptSegment[]): Promise<CheckFacts> {
-  const facts: CheckFacts = { lockedTakes: {}, takeMs: {}, takeQc: {}, openComments: await storage.countOpenComments(fileId) };
+  const { facts, unchecked } = await savedCheckFacts(storage, fileId, rows);
+  await checkOlderTakes(unchecked, facts);
+  return facts;
+}
+
+/** Snapshot without creating a script, downloading audio or writing back QC. */
+export async function savedCheckFacts(store: IStorage, fileId: number, rows: ScriptSegment[]) {
+  const chosen: Record<number, number> = {};
+  const facts: CheckFacts = { lockedTakes: {}, takeMs: {}, takeQc: {}, openComments: await store.countOpenComments(fileId) };
   const unchecked: { lineId: number; take: VoiceTake }[] = [];
   for (const r of rows) {
     if (r.type !== "ad" || !r.description.trim()) continue;
-    const takes = await storage.listTakes(r.id, 200); // newest first
+    const takes = await store.listTakes(r.id, 200); // newest first
     const locked = r.lockedTakeId != null ? takes.find((t) => t.id === r.lockedTakeId) : undefined;
     if (locked) facts.lockedTakes[r.id] = { id: locked.id, durationMs: locked.durationMs };
     const using = (r.reviewStatus === "locked" && locked) || takes.find((t) => t.text === r.description);
+    if (using) chosen[r.id] = using.id;
     facts.takeMs[r.id] = using ? using.durationMs : null;
     if (using && using.qc?.v === QC_VERSION) facts.takeQc![r.id] = using.qc;
     else if (using) unchecked.push({ lineId: r.id, take: using });
   }
-  await checkOlderTakes(unchecked, facts);
-  return facts;
+  return { facts, unchecked, chosen };
 }
 
 /**

@@ -186,16 +186,16 @@ export function FinalExportDialog({ fileId, open, onOpenChange, basis, openEdits
           </p>
         )}
 
-        {check.isLoading || !data ? (
-          <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{tx("Checking the project…")}</p>
-        ) : (
-          <div className="space-y-4 text-sm">
-            <section aria-labelledby="final-check-heading">
-              <h3 id="final-check-heading" className="mb-1 font-medium">
-                {blocks.length === 0
+        <div className="space-y-4 text-sm">
+          <section aria-labelledby="final-check-heading">
+            <h3 id="final-check-heading" aria-live="polite" aria-atomic="true" className="mb-1 font-medium">
+              {check.isError ? tx("Could not check this project.") : check.isFetching || !data
+                ? <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{tx("Checking the project…")}</span>
+                : blocks.length === 0
                   ? <span className="flex items-center gap-1.5 text-green-700"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{tx("Ready: {{n}} description lines checked.", { n: data.lines })}</span>
                   : blocks.length === 1 ? tx("1 thing to fix before a final export") : tx("{{n}} things to fix before a final export", { n: blocks.length })}
-              </h3>
+            </h3>
+            {data && !check.isError && <>
               {notLocked > 0 && (
                 <div className="my-2 flex flex-wrap items-center gap-2 rounded-md bg-blue-50 p-2 dark:bg-blue-900/20">
                   <Button type="button" size="sm" className="h-8" disabled={busy !== null} onClick={lockApproved} data-testid="lock-all-approved">
@@ -212,9 +212,11 @@ export function FinalExportDialog({ fileId, open, onOpenChange, basis, openEdits
                   <ul className="divide-y divide-gray-100 dark:divide-gray-800">{warns.map(row)}</ul>
                 </>
               )}
-              <Button type="button" variant="ghost" size="sm" className="mt-1 h-7 text-xs" onClick={() => recheck()}>{tx("Check again")}</Button>
-            </section>
+            </>}
+            <Button type="button" variant="ghost" size="sm" className="mt-1 h-7 text-xs" onClick={() => recheck()}>{tx("Check again")}</Button>
+          </section>
 
+          {data && !check.isError && <>
             <section aria-labelledby="final-text-heading">
               <h3 id="final-text-heading" className="mb-1.5 font-medium">{tx("Script and captions")}</h3>
               {!data.readyText && <p className="mb-1.5 text-xs text-gray-500">{tx("Available when the items above that aren't marked \"audio exports only\" are fixed.")}</p>}
@@ -245,8 +247,8 @@ export function FinalExportDialog({ fileId, open, onOpenChange, basis, openEdits
                 </p>
               )}
             </section>
-          </div>
-        )}
+          </>}
+        </div>
       </DialogContent>
     </Dialog>
   );

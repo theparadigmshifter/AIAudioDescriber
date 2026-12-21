@@ -1,11 +1,12 @@
 /**
  * Fills in a video's length when it is missing ("Duration: Unknown" in the
- * Library). Measured once with ffprobe from the private, presigned link;
+ * Library). Measured once with ffprobe from the local file or a private, presigned link;
  * only the file's header is read, not the whole video.
  */
 import { spawn } from "child_process";
 import type { File } from "@shared/schema";
 import type { IStorage } from "../storage";
+import { inS3, localMediaPath } from "./media-store";
 import { getFileUrl } from "./s3";
 import { probeMediaClock } from "./script-import";
 import { clockFromMedia } from "./project-clock";
@@ -44,7 +45,8 @@ export function fillMissingDurations(storage: IStorage, files: File[], resolve: 
   (async () => {
     for (const f of todo) {
       try {
-        const source = await resolve(f.s3Key!);
+        const source = inS3(f.s3Key) ? await resolve(f.s3Key) : await localMediaPath(f);
+        if (!source) continue;
         if (needsClock(f)) {
           const clock = clockFromMedia(await probeMediaClock(source));
           const fresh = await storage.getFile(f.id);

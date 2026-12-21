@@ -1,5 +1,5 @@
 import { MemStorage, storage as appStorage } from "../storage";
-import { JobRunner, JobError, type JobHandler } from "../services/jobs";
+import { JobRunner, JobError, jobView, type JobHandler } from "../services/jobs";
 import { STOPPED_TOO_OFTEN } from "@shared/jobs";
 import { draftAllHandler, transcribeHandler } from "../services/job-handlers";
 import { getOrCreateScript, saveSegmentEdit } from "../services/script-store";
@@ -49,7 +49,7 @@ describe("background jobs", () => {
     await st.claimJob("a", -1, ["transcribe"]);
     await st.claimJob("b", -1, ["transcribe"]);
     let ran = false;
-    const runner = new JobRunner(st, { transcribe: { ...transcribeHandler(async () => { ran = true; return { lines: [], engine: "t", language: "en" }; }), maxAttempts: 2 } });
+    const runner = new JobRunner(st, { transcribe: { ...transcribeHandler(async () => { ran = true; return { lines: [], engine: "whisper-1", language: "en" }; }), maxAttempts: 2 } });
     await runner.tick();
     await runner.idle();
     expect(ran).toBe(false);
@@ -129,6 +129,46 @@ describe("background jobs", () => {
 describe("Draft all as a job", () => {
   const frames = async (_s: string, a: number, b: number): Promise<GapFrame[]> => [{ ms: a, role: "inside", jpeg: Buffer.from("x") }, { ms: b, role: "after", jpeg: Buffer.from("y") }];
   const describer = (text: string): Describer => ({ async describe() { return { text, provider: "openai", model: "gpt-4o", inputTokens: 100, outputTokens: 10 }; } });
+
+  it("does not resend an accepted draft when the first worker loses the reply", async () => {
+    const f = await project(appStorage, {
+      status: "transcribed", transcript: [{ start: 0, end: 2, text: "Hi.", speaker: "A" }, { start: 6, end: 8, text: "Bye.", speaker: "B" }], metadata: { duration: 8 },
+    });
+    const slot = (await getOrCreateScript(f.id))!.find(r => r.type === "ad")!;
+    await approve(f.id, "cast");
+    let accept!: () => void;
+    const accepted = new Promise<void>(resolve => { accept = resolve; });
+    let disconnect!: () => void;
+    const blocked = new Promise<void>(resolve => { disconnect = resolve; });
+    let calls = 0;
+    const draft = draftAllHandler({
+      async describe(req) {
+        if (++calls === 1) {
+          accept();
+          await blocked;
+          throw new Error("Simulated lost reply");
+        }
+        return describer("Duplicate.").describe(req);
+      },
+    }, { resolveSource: async () => "x.mp4", grabFrames: frames });
+    const old = new JobRunner(appStorage, { draft_all: draft });
+    const next = new JobRunner(appStorage, { draft_all: draft });
+    const { job } = await appStorage.createJob({ fileId: f.id, kind: "draft_all", input: { segmentIds: [slot.id] }, maxAttempts: 3 });
+    await old.tick();
+    try {
+      await accepted;
+      expect(jobView((await appStorage.getJob(job.id))!).result).toBeNull();
+      await appStorage.updateHeldJob(job.id, old.worker, { lockedUntil: new Date(0) });
+      await next.tick();
+      await next.idle();
+    } finally {
+      disconnect();
+      await old.idle();
+    }
+    expect(calls).toBe(1);
+    expect(await appStorage.getJob(job.id)).toMatchObject({ attempts: 2, status: "failed", result: null, error: expect.stringMatching(/check.*provider/i) });
+    expect((await getOrCreateScript(f.id))!.find(r => r.id === slot.id)?.description).toBe("");
+  });
 
   it("drafts every empty slot, keeps written ones, and reports cost; running it again drafts nothing new", async () => {
     const f = await project(appStorage, {

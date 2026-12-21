@@ -1,0 +1,694 @@
+{
+  "fingerprint": {
+    "server/services/prop-burst.ts": "c27ce15c5304553c66b814b27c15418e7cd0bd0018df47947eb5651942c09e7f",
+    "scripts/benchmark-occlusion.mjs": "cad63674da16f87dc4465b9ecbf67ad4d610fd63d2b4137ffe2684d2c3659094",
+    "golden/vision/temporal.json": "d56698a9321f6973aba7f786ecb2dd8d27e673f865a08d58ff11920e7fbad817",
+    "golden/vision/objects.json": "5aa7ecd5965b8e93873a9abc3fa1b5554ea0e362e7b6499e5736373e4dd7d83d",
+    "golden/vision/detector.json": "51f305cc026a9546d68faff8f1c9cae24f5b2ef2e40874622f7853cac3293b7a",
+    "server/vision/observe.py": "1f98ff22ea1b9ce83c5ca242e2f47bf2fcfad9c41632f84048af8b149a65b522",
+    "server/vision/object_motion.py": "348917a7265a1d4bf6f71459cbadc8ec0f1a431d647bc7ca93ded91b51a25a40",
+    "server/vision/person_props.py": "17d8ada59dedecc37fc29567f727f3df347bc9927093cb8d3efb888abeb411cc",
+    "server/vision/vessel_review.py": "4f3a14b1c744dc2ccadc77ab2dae689cb7df974b190c6c606f50d9cd7f20782f",
+    "server/vision/requirements.txt": "73f88a396cc164b7c5914634be110fe10aa5091a7ad329abb58cfba46c5a1abf",
+    "server/services/visual-review.ts": "9692c674b7437e597854e6ea96b8fdc22850c72cbb62185d4a173588b73dac69",
+    "shared/visual-review.ts": "5fdf24a898e6da84c365378d4a76c972bb2667bbbf8179c5bf6b1d97c3a264c8"
+  },
+  "hallwaySha256": "d88ab9aa03634f66f8815db3dc940e1cdd80b098440effb20882e814fd206bf5",
+  "originalSha256": "fd24e652c92a5759127aa9c7f23fea63d73aebb4bcea72763abe72ef06a20cf0",
+  "alternateSha256": "70b575daa1ff62023a791f1b8483d2e2a17d35c61839bc0b2fdc3e02dc03e8d6",
+  "results": [
+    {
+      "group": "re-encoded",
+      "id": "red-drink",
+      "anchorMs": 231800,
+      "firstPass": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 231067,
+          "gap": true
+        }
+      ],
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 231067,
+          "gap": true,
+          "matched": true
+        },
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 232800,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [],
+      "association": {
+        "crops": 23,
+        "associated": 22,
+        "anchored": 3,
+        "patches": 15,
+        "handChecks": 0,
+        "rotations": 2,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 1,
+        "retryMs": 300,
+        "weakMotion": 6,
+        "lostVessel": 2,
+        "multiple": 0,
+        "elapsedMs": 2213
+      }
+    },
+    {
+      "group": "re-encoded",
+      "id": "red-drink-again",
+      "anchorMs": 241800,
+      "firstPass": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 240800,
+          "gap": true
+        }
+      ],
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 240800,
+          "gap": true,
+          "matched": true
+        },
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 242533,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [],
+      "association": {
+        "crops": 23,
+        "associated": 21,
+        "anchored": 4,
+        "patches": 19,
+        "handChecks": 1,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 1,
+        "retryMs": 177,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 3,
+        "elapsedMs": 1995
+      }
+    },
+    {
+      "group": "shifted",
+      "id": "red-drink",
+      "anchorMs": 231967,
+      "firstPass": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 231000,
+          "gap": true
+        }
+      ],
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 231000,
+          "gap": true,
+          "matched": true
+        },
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 232867,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [],
+      "association": {
+        "crops": 23,
+        "associated": 20,
+        "anchored": 2,
+        "patches": 16,
+        "handChecks": 0,
+        "rotations": 1,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 161,
+        "weakMotion": 5,
+        "lostVessel": 2,
+        "multiple": 0,
+        "elapsedMs": 2140
+      }
+    },
+    {
+      "group": "shifted",
+      "id": "red-drink-again",
+      "anchorMs": 241967,
+      "firstPass": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 241000,
+          "gap": true
+        }
+      ],
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 241000,
+          "gap": true,
+          "matched": true
+        },
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 242733,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [],
+      "association": {
+        "crops": 23,
+        "associated": 20,
+        "anchored": 4,
+        "patches": 19,
+        "handChecks": 1,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 1,
+        "breaks": 1,
+        "retryMs": 194,
+        "weakMotion": 1,
+        "lostVessel": 0,
+        "multiple": 3,
+        "elapsedMs": 2312
+      }
+    },
+    {
+      "group": "control",
+      "id": "reach-across-seat",
+      "anchorMs": 251500,
+      "firstPass": [],
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "control",
+      "id": "adjust-belt",
+      "anchorMs": 266500,
+      "firstPass": [],
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "earlier",
+      "id": "red-drink",
+      "anchorMs": 231633,
+      "firstPass": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 231033,
+          "gap": true
+        }
+      ],
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 231033,
+          "gap": true,
+          "matched": true
+        },
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 232767,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [],
+      "association": {
+        "crops": 23,
+        "associated": 22,
+        "anchored": 2,
+        "patches": 16,
+        "handChecks": 0,
+        "rotations": 2,
+        "burstFrames": 2,
+        "burstMs": 3995,
+        "confirmed": true,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 4487,
+        "weakMotion": 5,
+        "lostVessel": 6,
+        "multiple": 0,
+        "elapsedMs": 7226
+      }
+    },
+    {
+      "group": "earlier",
+      "id": "red-drink-again",
+      "anchorMs": 241633,
+      "firstPass": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 241033,
+          "gap": true
+        },
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 242500,
+          "gap": true
+        }
+      ],
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 241033,
+          "gap": true,
+          "matched": true
+        },
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 242500,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [],
+      "association": {
+        "crops": 23,
+        "associated": 21,
+        "anchored": 5,
+        "patches": 19,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 3,
+        "lostVessel": 0,
+        "multiple": 5,
+        "elapsedMs": 3356
+      }
+    },
+    {
+      "group": "control",
+      "id": "hand-to-ear",
+      "anchorMs": 166000,
+      "firstPass": [],
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "control",
+      "id": "red-sleeve",
+      "anchorMs": 288000,
+      "firstPass": [],
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "control",
+      "id": "two-approaching",
+      "anchorMs": 33000,
+      "firstPass": [],
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "control",
+      "id": "standing-pair",
+      "anchorMs": 39000,
+      "firstPass": [],
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "timing",
+      "id": "red-drink",
+      "anchorMs": 231883,
+      "firstPass": [],
+      "observations": [],
+      "missed": [
+        [
+          "toward_mouth",
+          230800
+        ],
+        [
+          "away_from_mouth",
+          233100
+        ]
+      ],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "timing",
+      "id": "red-drink-again",
+      "anchorMs": 241883,
+      "firstPass": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 240900,
+          "gap": true
+        },
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 242633,
+          "gap": true
+        }
+      ],
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 240900,
+          "gap": true,
+          "matched": true
+        },
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 242633,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [],
+      "association": {
+        "crops": 23,
+        "associated": 21,
+        "anchored": 5,
+        "patches": 19,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 1,
+        "lostVessel": 0,
+        "multiple": 3,
+        "elapsedMs": 3409
+      }
+    },
+    {
+      "group": "timing",
+      "id": "exchange",
+      "anchorMs": 366883,
+      "firstPass": [],
+      "observations": [],
+      "missed": [
+        [
+          "possible_handoff",
+          366800
+        ]
+      ],
+      "association": {
+        "crops": 23,
+        "associated": 10,
+        "anchored": 7,
+        "patches": 8,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 2,
+        "breaks": 2,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 3307
+      }
+    },
+    {
+      "group": "new-window",
+      "id": "first-driver-lower",
+      "anchorMs": 68900,
+      "firstPass": [
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 68700,
+          "gap": false
+        }
+      ],
+      "observations": [
+        {
+          "kind": "away_from_mouth",
+          "timeMs": 68700,
+          "gap": false,
+          "matched": true
+        }
+      ],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "new-window",
+      "id": "green-bottle-cycle",
+      "anchorMs": 378100,
+      "firstPass": [],
+      "observations": [],
+      "missed": [
+        [
+          "toward_mouth",
+          377100
+        ],
+        [
+          "away_from_mouth",
+          379200
+        ]
+      ],
+      "association": {
+        "crops": 23,
+        "associated": 7,
+        "anchored": 3,
+        "patches": 2,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 2,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 5737
+      }
+    },
+    {
+      "group": "new-window",
+      "id": "passenger-turn",
+      "anchorMs": 211000,
+      "firstPass": [],
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "new-window",
+      "id": "similar-props-moving",
+      "anchorMs": 10500,
+      "firstPass": [],
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "handChecks": 0,
+        "rotations": 0,
+        "burstFrames": 0,
+        "burstMs": 0,
+        "confirmed": false,
+        "conflicts": 0,
+        "breaks": 0,
+        "retryMs": 0,
+        "weakMotion": 0,
+        "lostVessel": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    }
+  ]
+}

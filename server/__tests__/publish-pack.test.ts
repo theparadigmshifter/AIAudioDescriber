@@ -13,7 +13,7 @@ import { UPLOADS_DIR } from "../services/media-store";
 import { cacheDir } from "../services/cache-dir";
 
 // Files left by an earlier run (same project numbers) must not count.
-beforeAll(() => { for (const d of ["narratecue-described", "narratecue-pack"]) fs.rmSync(cacheDir(d), { recursive: true, force: true }); });
+beforeAll(() => { for (const d of ["narratecue-kept", "narratecue-described", "narratecue-pack"]) fs.rmSync(cacheDir(d), { recursive: true, force: true }); });
 import { chapterClock, chapterTitle, ffMetadata, filmChapters } from "@shared/podcast-chapters";
 
 const app = express();

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "proposal-1",
+  "purpose": "Synthetic decision fixtures only. No permissions or runtime configuration.",
+  "scope": "One cue and one private delivery request per case. Shallow-merge overrides into baseline.",
+  "policy": {
+    "profileId": "pilot-synthetic-v1",
+    "minScores": {"evidence":95,"editorial":90,"voice":90},
+    "maxRepairsPerCue": 2,
+    "thresholdComparison": "inclusive",
+    "externalPublication": false
+  },
+  "baseline": {
+    "authorized": true, "revisionCurrent": true, "integrityPass": true, "checksComplete": true,
+    "evidence": 97, "editorial": 94, "voice": 93,
+    "dispute": false, "essentialOmission": false, "protectedOverlapMs": 0, "auditSample": false,
+    "availableMs": 2900, "measuredMs": 2650,
+    "repairsUsed": 0, "repairAllowed": true, "budgetAvailable": true, "locked": false,
+    "candidateClearedForFinal": false, "delegationEnabled": false, "profileValidated": false
+  },
+  "decisionOrder": [
+    "BLOCK if unauthorized, stale, failed integrity or mandatory checks incomplete.",
+    "REVIEW on conflict, essential omission, protected overlap or missing required score.",
+    "REPAIR overrun or below-minimum score only on an unlocked candidate with permission, remaining attempts and budget. Otherwise REVIEW. Re-enter all checks after repair.",
+    "REVIEW a sampled candidate before accepting it.",
+    "DRAFT_READY if delegation, validated profile or candidate clearance is absent.",
+    "PRIVATE_FINAL_ELIGIBLE only under a future delegated policy with every other gate passed. Recheck server authorization and current inputs on retrieval. No publish action."
+  ],
+  "cases": [
+    {"id":"pilot-pass","overrides":{},"expect":"DRAFT_READY"},
+    {"id":"threshold-equality","overrides":{"evidence":95,"editorial":90,"voice":90,"measuredMs":2900},"expect":"DRAFT_READY"},
+    {"id":"false-confidence","overrides":{"evidence":100,"editorial":100,"voice":100,"dispute":true},"expect":"REVIEW"},
+    {"id":"missed-action","overrides":{"essentialOmission":true},"expect":"REVIEW"},
+    {"id":"masked-chime","overrides":{"protectedOverlapMs":80},"expect":"REVIEW"},
+    {"id":"unknown-score","overrides":{"evidence":null},"expect":"REVIEW"},
+    {"id":"missing-review-stage","overrides":{"checksComplete":false},"expect":"BLOCK"},
+    {"id":"150ms-over","overrides":{"measuredMs":3050},"expect":"REPAIR"},
+    {"id":"single-low-score","overrides":{"voice":89},"expect":"REPAIR"},
+    {"id":"locked-overrun","overrides":{"measuredMs":3050,"locked":true},"expect":"REVIEW"},
+    {"id":"two-attempt-limit","overrides":{"measuredMs":3050,"repairsUsed":2},"expect":"REVIEW"},
+    {"id":"no-spend","overrides":{"voice":88,"budgetAvailable":false},"expect":"REVIEW"},
+    {"id":"no-repair-rights","overrides":{"editorial":82,"repairAllowed":false},"expect":"REVIEW"},
+    {"id":"changed-cut","overrides":{"revisionCurrent":false,"delegationEnabled":true,"profileValidated":true,"candidateClearedForFinal":true},"expect":"BLOCK"},
+    {"id":"wrong-project","overrides":{"authorized":false,"auditSample":true},"expect":"BLOCK"},
+    {"id":"lost-end-marker","overrides":{"integrityPass":false,"voice":75},"expect":"BLOCK"},
+    {"id":"sampled-pass","overrides":{"auditSample":true,"delegationEnabled":true,"profileValidated":true,"candidateClearedForFinal":true},"expect":"REVIEW"},
+    {"id":"new-model","overrides":{"delegationEnabled":true,"candidateClearedForFinal":true},"expect":"DRAFT_READY"},
+    {"id":"no-delegation","overrides":{"profileValidated":true,"candidateClearedForFinal":true},"expect":"DRAFT_READY"},
+    {"id":"clearance-missing","overrides":{"delegationEnabled":true,"profileValidated":true},"expect":"DRAFT_READY"},
+    {"id":"future-private-pass","overrides":{"delegationEnabled":true,"profileValidated":true,"candidateClearedForFinal":true},"expect":"PRIVATE_FINAL_ELIGIBLE"}
+  ]
+}

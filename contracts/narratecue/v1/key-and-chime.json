@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0",
+  "timeBasis": "source-ms",
+  "projectRef": "demo-01",
+  "revision": "cut-02",
+  "segmentId": 7,
+  "durationMs": 900000,
+  "events": [
+    {"eventId":"key","startMs":841800,"endMs":842200,"kind":"action","evidence":"observed"}
+  ],
+  "gap": {"startMs":842400,"endMs":846100},
+  "protected": [
+    {"startMs":841000,"endMs":842400,"reason":"speech"},
+    {"startMs":842400,"endMs":843000,"reason":"sound"}
+  ],
+  "take": {"startMs":843000,"durationMs":2650}
+}

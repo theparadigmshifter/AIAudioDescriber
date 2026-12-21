@@ -196,7 +196,11 @@ export class DbStorage implements IStorage {
 
   // AI spending ledger
   async recordAiUsage(row: InsertAiUsage): Promise<AiUsage> {
-    const [saved] = await this.db().insert(aiUsage).values(row).returning();
+    // Drizzle reads timestamp-without-time-zone values as UTC. DEFAULT now()
+    // would first convert the time to the database session's local wall clock.
+    const [saved] = await this.db().insert(aiUsage).values({
+      ...row, createdAt: sql`now() AT TIME ZONE 'UTC'`,
+    }).returning();
     return saved;
   }
   async listAiUsageSince(since: Date): Promise<AiUsage[]> {

@@ -9,7 +9,7 @@
  * all start at 0:00, so they line up in a DAW.
  */
 import { spawn } from "child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { MIX, type MixSettings } from "../config/mix";
@@ -96,6 +96,18 @@ export function duckFilter(d: MixSettings["duck"]): string {
   return `sidechaincompress=threshold=${lin(d.thresholdDb)}:ratio=${d.ratio}:attack=${d.attackMs}:release=${d.releaseMs}`;
 }
 
+/** PCM WAV timestamps are sample counts at the stream's sample rate. Never
+ * pad a short result here: that would hide a missing end of the programme. */
+export async function verifyMixLength(file: string, durationMs: number): Promise<void> {
+  const raw = await run(FFPROBE(), ["-v", "error", "-select_streams", "a:0",
+    "-show_entries", "stream=sample_rate,time_base,duration_ts", "-of", "json", file], "Mix duration");
+  const stream = JSON.parse(raw).streams?.[0];
+  const expected = Math.round(durationMs * 48);
+  if (stream?.time_base !== "1/48000" || Number(stream.sample_rate) !== 48000 || Number(stream.duration_ts) !== expected) {
+    throw new Error(`Mix length mismatch: expected ${expected} samples at 48 kHz, got ${stream?.duration_ts ?? "unknown"} at ${stream?.sample_rate ?? "unknown"} Hz.`);
+  }
+}
+
 /** Two-pass EBU R128 loudness normalisation to the delivery target. */
 async function master(input: string, output: string, m: MixSettings["master"]) {
   const base = `loudnorm=I=${m.lufs}:TP=${m.truePeakDb}:LRA=${m.lra}`;
@@ -125,7 +137,7 @@ export async function mixProgramme(opts: {
   const name = opts.name ?? "mix";
   mkdirSync(opts.outDir, { recursive: true });
   const work = mkdtempSync(join(tmpdir(), "aiad-mix-"));
-  const dur = secs(opts.durationMs);
+  const trim = `atrim=end_sample=${Math.round(opts.durationMs * 48)}`;
   const files = {
     adRaw: join(opts.outDir, `${name}.ad-raw.wav`),
     ad: join(opts.outDir, `${name}.ad.wav`),
@@ -142,7 +154,7 @@ export async function mixProgramme(opts: {
 
     // Programme, cut or padded to the output length, then staged to the working level.
     const progRaw = join(work, "programme-raw.wav");
-    await ff(["-i", opts.programmeAudio, "-vn", "-af", `apad,atrim=0:${dur}`, "-ar", "48000", "-c:a", "pcm_f32le", progRaw], "Programme");
+    await ff(["-i", opts.programmeAudio, "-vn", "-af", `aresample=48000,apad,${trim}`, "-ar", "48000", "-c:a", "pcm_f32le", progRaw], "Programme");
     const progLoud = await measureLoudness(progRaw);
     const programmeGainDb = Number.isFinite(progLoud.lufs)
       ? Math.min(s.workingLufs - progLoud.lufs, -1 - progLoud.truePeakDb) : 0;
@@ -173,8 +185,8 @@ export async function mixProgramme(opts: {
     const place = join(work, "place.filter");
     writeFileSync(place, clips.length
       ? clips.map((_, i) => `[${i}:a]aresample=48000,aformat=channel_layouts=mono,adelay=${lines[i].startMs}:all=1[l${i}]`).join(";") +
-        `;${clips.map((_, i) => `[l${i}]`).join("")}amix=inputs=${clips.length}:normalize=0:dropout_transition=0,apad,atrim=0:${dur}[ad]`
-      : `anullsrc=r=48000:cl=mono,atrim=0:${dur}[ad]`);
+        `;${clips.map((_, i) => `[l${i}]`).join("")}amix=inputs=${clips.length}:normalize=0:dropout_transition=0,apad,${trim}[ad]`
+      : `anullsrc=r=48000:cl=mono,${trim}[ad]`);
     await ff([...clips.flatMap((c) => ["-i", c]), "-filter_complex_script", place, "-map", "[ad]", ...WAV24, files.adRaw], "Voice placement");
 
     // 2. Voice bus, then its level: the working level plus the voice offset.
@@ -186,17 +198,30 @@ export async function mixProgramme(opts: {
 
     // 3. Programme: mid/side touch (stereo only), ducked by the voice bus.
     const duck = join(work, "duck.filter");
+    // FFmpeg 7 can stop sidechaincompress early when the float programme
+    // and 24-bit key arrive in different packet sizes. Match their blocks,
+    // retaining the actual length of the last partial block on both inputs.
+    const blocks = "asetnsamples=n=1024:p=0";
     writeFileSync(duck,
-      `[0:a]${stereo ? `stereotools=mlev=${s.programme.midLevel}` : "anull"}[prog];` +
-      `[1:a]pan=${layout}[key];[prog][key]${duckFilter(s.duck)}[out]`);
+      `[0:a]${stereo ? `stereotools=mlev=${s.programme.midLevel}` : "anull"},${blocks}[prog];` +
+      `[1:a]pan=${layout},${blocks}[key];[prog][key]${duckFilter(s.duck)}[out]`);
     await ff(["-i", prog, "-i", files.ad, "-filter_complex_script", duck, "-map", "[out]", ...WAV24, files.programme], "Duck");
+
+    await verifyMixLength(files.programme, opts.durationMs);
 
     // 4. Master: programme + centred voice, then loudness to the delivery level.
     const sum = join(work, "sum.wav"); // 32-bit float: the sum may pass 0 dBFS before mastering
     const sumFilter = join(work, "sum.filter");
     writeFileSync(sumFilter, `[1:a]pan=${layout}[vo];[0:a][vo]amix=inputs=2:normalize=0:duration=first[out]`);
     await ff(["-i", files.programme, "-i", files.ad, "-filter_complex_script", sumFilter, "-map", "[out]", "-ar", "48000", "-c:a", "pcm_f32le", sum], "Sum");
-    await master(sum, files.mix, s.master);
+    const pending = `${files.mix}.pending.wav`;
+    try {
+      await master(sum, pending, s.master);
+      await verifyMixLength(pending, opts.durationMs);
+      renameSync(pending, files.mix);
+    } finally {
+      rmSync(pending, { force: true });
+    }
 
     return {
       files, lines, stereo, programmeGainDb, voiceGainDb,

@@ -17,6 +17,9 @@ import type { ScriptSegment, VoiceTake } from "@shared/schema";
 import { AD_TIMING } from "@shared/constants";
 import { recordTake, reusableTake, takeAudio } from "../services/take-audio";
 import { draftName } from "@shared/final-check";
+import { visualRequest } from "@shared/visual-review";
+import { localVisionAvailable, reviewRange, reviewVisuals } from "../services/visual-review";
+import { analyzeScene, cueSnapshot } from "../services/scene-check";
 import { storedMoments } from "../services/moments";
 import { packFile, packInput, packKeptName, publishPackInfo, type PackPart } from "../services/publish-pack";
 import { keptLink, type KeptName } from "../services/kept-files";
@@ -251,6 +254,49 @@ voiceRouter.post("/script/:fileId/finalize", async (req, res) => {
     res.status(500).json({ error: "Could not finalize the project" });
   }
 });
+
+// Explicit, read-only inspection behind the same project gate as the editor.
+// Bound CPU and memory independently of browser retries. Never log media paths.
+const inspecting = new Set<number>();
+voiceRouter.post("/script/:fileId/segments/:segmentId/scene-check", (req, res) => inspectLine(req, res, false));
+voiceRouter.post("/script/:fileId/segments/:segmentId/visual-check", (req, res) => inspectLine(req, res, true));
+
+async function inspectLine(req: Request, res: Response, visual: boolean) {
+  res.set("Cache-Control", "no-store");
+  const fileId = Number(req.params.fileId), segmentId = Number(req.params.segmentId);
+  if (!Number.isSafeInteger(segmentId) || segmentId < 1) return res.sendStatus(404);
+  if (inspecting.has(fileId) || inspecting.size >= 2) return res.sendStatus(429);
+  inspecting.add(fileId);
+  try {
+    const snapshot = await cueSnapshot(fileId, segmentId);
+    if (!snapshot) return res.sendStatus(404);
+    const { input, file } = snapshot;
+    if (mediaStatus(file).state === "expired") return res.sendStatus(410);
+    if (!Number.isSafeInteger(input.durationMs) || input.gap.startMs < 0 ||
+        input.gap.endMs > input.durationMs || input.gap.endMs <= input.gap.startMs) return res.sendStatus(422);
+    const request = visual ? visualRequest.safeParse(req.body) : null;
+    if (request && !request.success) return res.sendStatus(400);
+    if (request && input.revision !== request.data.revision) return res.sendStatus(409);
+    if (request && !reviewRange(input, request.data.anchorMs)) return res.sendStatus(400);
+    if (request && !localVisionAvailable()) return res.sendStatus(503);
+    const media = await localMediaPath(file, REQUEST_SCAN_WAIT_MS);
+    if (!media) return res.sendStatus(410);
+    const version = req.get("X-NarrateCue-Visual-QC");
+    const qc = request ? await reviewVisuals(input, media, request.data.anchorMs, version === "2") : undefined;
+    const evidence = qc?.report ?? await analyzeScene(snapshot, media, await stemFile(fileId, "dialogue").catch(() => null));
+    const current = await cueSnapshot(fileId, segmentId);
+    if (!current || mediaStatus(current.file).state === "expired" ||
+        current.input.revision !== evidence.revision) return res.sendStatus(409);
+    if (qc && (version === "1" || version === "2")) return res.json(qc);
+    return res.json(evidence);
+  } catch (error) {
+    const refused = scanRefusal(error);
+    if (refused) return res.status(refused.status).json(refused.body);
+    return res.sendStatus(422);
+  } finally {
+    inspecting.delete(fileId);
+  }
+}
 
 // Builds the AD track in the background (one line at a time, with progress).
 /**

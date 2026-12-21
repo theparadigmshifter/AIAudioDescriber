@@ -35,7 +35,8 @@ export function transcribeHandler(transcribe = transcribeMedia): JobHandler {
   return {
     timeoutMs: 50 * 60_000,
     maxAttempts: 2,
-    async run({ job, storage }) {
+    async run({ job, storage, beforePaidStep }) {
+      await beforePaidStep();
       await runTranscription(storage, job.fileId, transcribe);
       const file = await storage.getFile(job.fileId);
       if (file?.status === "failed") {
@@ -62,7 +63,7 @@ export function draftAllHandler(base?: Describer, deps: Omit<DraftDeps, "describ
   return {
     timeoutMs: 60 * 60_000,
     maxAttempts: 3,
-    async run({ job, storage, progress, shouldStop }) {
+    async run({ job, storage, progress, shouldStop, beforePaidStep }) {
       const wanted = (job.input as { segmentIds?: number[] } | null)?.segmentIds;
       const rows = await getOrCreateScript(job.fileId);
       if (rows === null) throw new JobError("File not found");
@@ -72,6 +73,7 @@ export function draftAllHandler(base?: Describer, deps: Omit<DraftDeps, "describ
       await progress(0, todo.length);
       for (let i = 0; i < todo.length; i++) {
         if (shouldStop()) break;
+        await beforePaidStep();
         try {
           const r = await draftEmptySlots(job.fileId, { ...deps, describer }, [todo[i]]);
           out.drafted += r.drafted;
@@ -82,7 +84,7 @@ export function draftAllHandler(base?: Describer, deps: Omit<DraftDeps, "describ
           if (e instanceof AiLimitError) { out.limit = e.message; break; }
           throw e; // e.g. the cast is no longer approved: the whole job stops, with the reason
         }
-        await progress(i + 1, todo.length);
+        await progress(i + 1, todo.length, out.failed.length === 0);
       }
       return out;
     },
@@ -165,7 +167,7 @@ export function autoHandler(base?: Describer, deps: Omit<DraftDeps, "describer">
   return {
     timeoutMs: 60 * 60_000,
     maxAttempts: 2,
-    async run({ job, storage, progress, shouldStop }) {
+    async run({ job, storage, progress, shouldStop, beforePaidStep }) {
       const rows = await getOrCreateScript(job.fileId);
       if (rows === null) throw new JobError("File not found");
       const todo = rows.filter(isAutoDraftable).map((r) => r.id);
@@ -177,6 +179,7 @@ export function autoHandler(base?: Describer, deps: Omit<DraftDeps, "describer">
       const describer = guardDescriber({ storage, userId: job.userId, owner: job.byOwner, fileId: job.fileId, kind: "draft" }, base);
       for (let i = 0; i < todo.length; i++) {
         if (shouldStop()) { out.stopped = true; return out; }
+        await beforePaidStep();
         try {
           const r = await draftEmptySlots(job.fileId, { ...deps, describer }, [todo[i]]);
           out.drafted += r.drafted;
@@ -187,7 +190,7 @@ export function autoHandler(base?: Describer, deps: Omit<DraftDeps, "describer">
           if (e instanceof AiLimitError) { out.limit = e.message; break; }
           throw e; // e.g. the cast is no longer approved
         }
-        await progress(i + 1, total);
+        await progress(i + 1, total, out.failed.length === 0);
       }
       if (shouldStop()) { out.stopped = true; return out; }
       // Take 1 of every line, kept, so Play in the editor is instant (owner, Dec 6, 2026).
@@ -220,7 +223,7 @@ export function aiReviewHandler(base?: Describer, deps: ReviewDeps = {}): JobHan
   return {
     timeoutMs: 60 * 60_000,
     maxAttempts: 2,
-    async run({ job, storage, progress, shouldStop }) {
+    async run({ job, storage, progress, shouldStop, beforePaidStep }) {
       const rows = await getOrCreateScript(job.fileId);
       if (rows === null) throw new JobError("File not found");
       const todo = rows.filter(needsAiReview);
@@ -239,6 +242,7 @@ export function aiReviewHandler(base?: Describer, deps: ReviewDeps = {}): JobHan
       };
       for (let i = 0; i < todo.length; i++) {
         if (shouldStop()) { out.stopped = true; break; }
+        await beforePaidStep();
         try {
           if (await reviewLine(job.fileId, rows, todo[i], counting, deps)) out.reviewed++;
           else out.failed.push(todo[i].id);
@@ -246,7 +250,7 @@ export function aiReviewHandler(base?: Describer, deps: ReviewDeps = {}): JobHan
           if (e instanceof AiLimitError) { out.limit = e.message; break; }
           out.failed.push(todo[i].id);
         }
-        await progress(i + 1, todo.length);
+        await progress(i + 1, todo.length, out.failed.length === 0);
       }
       out.estimatedCostUsd = priced ? spent : null;
       return out;

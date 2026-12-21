@@ -6,14 +6,18 @@ import { storage } from "../storage";
 import { addDemoProjects, demoOf, DEMO_FILMS, DemoError } from "../services/demo-projects";
 import { getOrCreateScript } from "../services/script-store";
 
+// Keep uploads private to this suite. A browser run may be rendering a demo.
+const cwd = process.cwd();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "demo-clips-"));
 beforeAll(() => {
   delete process.env.S3_BUCKET_NAME;
+  process.env.DEMOS_DIR = path.resolve(process.env.DEMOS_DIR || "demos");
+  process.chdir(dir);
   for (const f of DEMO_FILMS) fs.writeFileSync(path.join(dir, f.clip), "fake clip");
   process.env.DEMO_CLIPS_DIR = dir;
 });
 afterAll(() => {
-  for (const f of fs.readdirSync("uploads").filter((n) => n.includes("_demo-clip_5min"))) fs.rmSync(path.join("uploads", f), { force: true });
+  process.chdir(cwd);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

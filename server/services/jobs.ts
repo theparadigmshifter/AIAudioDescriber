@@ -12,7 +12,7 @@
 import { randomUUID } from "crypto";
 import os from "os";
 import type { Job, NewJob } from "@shared/schema";
-import { STOPPED_TOO_OFTEN, type JobKind, type JobView } from "@shared/jobs";
+import { STOPPED_TOO_OFTEN, UNCERTAIN_AI_CHARGE, type JobKind, type JobView } from "@shared/jobs";
 import type { IStorage } from "../storage";
 import { alert } from "../security/errors";
 
@@ -22,7 +22,9 @@ export interface JobContext {
   job: Job;
   storage: IStorage;
   /** Saves progress (shown to the person); also renews the lease. */
-  progress(done: number, total: number): Promise<void>;
+  progress(done: number, total: number, paidStepSaved?: boolean): Promise<void>;
+  /** Persist the risk of a charge before a step that may contact a provider. */
+  beforePaidStep(): Promise<void>;
   /** True once the person asked to stop, the time limit passed, or the job was taken away. */
   shouldStop(): boolean;
   /** Why shouldStop() is true. */
@@ -49,11 +51,17 @@ export class JobError extends Error {}
 
 export const LEASE_MS = 2 * 60_000;
 
+// Use the existing JSON result while running. Only a terminal job has a
+// public result. Never expose this internal checkpoint to Zol10 or the UI.
+const pendingCharge = { pendingProviderStep: true };
+function uncertain(result: unknown) {
+  return (result as { pendingProviderStep?: unknown } | null)?.pendingProviderStep === true;
+}
 export function jobView(j: Job): JobView {
   return {
     id: j.id, fileId: j.fileId, kind: j.kind as JobKind, status: j.status as JobView["status"],
     progressDone: j.progressDone, progressTotal: j.progressTotal, attempts: j.attempts,
-    cancelRequested: j.cancelRequested, error: j.error, result: j.result ?? null, input: j.input ?? null,
+    cancelRequested: j.cancelRequested, error: j.error, result: uncertain(j.result) ? null : j.result ?? null, input: j.input ?? null,
     createdAt: j.createdAt.toISOString(), startedAt: j.startedAt?.toISOString() ?? null, finishedAt: j.finishedAt?.toISOString() ?? null,
   };
 }
@@ -133,6 +141,13 @@ export class JobRunner {
     const finish = (patch: Partial<Job>) =>
       this.storage.updateHeldJob(job.id, this.worker, { ...patch, lockedBy: null, lockedUntil: null, finishedAt: new Date() });
 
+    if (uncertain(job.result)) {
+      const reason = UNCERTAIN_AI_CHARGE;
+      await handler.onGiveUp?.(job, this.storage, reason).catch(() => {});
+      await finish({ status: "failed", result: null, error: reason });
+      return;
+    }
+
     if (job.attempts > job.maxAttempts) {
       console.warn(`[jobs] ${job.kind} #${job.id} (project ${job.fileId}): given up after ${job.maxAttempts} attempts`);
       alert("job_failed", { kind: job.kind, job: job.id, project: job.fileId, why: "stopped too often" });
@@ -156,7 +171,13 @@ export class JobRunner {
 
     const ctx: JobContext = {
       job, storage: this.storage,
-      progress: (done, total) => renew({ progressDone: done, progressTotal: total }),
+      progress: (done, total, paidStepSaved) => renew({
+        progressDone: done, progressTotal: total, ...(paidStepSaved ? { result: null } : {}),
+      }),
+      beforePaidStep: async () => {
+        await renew({ result: pendingCharge });
+        if (stop.reason) throw new JobError("Stopped before sending the next AI request.");
+      },
       shouldStop: () => stop.reason !== null,
       stopReason: () => stop.reason,
     };
@@ -182,7 +203,7 @@ export class JobRunner {
       // A JobError is a plain reason for the person ("no lines yet"), not a fault: no alert.
       if (reason !== "cancelled" && (reason === "timeout" || (!(e instanceof JobError) && !(e as { alerted?: boolean })?.alerted))) alert("job_failed", { kind: job.kind, job: job.id, project: job.fileId, why: reason === "timeout" ? "timeout" : "error" });
       await handler.onGiveUp?.(job, this.storage, message).catch(() => {});
-      await finish({ status: reason === "cancelled" ? "cancelled" : "failed", error: reason === "cancelled" ? null : message });
+      await finish({ status: reason === "cancelled" ? "cancelled" : "failed", result: null, error: reason === "cancelled" ? null : message });
     } finally {
       clearTimeout(deadline);
       clearInterval(keepAlive);

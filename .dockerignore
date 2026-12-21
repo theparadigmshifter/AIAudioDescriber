@@ -15,3 +15,5 @@ docs
 *.tar.gz
 server/assets/models/htdemucs*.onnx
 uploads-resume
+
+.venv-vision

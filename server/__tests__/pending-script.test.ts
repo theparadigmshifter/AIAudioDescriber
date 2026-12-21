@@ -22,7 +22,7 @@ describe("a script that arrives with the video and waits for its transcript", ()
   it("is placed by its words once transcription finishes", async () => {
     const id = await waitingProject();
     await runTranscription(storage, id, async () => ({
-      engine: "test", language: "en",
+      engine: "whisper-1", language: "en",
       lines: [
         { start: 5, end: 7, text: "get a drone on artemis please", speaker: "SPEAKER_1" },
         { start: 15, end: 18, text: "I'm not able to identify them sir", speaker: "SPEAKER_2" },
@@ -39,7 +39,7 @@ describe("a script that arrives with the video and waits for its transcript", ()
 
   it("keeps waiting, with the reason, when it still can't be placed; a typed start then places it", async () => {
     const id = await waitingProject();
-    await runTranscription(storage, id, async () => ({ engine: "test", language: "en", lines: [{ start: 1, end: 2, text: "something else entirely", speaker: "S1" }] }), clock);
+    await runTranscription(storage, id, async () => ({ engine: "whisper-1", language: "en", lines: [{ start: 1, end: 2, text: "something else entirely", speaker: "S1" }] }), clock);
     const waiting = pendingScriptOf((await storage.getFile(id))!);
     expect(waiting?.error).toMatch(/start/i);
     const out = await applyPendingScript(storage, id, "10:00:05:00", clock);

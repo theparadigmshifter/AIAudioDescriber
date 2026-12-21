@@ -4,7 +4,8 @@
  * it to stop.
  */
 import { useCallback, useEffect, useRef } from "react";
-import { isActiveJob, type JobKind, type JobView } from "@shared/jobs";
+import { t as tx } from "@/i18n";
+import { isActiveJob, UNCERTAIN_AI_CHARGE, type JobKind, type JobView } from "@shared/jobs";
 
 const POLL_MS = 1500;
 
@@ -27,8 +28,10 @@ export async function startJob(url: string, data?: unknown): Promise<{ job: JobV
   }));
 }
 
-export const getJob = async (fileId: number, id: number) =>
-  json<JobView>(await fetch(`/api/files/${fileId}/jobs/${id}`, { credentials: "include" }));
+export async function getJob(fileId: number, id: number): Promise<JobView> {
+  const job = await json<JobView>(await fetch(`/api/files/${fileId}/jobs/${id}`, { credentials: "include" }));
+  return job.error === UNCERTAIN_AI_CHARGE ? { ...job, error: tx(UNCERTAIN_AI_CHARGE) } : job;
+}
 
 export const cancelJob = async (fileId: number, id: number) =>
   json<JobView>(await fetch(`/api/files/${fileId}/jobs/${id}/cancel`, { method: "POST", credentials: "include" }));

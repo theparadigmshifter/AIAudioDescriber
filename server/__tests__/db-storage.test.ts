@@ -5,6 +5,7 @@
  * Never point it at Neon or any database with real projects.
  */
 import { sql } from "drizzle-orm";
+import { JobRunner } from "../services/jobs";
 import { DbStorage } from "../db-storage";
 import { closeDatabase, getDb, migrateDatabase } from "../db";
 import { endSessionsOf } from "../auth";
@@ -202,6 +203,25 @@ maybe("DbStorage (Postgres)", () => {
     expect(await storage.listAiUsageSince(new Date(Date.now() + 60_000))).toEqual([]);
   });
 
+  it("stores ledger instants in UTC even in a non-UTC session", async () => {
+    await getDb(url).transaction(async tx => {
+      await tx.execute(sql`SET LOCAL TIME ZONE 'America/New_York'`);
+      const ledger = new DbStorage(() => tx);
+      const before = Date.now() - 1000;
+      const row = await ledger.recordAiUsage({
+        userId: null, fileId: null, kind: "draft", provider: "fixture", model: "test",
+        inputTokens: 1, outputTokens: 1, audioMs: null, costMicroUsd: 1,
+      });
+      expect(row.createdAt.getTime()).toBeGreaterThanOrEqual(before);
+      expect(row.createdAt.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+      // The daily limit resets at UTC midnight, even during daylight saving.
+      await tx.execute(sql`UPDATE ai_usage SET created_at = '2026-07-02 00:00:00' WHERE id = ${row.id}`);
+      const since = (iso: string) => ledger.listAiUsageSince(new Date(iso)).then(rows => rows.map(r => r.id));
+      expect(await since("2026-07-02T00:00:00.000Z")).toContain(row.id);
+      expect(await since("2026-07-02T00:00:00.001Z")).not.toContain(row.id);
+    });
+  });
+
   it("jobs: one active per kind and project; two servers never take the same job", async () => {
     const f = await storage.createFile(file());
     const g = await storage.createFile(file());
@@ -237,6 +257,27 @@ maybe("DbStorage (Postgres)", () => {
     await storage.claimJob("crashed", -1000, ["ad_track"]);
     const next = await storage.claimJob("new", 60_000, ["ad_track"]);
     expect(next).toMatchObject({ id: job.id, attempts: 2, lockedBy: "new" });
+  });
+
+  it.each([true, false])("job recovery after a provider step, saved=%s", async (saved) => {
+    const f = await storage.createFile(file());
+    const { job } = await storage.createJob({ fileId: f.id, kind: "draft_all", maxAttempts: 3 });
+    const first = new JobRunner(storage, {
+      draft_all: { maxAttempts: 3, timeoutMs: 10_000, async run(ctx) {
+        await ctx.beforePaidStep();
+        if (saved) await ctx.progress(1, 2, true);
+        // Simulate a stopped process before the job can finish.
+        await storage.updateHeldJob(job.id, ctx.job.lockedBy!, { lockedBy: null, lockedUntil: new Date(0) });
+      } },
+    });
+    await first.tick();
+    await first.idle();
+    const resume = jest.fn(async () => "resumed");
+    const next = new JobRunner(storage, { draft_all: { maxAttempts: 3, timeoutMs: 10_000, run: resume } });
+    await next.tick();
+    await next.idle();
+    expect(resume).toHaveBeenCalledTimes(saved ? 1 : 0);
+    expect(await storage.getJob(job.id)).toMatchObject({ attempts: 2, status: saved ? "done" : "failed", result: saved ? "resumed" : null });
   });
 
   it("locks: held by one at a time, free again when released or expired", async () => {

@@ -3,8 +3,8 @@
   "include": ["shared/**/*", "server/**/*"],
   "exclude": ["node_modules", "build", "dist"],
   "compilerOptions": {
-    "module": "CommonJS",
-    "moduleResolution": "node",
+    "target": "ES2022",
+    "resolveJsonModule": true,
     "allowImportingTsExtensions": false,
     "isolatedModules": true,
     "types": ["node", "jest"]

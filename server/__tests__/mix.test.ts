@@ -3,7 +3,7 @@ import { mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { MIX } from "../config/mix";
-import { duckFilter, harshEdges, measureLoudness, mixProgramme } from "../services/mix";
+import { duckFilter, harshEdges, measureLoudness, mixProgramme, verifyMixLength } from "../services/mix";
 import { pcm16Wav } from "../services/tts/wav";
 
 const SR = 24_000;
@@ -17,7 +17,7 @@ function tone(leadMs: number, toneMs: number, amp = 0.5): Buffer {
 function programme(dir: string, channels: number, seconds: number, amplitude = 0.2): string {
   const path = join(dir, `prog-${channels}-${amplitude}.wav`);
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-    `anoisesrc=color=pink:amplitude=${amplitude}:duration=${seconds}:sample_rate=48000`, "-ac", String(channels), path]);
+    `anoisesrc=color=pink:seed=27:amplitude=${amplitude}:duration=${seconds}:sample_rate=48000`, "-ac", String(channels), path]);
   return path;
 }
 /** RMS level (dB) of `file` between two times. */
@@ -65,6 +65,22 @@ describe("mixProgramme", () => {
     expect(Math.abs(r.loudness.mix.lufs - MIX.master.lufs)).toBeLessThan(1);
     expect(r.loudness.mix.truePeakDb).toBeLessThanOrEqual(MIX.master.truePeakDb + 0.5);
     expect(r.lines).toEqual([{ startMs: 3000, endMs: 5030, fadeIn: false, fadeOut: true }]);
+  }, 60_000);
+
+  test("the final sound survives ducking, resampling and a partial block", async () => {
+    const source = join(dir, "end-marker.wav");
+    // Silence between tones makes a padded or shifted ending detectable.
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i",
+      "sine=frequency=950:sample_rate=44100:duration=4.013", "-af",
+      "volume=if(between(t\\,0.4\\,3.9)\\,0\\,1):eval=frame", "-ac", "2", source]);
+    const r = await mixProgramme({ programmeAudio: source, durationMs: 4013,
+      lines: [{ startMs: 1050, wav: tone(0, 1100) }], outDir: join(dir, "marker") });
+    for (const f of Object.values(r.files)) await verifyMixLength(f, 4013);
+    for (const f of [r.files.programme, r.files.mix]) {
+      expect(rmsDb(f, 0, 0.1)).toBeGreaterThan(-45);
+      expect(rmsDb(f, 3.95, 4.013)).toBeGreaterThan(-45);
+    }
+    await expect(verifyMixLength(r.files.mix, 4014)).rejects.toThrow(/length mismatch/);
   }, 60_000);
 
   test("gain staging: a quiet programme ducks as deeply as a loud one", async () => {

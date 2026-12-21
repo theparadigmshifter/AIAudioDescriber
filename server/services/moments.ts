@@ -49,7 +49,7 @@ export function parseLevels(stderr: string): number[] {
  * level, at most one per HIT_GAP_MS. Split into hits in the gaps and hits under
  * dialogue (within 200 ms of a dialogue line).
  */
-export function findHits(levels: number[], speech: [number, number][], stepMs = STEP_MS): { gaps: number[]; underSpeech: number[] } {
+export function findHits(levels: number[], speech: [number, number][], stepMs = STEP_MS, minGapMs = HIT_GAP_MS): { gaps: number[]; underSpeech: number[] } {
   const gaps: number[] = [], underSpeech: number[] = [];
   if (levels.length < 4) return { gaps, underSpeech };
   const sorted = [...levels].sort((a, b) => a - b);
@@ -63,7 +63,7 @@ export function findHits(levels: number[], speech: [number, number][], stepMs = 
     const median = before[Math.floor(before.length / 2)];
     if (levels[i] - median < HIT_JUMP_DB) continue;
     const ms = i * stepMs;
-    if (ms - last < HIT_GAP_MS) continue;
+    if (ms - last < minGapMs) continue;
     const talking = speech.some(([s, e]) => ms >= s - 200 && ms <= e + 200);
     if (talking && levels[i] - median < SPEECH_HIT_JUMP_DB) continue;
     last = ms;

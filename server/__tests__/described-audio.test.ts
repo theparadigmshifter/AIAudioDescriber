@@ -13,7 +13,7 @@ import { UPLOADS_DIR } from "../services/media-store";
 import { cacheDir } from "../services/cache-dir";
 
 // Files left by an earlier run (same project numbers) must not count.
-beforeAll(() => { for (const d of ["narratecue-described"]) fs.rmSync(cacheDir(d), { recursive: true, force: true }); });
+beforeAll(() => { for (const d of ["narratecue-kept", "narratecue-described"]) fs.rmSync(cacheDir(d), { recursive: true, force: true }); });
 
 const app = express();
 app.use(express.json());

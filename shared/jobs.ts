@@ -9,6 +9,8 @@ export const isActiveJob = (status: string) => status === "queued" || status ===
 /** Why a job failed after its server stopped mid-job too many times. */
 export const STOPPED_TOO_OFTEN = "The server restarted during this job several times, so it was stopped. Try again.";
 
+export const UNCERTAIN_AI_CHARGE = "The last AI request may have been charged. Check provider usage before starting it again.";
+
 /** What a screen gets about a job (no internal lease details). */
 export interface JobView {
   id: number;

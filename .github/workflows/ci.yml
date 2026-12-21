@@ -46,6 +46,8 @@ jobs:
         run: npx tsc --noEmit
       - name: Tests
         run: npx jest --ci
+      - name: Replay saved visual comparisons without media or models
+        run: npm run check:adaptive
       - name: Production build
         run: npm run build
 
@@ -90,3 +92,30 @@ jobs:
         run: docker build --progress=plain -t narratecue-check .
       - name: Image size (smaller is faster to push and to start)
         run: docker image ls narratecue-check --format '{{.Size}}' && docker history narratecue-check --format '{{.Size}}\t{{.CreatedBy}}' | head -15
+
+  # Test the synthetic package on PRs. Only a checked main commit produces
+  # a downloadable package. Never contact another repo or deploy from this job.
+  zol10:
+    needs: [check, browser, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test and verify the pinned Zol10 package
+        run: |
+          npm run check:handoff
+          digest=$(node scripts/zol10-handoff.mjs export "$GITHUB_SHA" narratecue-zol10.json)
+          node scripts/zol10-handoff.mjs verify "$GITHUB_SHA" narratecue-zol10.json "$digest"
+          printf 'NarrateCue source `%s`\n\nJSON SHA-256 `%s`\n' "$GITHUB_SHA" "$digest" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: narratecue-zol10-${{ github.sha }}
+          path: narratecue-zol10.json
+          if-no-files-found: error
+          retention-days: 30

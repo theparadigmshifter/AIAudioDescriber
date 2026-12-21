@@ -1002,6 +1002,10 @@ function EditorScreen() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <button type="button" onClick={() => stepReview(1)}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-gray-900 focus:ring-2 focus:ring-blue-600">
+        {tx("Skip to review")}
+      </button>
       {/* Clean Header */}
       <div ref={headerRef} className="sticky top-1.5 z-50 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200 dark:border-gray-700 shadow-sm">
         <div className="max-w-full px-3 md:px-6">
@@ -1351,6 +1355,8 @@ function EditorScreen() {
                               open={timingOpen.has(String(segment.id))}
                               onOpenChange={(o) => setTimingOpen((prev) => { const n = new Set(prev); if (o) n.add(String(segment.id)); else n.delete(String(segment.id)); return n; })}
                               moments={filmMoments}
+                              revision={scriptUpdatedAt}
+                              seek={(ms) => { stopPreview(); videoRef.current?.pause(); jumpToTime(ms / 1000); }}
                             />
                           ) : (
                             <span className="text-xs text-gray-500 font-mono bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">

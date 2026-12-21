@@ -1,0 +1,10 @@
+[
+  {"id":"a-return-from-left","file":"a","anchorMs":118000,"events":[["turn_right","frame",118250]]},
+  {"id":"b-return-from-left","file":"b","anchorMs":117500,"events":[["turn_right","frame",117500]]},
+  {"id":"a-return-from-right","file":"a","anchorMs":130000,"events":[["turn_left","frame",130000]]},
+  {"id":"b-return-from-right","file":"b","anchorMs":129250,"events":[["turn_left","frame",129500]]},
+  {"id":"c-separate","file":"c","anchorMs":128250,"events":[["turn_left","left",128500],["turn_right","right",128500]]},
+  {"id":"c-outward","file":"c","anchorMs":134250,"events":[["turn_left","left",134500],["turn_right","right",134500]]},
+  {"id":"c-vertical","file":"c","anchorMs":97000,"events":[]},
+  {"id":"c-still","file":"c","anchorMs":15000,"events":[]}
+]

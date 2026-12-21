@@ -1,0 +1,6 @@
+[
+  {"id":"d-drink","file":"d","anchorMs":66600,"events":[["hand_up","frame",66600]]},
+  {"id":"d-drink-again","file":"d","anchorMs":72000,"events":[["hand_up","frame",71400],["hand_down","frame",73100]]},
+  {"id":"d-unwrapping","file":"d","anchorMs":223500,"events":[]},
+  {"id":"d-bottle-low","file":"d","anchorMs":372500,"events":[]}
+]

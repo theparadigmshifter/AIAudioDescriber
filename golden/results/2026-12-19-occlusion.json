@@ -1,0 +1,144 @@
+{
+  "originalSha256": "fd24e652c92a5759127aa9c7f23fea63d73aebb4bcea72763abe72ef06a20cf0",
+  "alternateSha256": "70b575daa1ff62023a791f1b8483d2e2a17d35c61839bc0b2fdc3e02dc03e8d6",
+  "results": [
+    {
+      "group": "re-encoded",
+      "id": "red-drink",
+      "anchorMs": 231800,
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 231067,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [
+        [
+          "away_from_mouth",
+          233100
+        ]
+      ],
+      "association": {
+        "crops": 23,
+        "associated": 22,
+        "anchored": 3,
+        "patches": 15,
+        "multiple": 0,
+        "elapsedMs": 2783
+      }
+    },
+    {
+      "group": "re-encoded",
+      "id": "red-drink-again",
+      "anchorMs": 241800,
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 240800,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [
+        [
+          "away_from_mouth",
+          242900
+        ]
+      ],
+      "association": {
+        "crops": 23,
+        "associated": 21,
+        "anchored": 4,
+        "patches": 19,
+        "multiple": 3,
+        "elapsedMs": 2816
+      }
+    },
+    {
+      "group": "shifted",
+      "id": "red-drink",
+      "anchorMs": 231967,
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 231000,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [
+        [
+          "away_from_mouth",
+          233100
+        ]
+      ],
+      "association": {
+        "crops": 23,
+        "associated": 20,
+        "anchored": 2,
+        "patches": 16,
+        "multiple": 0,
+        "elapsedMs": 2674
+      }
+    },
+    {
+      "group": "shifted",
+      "id": "red-drink-again",
+      "anchorMs": 241967,
+      "observations": [
+        {
+          "kind": "toward_mouth",
+          "timeMs": 241000,
+          "gap": true,
+          "matched": true
+        }
+      ],
+      "missed": [
+        [
+          "away_from_mouth",
+          242900
+        ]
+      ],
+      "association": {
+        "crops": 23,
+        "associated": 20,
+        "anchored": 4,
+        "patches": 19,
+        "multiple": 3,
+        "elapsedMs": 2213
+      }
+    },
+    {
+      "group": "control",
+      "id": "reach-across-seat",
+      "anchorMs": 251500,
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    },
+    {
+      "group": "control",
+      "id": "adjust-belt",
+      "anchorMs": 266500,
+      "observations": [],
+      "missed": [],
+      "association": {
+        "crops": 0,
+        "associated": 0,
+        "anchored": 0,
+        "patches": 0,
+        "multiple": 0,
+        "elapsedMs": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "files": {
+    "i": ["itaccess-excerpt.mp4", "db1714f17a4327b65b1a02c6a4d5f6453bbdf40da502272f82cb7d621fa459f0"],
+    "w": ["wwa.mp4", "87716917cfefa444ecc3ae9e4a05a779dbf6621f62ad0c61bc24211283cd6e38"],
+    "bottles": ["conveyor.mp4", "d52ba94aedf8a923c342fe9ea1d2bd85f712c4cc0f49a6de1bac43eebe3a48ff"]
+  },
+  "cases": [
+    {"id":"red-drink","file":"d","anchorMs":231800,"events":[["toward_mouth",230800],["away_from_mouth",233100]]},
+    {"id":"red-drink-again","file":"d","anchorMs":241800,"events":[["toward_mouth",240900],["away_from_mouth",242900]]},
+    {"id":"drink-low","file":"d","anchorMs":236500,"events":[]},
+    {"id":"hand-near-head","file":"d","anchorMs":117000,"events":[]},
+    {"id":"similar-bottles","file":"bottles","anchorMs":6000,"events":[]},
+    {"id":"two-grips","file":"bottles","anchorMs":15500,"events":[]},
+    {"id":"return-bottle","file":"bottles","anchorMs":20500,"events":[]},
+    {"id":"speaking","file":"i","anchorMs":4800,"speech":true,"events":[]},
+    {"id":"speaker-cut","file":"i","anchorMs":12600,"speech":true,"events":[]},
+    {"id":"desk","file":"w","anchorMs":14300,"speech":true,"events":[]},
+    {"id":"mouse-and-keyboard","file":"w","anchorMs":33600,"speech":true,"events":[]},
+    {"id":"interview","file":"w","anchorMs":42000,"speech":true,"events":[]}
+  ]
+}

@@ -21,3 +21,6 @@ e2e-output/
 # Dialogue splitter model (166 MB): fetched at build time, never committed
 server/assets/models/htdemucs*.onnx
 uploads-resume/
+
+# Optional local visual analysis runtime
+.venv-vision/

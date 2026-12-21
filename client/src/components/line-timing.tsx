@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AudioLines, ChevronLeft, ChevronRight, Clapperboard, Crosshair } from "lucide-react";
 import { nearbyMoments, startsOnHit, type FilmMoments } from "@shared/moments";
+import { SceneCheck } from "./scene-check";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { readTime, showTime, type ClockView } from "@/lib/clock";
@@ -41,7 +42,9 @@ export function FitNote({ row, rows }: { row: TimedRow; rows: TimedRow[] }) {
 
 const UNDER_DIALOGUE_KEY = "narratecue.moments.underDialogue";
 
-export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, onOpenChange, moments }: {
+export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, onOpenChange, moments, seek, revision }: {
+  seek: (ms: number) => void;
+  revision: number;
   fileId: number;
   row: TimedRow;
   rows: TimedRow[];
@@ -227,6 +230,8 @@ export function LineTiming({ fileId, row, rows, clock, view, currentMs, open, on
               </div>
             )}
           </div>
+          <SceneCheck currentMs={currentMs} revision={revision} fileId={fileId}
+            row={row} seek={seek} useTimecode={useTc} show={show} />
           {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
           <p className="mt-2 text-xs text-gray-500" aria-live="polite">
             {locked

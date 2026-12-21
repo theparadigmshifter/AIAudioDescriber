@@ -1,0 +1,11 @@
+[
+  {"id":"a-frown","file":"a","anchorMs":83000,"events":[]},
+  {"id":"b-neutral","file":"b","anchorMs":69000,"events":[]},
+  {"id":"c-blink","file":"c","anchorMs":83000,"events":[]},
+  {"id":"d-cut","file":"d","anchorMs":42000,"events":[]},
+  {"id":"d-turn","file":"d","anchorMs":88000,"events":[]},
+  {"id":"d-lap","file":"d","anchorMs":154000,"events":[]},
+  {"id":"d-second-lift","file":"d","anchorMs":166200,"events":[["hand_up","frame",166200]]},
+  {"id":"d-third-lift","file":"d","anchorMs":303200,"events":[["hand_up","frame",303200]]},
+  {"id":"d-wheel","file":"d","anchorMs":340500,"events":[]}
+]

@@ -1,0 +1,60 @@
+{
+  "handoff": "narratecue-review-v1",
+  "task": "In the existing Zol10 umbrella app, add an optional read-only NarrateCue review preview using this synthetic example. First inspect the workbench, cue row, media stage and umbrella bridge. Make a small isolated change, disabled by default. Preserve the current local planning, editing, audio and export flows. Report tests and remaining gaps. Do not deploy, push, call providers, copy secrets or connect a live service.",
+  "scope": "Fixture preview only. No real media or service connection required. The existing NarrateCue server uses project-scoped sessions. A live version needs a separate authorized adapter with verified project and segment mapping.",
+  "interfaces": {
+    "scene": "POST /api/script/:fileId/segments/:segmentId/scene-check",
+    "movement": "POST /api/script/:fileId/segments/:segmentId/visual-check",
+    "sceneRequest": {},
+    "movementRequest": { "revision": "bbbbbbbbbbbbbbbbbbbbbbbb", "anchorMs": 7500 }
+  },
+  "preserveJobs": ["transcribe","draft_all","ad_track","ad_mix","auto","ai_review","moments","publish_pack","dialogue_stem"],
+  "scene": {
+    "schemaVersion": "1.1",
+    "projectRef": "aaaaaaaaaaaaaaaaaaaaaaaa",
+    "revision": "bbbbbbbbbbbbbbbbbbbbbbbb",
+    "segmentId": 7,
+    "timeBasis": "source-ms",
+    "durationMs": 20000,
+    "gap": { "startMs": 10000, "endMs": 14000 },
+    "scan": { "startMs": 6000, "endMs": 14000 },
+    "speechSource": "programme",
+    "events": [{"eventId":"frame-7500","kind":"picture_change","evidence":"uncertain","startMs":7500,"endMs":7750}],
+    "protected": [{"startMs":7000,"endMs":10000,"source":"script","reason":"speech"}]
+  },
+  "movement": {
+    "version": "visual-review-1",
+    "projectRef": "aaaaaaaaaaaaaaaaaaaaaaaa",
+    "revision": "bbbbbbbbbbbbbbbbbbbbbbbb",
+    "segmentId": 7,
+    "timeBasis": "source-ms",
+    "anchorMs": 7500,
+    "samplesMs": [7167,7333,7500,7667,7833,8000,8167],
+    "hints": [{"kind":"face_each_other","region":"pair","before":1,"after":5}],
+    "reviewRequired": true
+  },
+  "movementQc": {
+    "version": "visual-qc-1",
+    "checks": [{"kind":"face_each_other","region":"pair","before":1,"after":5,"earlier":true,"later":false}]
+  },
+  "objectQc": {
+    "version": "visual-qc-2",
+    "objects": [{"kind":"possible_handoff","before":0,"focus":3,"after":6,"gap":true}]
+  },
+  "expectedPreview": {
+    "evidenceScore": 2,
+    "text": "Two people turn toward each other.",
+    "beforeMs": 7333, "afterMs": 8000, "duringSpeech": true,
+    "possibleStartMs": 10000, "maxChars": 57
+  },
+  "acceptance": [
+    "Label this preview as synthetic. Show one review suggestion with separate Before, After and Possible start controls. Use keyboard-accessible controls and a mobile layout. Localize the wording. Simulate the playhead when the fixture has no media.",
+    "Before and after are zero-based sample indices. All times are integer milliseconds on the source timeline. The pause is an estimate for this fixture. In production the NarrateCue timing policy and measured take remain authoritative.",
+    "Require matching projectRef, revision, segmentId and requested anchor. Hide stale or unsupported results. Never infer intent, identity or eye contact. Never edit, synthesize, approve, deliver or bill from preview data.",
+    "For a second test, put movement in the report field of movementQc. Require an exact hint match by index, kind, region, before and after. Clear invalid results. Display Frame evidence as 1 point for verified image change plus one for each true earlier or later check, here 2 of 3. This measures support across frames. Keep review mandatory at every score. An original visual-review-1 response alone has no score. A future authorized client can request the envelope with X-NarrateCue-Visual-QC set to 1.",
+    "For the optional QC 2 example, combine objectQc with report from movement and checks from movementQc. Use X-NarrateCue-Visual-QC set to 2 only when authorized to use the live service later. Support older responses. Show the separate review question 'Check whether an object changes hands.' during speech. Offer Before, Key frame and After at 7167, 7667 and 8167 ms. Warn that tracking paused briefly when gap is true. A maximum of four object observations use strictly increasing before, focus and after indices spanning at least three index steps and at most 1800 ms each. Reject unknown kinds. The other kinds toward_mouth and away_from_mouth ask whether an object approaches or leaves the mouth. Never score, draft, infer drinking or confirm ownership from these observations.",
+    "A 503 on movement leaves scene timing available. A 409 requires a fresh scene. On 429 offer a manual retry. On 401, 403 or 404 clear protected data. Reject HTML even on HTTP 200. Do not fall back to a model.",
+    "Do not treat local_manifest or a dry run as a completed job. Test the feature off, mismatched references, invalid indices, reviewRequired=false, missing worker and access denial. Retain export gates and all existing jobs.",
+    "Run the receiving project's lint, focused tests and build where available. List changed files and remaining live integration steps. Switching off the preview must restore the previous experience."
+  ]
+}

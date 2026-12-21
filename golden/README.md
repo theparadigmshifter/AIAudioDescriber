@@ -4,6 +4,8 @@ Short clips with a trusted reference description. Every model or prompt
 change is scored against them before it ships, so quality is measured,
 not guessed.
 
+The [movement benchmark](vision/README.md) separately measures local visual suggestions against timed actions. It has its own cache and replay commands.
+
 ## What's here
 
 | Clip | Reference | Licence |

@@ -1,0 +1,6 @@
+[
+  {"file":"d","id":"first-driver-lower","anchorMs":68900,"events":[["away_from_mouth",68900]]},
+  {"file":"d","id":"green-bottle-cycle","anchorMs":378100,"events":[["toward_mouth",377100],["away_from_mouth",379200]]},
+  {"file":"d","id":"passenger-turn","anchorMs":211000,"events":[]},
+  {"file":"bottles","id":"similar-props-moving","anchorMs":10500,"events":[]}
+]

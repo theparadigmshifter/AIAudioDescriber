@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "projectRef": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "source": {
+      "type": "string",
+      "const": "local_narratecue"
+    },
+    "deliveryAuthorized": {
+      "type": "boolean",
+      "const": false
+    },
+    "timeBasis": {
+      "type": "string",
+      "const": "source-ms"
+    },
+    "lines": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "readyText": {
+      "type": "boolean"
+    },
+    "readyAudio": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "no_lines",
+              "not_approved",
+              "not_locked",
+              "take_missing",
+              "too_long",
+              "open_comments",
+              "runs_into_dialogue",
+              "starts_too_early",
+              "title_not_read",
+              "audio_dropout",
+              "audio_click",
+              "audio_clipping",
+              "audio_quiet",
+              "qc_pending"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "block",
+              "warn"
+            ]
+          },
+          "audioOnly": {
+            "type": "boolean"
+          },
+          "segmentId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startMs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "audioOnly",
+          "segmentId",
+          "startMs"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "projectRef",
+    "revision",
+    "schemaVersion",
+    "source",
+    "deliveryAuthorized",
+    "timeBasis",
+    "lines",
+    "readyText",
+    "readyAudio",
+    "items"
+  ],
+  "additionalProperties": false
+}

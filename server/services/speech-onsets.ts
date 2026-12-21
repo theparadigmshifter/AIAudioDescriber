@@ -34,22 +34,28 @@ const modelPath = () => process.env.VAD_MODEL_PATH || path.join(process.cwd(), "
 
 /** Turns per-window speech scores into the times speech starts. */
 export function onsetsFromScores(scores: number[], windowMs = (WINDOW * 1000) / SR): number[] {
-  const onsets: number[] = [];
+  return speechRanges(scores, windowMs).map(r => r.startMs);
+}
+
+/** Keep the last voiced frame and bridge brief pauses within a phrase. */
+export function speechRanges(scores: number[], windowMs = WINDOW * 1000 / SR) {
+  const ranges: { startMs: number; endMs: number }[] = [];
   let speaking = false;
   let quietMs = 0;
   scores.forEach((p, k) => {
     if (!speaking) {
-      if (p > ON_SCORE) { speaking = true; quietMs = 0; onsets.push(Math.round(k * windowMs)); }
+      if (p > ON_SCORE) { speaking = true; quietMs = 0; ranges.push({ startMs: Math.round(k * windowMs), endMs: Math.round((k + 1) * windowMs) }); }
       return;
     }
     if (p < QUIET_SCORE) {
       quietMs += windowMs;
       if (quietMs >= QUIET_MS) speaking = false;
     } else {
+      ranges[ranges.length - 1].endMs = Math.round((k + 1) * windowMs);
       quietMs = 0;
     }
   });
-  return onsets;
+  return ranges;
 }
 
 /** 16 kHz mono 16-bit sound from the start of a media file, streamed to onChunk. */
@@ -68,36 +74,47 @@ function decode(mediaPath: string, onChunk: (b: Buffer) => void, timeoutMs: numb
 
 async function withSpeechDetector(mediaPath: string, timeoutMs: number): Promise<number[] | null> {
   if (!fs.existsSync(modelPath())) return null;
+  const chunks: Buffer[] = [];
+  const ok = await decode(mediaPath, (b) => chunks.push(b), timeoutMs);
+  if (!ok && !chunks.length) return null;
+  const scores = await speechScores(chunks);
+  return scores && onsetsFromScores(scores);
+}
+
+/** Same Silero model and stateful windows for a short local cue inspection. */
+export async function speechScores(chunks: Buffer[]): Promise<number[] | null> {
+  if (!fs.existsSync(modelPath())) return null;
   let ort: typeof import("onnxruntime-node");
   try {
     ort = await import("onnxruntime-node");
   } catch {
     return null;
   }
-  const session = await ort.InferenceSession.create(modelPath());
-  const sr = new ort.Tensor("int64", BigInt64Array.from([BigInt(SR)]), []);
-  let state = new ort.Tensor("float32", new Float32Array(2 * 128), [2, 1, 128]);
-  const input = new Float32Array(CONTEXT + WINDOW);
-  const scores: number[] = [];
-  // Windows are scored one after another (each needs the state the last one left).
-  let pending: Buffer = Buffer.alloc(0);
-  const chunks: Buffer[] = [];
-  const ok = await decode(mediaPath, (b) => chunks.push(b), timeoutMs);
-  if (!ok && !chunks.length) return null;
-  for (const c of chunks) {
-    pending = pending.length ? Buffer.concat([pending, c]) : c;
-    let at = 0;
-    while (pending.length - at >= WINDOW * 2) {
-      input.copyWithin(0, WINDOW); // keep the last CONTEXT samples
-      for (let i = 0; i < WINDOW; i++) input[CONTEXT + i] = pending.readInt16LE(at + i * 2) / 32768;
-      at += WINDOW * 2;
-      const out = await session.run({ input: new ort.Tensor("float32", input.slice(), [1, CONTEXT + WINDOW]), state, sr });
-      scores.push((out.output.data as Float32Array)[0]);
-      state = out.stateN as typeof state;
+  const session = await ort.InferenceSession.create(modelPath(), { intraOpNumThreads: 1 });
+  try {
+    const sr = new ort.Tensor("int64", BigInt64Array.from([BigInt(SR)]), []);
+    let state = new ort.Tensor("float32", new Float32Array(2 * 128), [2, 1, 128]);
+    const input = new Float32Array(CONTEXT + WINDOW);
+    const scores: number[] = [];
+    // Windows are scored one after another (each needs the state the last one left).
+    let pending: Buffer = Buffer.alloc(0);
+    for (const c of chunks) {
+      pending = pending.length ? Buffer.concat([pending, c]) : c;
+      let at = 0;
+      while (pending.length - at >= WINDOW * 2) {
+        input.copyWithin(0, WINDOW); // keep the last CONTEXT samples
+        for (let i = 0; i < WINDOW; i++) input[CONTEXT + i] = pending.readInt16LE(at + i * 2) / 32768;
+        at += WINDOW * 2;
+        const out = await session.run({ input: new ort.Tensor("float32", input.slice(), [1, CONTEXT + WINDOW]), state, sr });
+        scores.push((out.output.data as Float32Array)[0]);
+        state = out.stateN as typeof state;
+      }
+      pending = pending.subarray(at);
     }
-    pending = pending.subarray(at);
+    return scores;
+  } finally {
+    await session.release();
   }
-  return onsetsFromScores(scores);
 }
 
 /** ffmpeg's silence finder on the speech band: where sound rises out of quiet. */

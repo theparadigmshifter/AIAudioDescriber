@@ -1,0 +1,181 @@
+{
+  "product": "NarrateCue",
+  "baseline": "a88cb92",
+  "date": "2026-12-19",
+  "mode": "local_development",
+  "defaults": {
+    "network": false,
+    "providerBudgetUsd": 0,
+    "push": false,
+    "deploy": false,
+    "sendMessages": false,
+    "editSiblingApps": false,
+    "maxRepairAttempts": 2
+  },
+  "tickets": [
+    {
+      "id": "NC01", "week": 1, "lane": "media", "status": "done", "depends": [],
+      "evidence": "sprint-01.md#mix",
+      "task": "Isolate variable duration loss before changing any render code.",
+      "focus": ["server/__tests__/mix.test.ts", "server/__tests__/described-audio.test.ts", "server/__tests__/publish-pack.test.ts"],
+      "accept": "Report the first short intermediate, track sample counts and final audible marker over ten clean runs per runtime. Separate the intermittent short and 404/409 cases from the audio failure."
+    },
+    {
+      "id": "NC02", "week": 1, "lane": "integration", "status": "done", "depends": [],
+      "evidence": "sprint-01.md#zol10",
+      "task": "Freeze all nine job names and existing umbrella behavior as synthetic v1 fixtures.",
+      "focus": ["shared/jobs.ts", "server/services/job-handlers.ts", "server/routes/jobs.ts"],
+      "accept": "Detect missing or renamed jobs, HTML health success, fake remote completion, unsupported voices, drift at 1200 ms and wrong output types. Stub every transport."
+    },
+    {
+      "id": "NC03", "week": 1, "lane": "accessibility", "status": "done", "depends": [],
+      "evidence": "sprint-01.md#keyboard",
+      "task": "Record baseline keyboard and review tasks in the existing synthetic browser flow.",
+      "focus": ["e2e/auto-flow.cjs", "client/src/components/final-export-dialog.tsx", "docs/testing/blind-tester-invitation.md"],
+      "accept": "Capture task completion, focus order, announced status and blocker list from ingest to Final in each supported UI locale. Identify which checks require real listeners."
+    },
+    {
+      "id": "NC04", "week": 2, "lane": "media", "status": "done", "depends": ["NC01"],
+      "evidence": "sprint-01.md#mix",
+      "task": "Fix or explicitly constrain unsupported render paths and prevent short Finals.",
+      "focus": ["server/services/mix.ts", "server/services/described-audio.ts", "server/services/publish-pack.ts"],
+      "accept": "Ten clean runs on each supported runtime meet duration and end-marker gates. Incompatible runtimes fail visibly. Current and missing downloads return consistent responses. No relaxed assertions."
+    },
+    {
+      "id": "NC05", "week": 2, "lane": "reliability", "status": "in_progress", "depends": ["NC02"],
+      "evidence": "sprint-01.md#ledger",
+      "task": "Diagnose time-zone accounting and check job recovery and isolation.",
+      "focus": ["server/db-storage.ts", "server/services/ai-guard.ts", "server/__tests__/db-storage.test.ts", "server/services/jobs.ts"],
+      "accept": "Same UTC-day ledger result in UTC and America/New_York around midnight and project deletion. Interruption and retries cannot duplicate paid work. Document migration risks before any schema change."
+    },
+    {
+      "id": "NC06", "week": 3, "lane": "integration", "status": "done", "depends": ["NC02"],
+      "paidActionDepends": ["NC05"],
+      "evidence": "zol10-api.md",
+      "scope": "Local producer and reference reader only. NC05 remains open for paid actions. No live consumer or writes.",
+      "task": "Build a local read-only Final summary contract with synthetic projects and disabled remote writes.",
+      "focus": ["server/routes/zol10.ts", "contracts/narratecue/v1/final-summary.ts", "server/services/final-check.ts", "server/__tests__/zol10-bridge.test.ts"],
+      "accept": "Scoped project access, wrong tenant, denied credentials, stale revisions, optional capability and local-only fallback pass against both sides' fixtures. No secrets in the browser."
+    },
+    {
+      "id": "NC07", "week": 3, "lane": "accessibility", "status": "planned", "depends": ["NC03"],
+      "task": "Make review, A/B listening and correction usable without a waveform or mouse.",
+      "focus": ["client/src/components/line-review.tsx", "client/src/components/final-export-dialog.tsx", "client/src/i18n/locales/es.json"],
+      "accept": "Keyboard-only review, error recovery, comment, unlock and Final flow passes. Async work preserves focus and reports progress. Human validation remains NC12."
+    },
+    {
+      "id": "NC08", "week": 4, "lane": "delivery", "status": "planned", "depends": ["NC04", "NC06"],
+      "task": "Produce a revision-specific delivery report and invalidate obsolete exports.",
+      "focus": ["server/services/final-check.ts", "server/routes/voice.ts", "server/services/vo-package.ts", "server/services/publish-pack.ts"],
+      "accept": "A report identifies cut, script, take, review, time basis, QC, file hashes and unresolved warnings. Altering an input prevents stale Final retrieval. A warning remains distinct from a block."
+    },
+    {
+      "id": "NC09", "week": 5, "lane": "evaluation", "status": "planned", "depends": ["NC03", "NC04"],
+      "task": "Build a cleared evaluation inventory and local scoring report for drafts and accepted masters.",
+      "focus": ["golden/README.md", "golden/manifest.json", "scripts/golden-eval.ts"],
+      "accept": "Six clip classes include essential events, forbidden reveals, important sounds and known silent intervals. Missing drafts count. A synthetic run reports human effort, cost and failures without using a provider."
+    },
+    {
+      "id": "NC10", "week": 6, "lane": "delivery", "status": "planned", "depends": ["NC07", "NC08"],
+      "task": "Handle a corrected name and changed cut without losing unaffected approvals.",
+      "focus": ["shared/retime.ts", "shared/frames.ts", "server/services/script-store.ts", "server/services/take-audio.ts"],
+      "accept": "A reviewer confirms proposed mappings. Changed or uncertain lines require review, locked originals survive and unchanged takes are reused only when proven safe. Re-import the outputs in a second tool."
+    },
+    {
+      "id": "NC11", "week": 7, "lane": "assurance", "status": "planned", "depends": ["NC05", "NC08", "NC21"],
+      "task": "Rehearse the pilot with isolated projects, deletions, interrupted uploads, restore and support.",
+      "focus": ["server/services/malware-scan.ts", "shared/media-retention.ts", "server/auth/project-access.ts", "server/routes/review.ts"],
+      "accept": "Replay deterministic QC and demonstrate access denial and recovery. Document who can approve, data recipients, retention, deletion and unavailable scan behavior. Owner reviews policy before external media."
+    },
+    {
+      "id": "NC12", "week": 8, "lane": "human", "status": "decision", "depends": ["NC09", "NC10", "NC11"],
+      "task": "Run authorized paid listener review and matched revision benchmark on cleared content.",
+      "focus": ["docs/testing/blind-tester-invitation.md", "docs/market-ready/competition.md"],
+      "accept": "Record anonymized task completion, comprehension, critical errors, human minutes and delivery acceptance. Resolve severe problems and repeat failed scenarios before a customer pilot."
+    },
+    {
+      "id": "NC13", "week": 9, "lane": "commercial", "status": "decision", "depends": ["NC12"],
+      "task": "With approval, run two scoped studio pilots and record actual contribution.",
+      "focus": ["docs/market-ready/README.md"],
+      "accept": "Two accepted jobs, target performance and cost results, one repeat paid commitment, no critical unresolved listener or privacy issues. Otherwise repeat the failed gate."
+    },
+    {
+      "id": "NC14", "week": 12, "lane": "release", "status": "decision", "depends": ["NC13"],
+      "task": "Choose a controlled release or hold and prepare the approved change packet.",
+      "focus": ["docs/market-ready/handoff.md", ".github/workflows/ci.yml"],
+      "accept": "Owner signs off on scope, price, support, security and deployment. Demonstrate rollback, consumer fixture replay and current release checks. Publication remains separate."
+    },
+    {
+      "id": "NC15", "week": 5, "lane": "optional", "status": "decision", "depends": ["NC09", "NC19"],
+      "task": "Only with an approved budget and cleared inputs, check provider capabilities, then compare Gemini window with the incumbent using the same event labels and approved media boundaries.",
+      "focus": ["golden/README.md", "server/config/ai-models.ts", "server/services/describers/gemini-video.ts"],
+      "accept": "Show measured benefit on held-out clips under the specified cost and quality gates. Keep existing routing if results are inconclusive. Independent of launch."
+    },
+    {
+      "id": "NC16", "week": 8, "lane": "optional", "status": "decision", "depends": ["NC06", "NC08", "NC11"],
+      "task": "After approval, pair the receiving app with the adapter and exercise a single draft write in a sandbox.",
+      "focus": ["server/routes/jobs.ts", "server/services/jobs.ts", "docs/market-ready/handoff.md"],
+      "accept": "Prove a real job ID, idempotency, permission denial, cancellation, rollback and no silent fallback. No push or real user data. Required before promising remote execution."
+    },
+    {
+      "id": "NC17", "week": 2, "lane": "contracts", "status": "in_progress", "depends": ["NC02"],
+      "evidence": "scene-check.md#integration",
+      "progress": "Versions 1.0 and 1.1 have separate readers and a common fit check. External time-base replay is pending.",
+      "task": "Define typed visual events, narration windows, protected intervals, cue evidence and versioned QC results.",
+      "focus": ["shared/rules/core.ts", "shared/rules/adapters.ts", "shared/jobs.ts", "docs/market-ready/vision-qc.md"],
+      "accept": "Round-trip synthetic split timestamps and time bases, validate source IDs and revisions, omit private data, preserve older report readers and nine job kinds."
+    },
+    {
+      "id": "NC18", "week": 3, "lane": "sound", "status": "in_progress", "depends": ["NC17"],
+      "evidence": "scene-check.md#synthetic-replay",
+      "progress": "Live local inspection combines saved dialogue, detected speech, optional stem, sound tails and saved takes. Word-level alignment and lyrics remain open.",
+      "task": "Combine word timing, dialogue onset, drift, stems and protected sounds into continuous candidate slots.",
+      "focus": ["server/services/transcription.ts", "server/services/speech-onsets.ts", "server/services/moments.ts", "shared/timing.ts"],
+      "accept": "The key-and-chime example yields 2900 ms and 43 characters. Test quiet sounds, lyrics, boundary uncertainty, no legal slot, fragmented gaps and an exact fit. Never double-count the buffer."
+    },
+    {
+      "id": "NC19", "week": 3, "lane": "vision", "status": "in_progress", "depends": ["NC17"],
+      "evidence": "acquisition.md#next-decision",
+      "progress": "Sprint 13 recovered 8/8 on the former challenge set. Two new timing variations matched 7/8 with one extra and 4/7 with none. A separate webcam clip matched 0/2. Seven external control windows had no extras. Check release evidence, fragmented tracks, worker load and window boundaries. Validate the frozen approach on independent positive recordings with new performers, real exchanges and natural dialogue. Eye movement, OCR and listener evaluation remain open. Human review remains mandatory.",
+      "task": "Compare current cut-aware frames, 2 and 4 fps windows and adaptive high-resolution bursts on a local labeled fixture set.",
+      "focus": ["golden/vision/labels.json", "golden/vision/turns.json", "golden/vision/gestures.json", "golden/vision/holdout.json", "golden/vision/objects.json", "golden/vision/detector.json", "golden/vision/temporal.json", "server/services/prop-burst.ts", "scripts/validate-props.mjs", "scripts/benchmark-detector.mjs", "scripts/benchmark-occlusion.mjs", "server/vision/acquisition.py", "server/vision/test_acquisition.py", "server/vision/person_props.py", "server/vision/vessel_review.py", "scripts/benchmark-objects.mjs", "server/vision/object_motion.py", "scripts/benchmark-vision.mjs", "server/test-support/vision-score.ts", "server/services/visual-review.ts", "server/vision/observe.py", "shared/visual-review.ts", "server/services/frames.ts", "server/services/moments.ts", "golden/manifest.json"],
+      "accept": "Retain under-dialogue events and source timestamps. Measure recall, false claims, latency and processing load for eye movement, object transfer, moving camera, occlusion, fast cuts, OCR and negative examples. Use local or recorded synthetic observations."
+    },
+    {
+      "id": "NC20", "week": 4, "lane": "editorial", "status": "planned", "depends": ["NC18", "NC19"],
+      "task": "Prototype continuity, evidence-backed writing, scheduling and independent critique with local test doubles.",
+      "focus": ["server/services/gap-describer.ts", "server/services/ai-review.ts", "shared/characters.ts", "shared/timing.ts"],
+      "accept": "Catch wrong actor, invented intent, name before reveal, wrong recipient and redundant narration. Allow intentional silence. Preserve current prompts as baseline and never mutate authored lines."
+    },
+    {
+      "id": "NC21", "week": 4, "lane": "quality", "status": "planned", "depends": ["NC04", "NC06", "NC17"],
+      "task": "Add profile-based AD quality reports, timecoded playback, local batch inspection and copy-only technical repairs.",
+      "focus": ["shared/rules/profiles.ts", "shared/rules/adapters.ts", "shared/audio-qc.ts", "client/src/components/final-export-dialog.tsx", "server/services/final-check.ts"],
+      "accept": "Inject faults in source, narrative, placement, voice, mix and delivery. Each has evidence and a reason. Review keyboard playback, affected-stage rechecks, undo and JSON export. Verify old Final warnings and blocks retain their meaning."
+    },
+    {
+      "id": "NC22", "week": 6, "lane": "automation", "status": "planned", "depends": ["NC08", "NC09", "NC20", "NC21"],
+      "task": "Orchestrate analysis, writing, critique, voice and QC inside the existing Auto workflow behind a disabled flag.",
+      "focus": ["server/services/job-handlers.ts", "server/services/ai-guard.ts", "server/routes/review.ts", "docs/market-ready/qc-cases.json"],
+      "accept": "Replay every decision fixture against a future policy evaluator. Test cancel, resume, stale revision, missing scores, no spend, bounded repairs, independent checks and mixed cue outcomes. Pilot runs remain DRAFT and cannot grant approval."
+    },
+    {
+      "id": "NC23", "week": 8, "lane": "evaluation", "status": "planned", "depends": ["NC11", "NC22"],
+      "task": "Run shadow decisions on rights-cleared local benchmarks. Compare full review to exception review without affecting delivery.",
+      "focus": ["golden/README.md", "scripts/golden-eval.ts", "docs/market-ready/vision-qc.md"],
+      "accept": "Record coverage, critical escapes, unnecessary referrals, disagreement, missing outputs, time and cost by profile. Label mock results as synthetic. Require independent real listener evidence before promotion."
+    },
+    {
+      "id": "NC24", "week": 10, "lane": "learning", "status": "decision", "depends": ["NC12", "NC23"],
+      "task": "After approval of rights and data policy, compare an offline feedback ranker and confidence calibrator with fixed rules.",
+      "focus": ["server/services/line-score.ts", "shared/line-review.ts", "golden/README.md", "docs/market-ready/vision-qc.md"],
+      "accept": "Exclude client media, unconsented edits and automatic approvals. Demonstrate title-separated holdout, provenance, revocation, per-profile evaluation, version pinning and rollback before any proposed promotion."
+    },
+    {
+      "id": "NC25", "week": 13, "lane": "delegated-delivery", "status": "decision", "depends": ["NC12", "NC14", "NC23"],
+      "task": "Post-pilot decision on explicit delegated private Finals for validated profiles. Keep manual sign-off for all other projects.",
+      "focus": ["server/auth/project-access.ts", "server/services/final-check.ts", "server/routes/voice.ts", "docs/market-ready/qc-cases.json"],
+      "accept": "Require owner-approved policy, independently validated error and coverage bounds, audit sampling, revocation, new server authorization and a tested kill switch. Never forge human approval. No automatic external publishing."
+    }
+  ]
+}

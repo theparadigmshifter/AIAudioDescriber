@@ -1,0 +1,15 @@
+{
+  "projectRef": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "schemaVersion": "1.0",
+  "source": "local_narratecue",
+  "deliveryAuthorized": false,
+  "timeBasis": "source-ms",
+  "lines": 1,
+  "readyText": true,
+  "readyAudio": false,
+  "items": [
+    { "code": "not_locked", "severity": "block", "audioOnly": true, "segmentId": 1, "startMs": 1200 },
+    { "code": "title_not_read", "severity": "warn", "audioOnly": false, "segmentId": null, "startMs": null }
+  ]
+}

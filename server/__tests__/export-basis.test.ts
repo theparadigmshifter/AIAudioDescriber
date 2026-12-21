@@ -21,6 +21,7 @@ function zipText(buf: Buffer): string {
 const row = (p: Partial<ScriptSegment>): ScriptSegment => ({
   id: 1, fileId: 1, type: "ad", startMs: 2000, endMs: 4500, originalText: "", emotion: "neutral", speaker: null,
   confidence: null, thumbnail: null, description: "A door opens.", voice: null, order: 0, reviewStatus: "draft",
+  aiScore: null, aiReasons: null, aiReviewedText: null, aiReviewedAt: null,
   lockedTakeId: null, statusBy: null, statusAt: null, createdAt: new Date(), updatedAt: new Date(), ...p,
 });
 const rows = [row({}), row({ id: 2, type: "dialog", startMs: 5000, endMs: 6000, originalText: "Hello.", speaker: "ANA", description: "", order: 1 })];

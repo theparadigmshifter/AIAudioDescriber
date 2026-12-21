@@ -17,7 +17,14 @@ const path = require("path");
 const { chromium } = require("playwright");
 
 const ROOT = path.join(__dirname, "..");
-const OUT = path.join(ROOT, "e2e-output");
+const keyboard = process.argv.includes("--keyboard");
+const language = process.env.E2E_LANGUAGE || "en";
+if (keyboard && !["en", "es"].includes(language)) throw new Error("Unsupported E2E_LANGUAGE");
+const pair = keyboard && process.env.E2E_VISION === "pair";
+const brows = keyboard && process.env.E2E_VISION === "brows";
+const detector = keyboard && process.env.E2E_VISION === "detector";
+const objects = detector || (keyboard && process.env.E2E_VISION === "objects");
+const OUT = path.join(ROOT, "e2e-output", keyboard ? `${detector ? "detector" : objects ? "objects" : brows ? "brows" : pair ? "pair" : "keyboard"}-${language}` : "");
 const PORT = Number(process.env.E2E_PORT || 5079);
 const AI_PORT = PORT + 100;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -67,6 +74,7 @@ function startApp(clipsDir) {
     TTS_ENGINE: "silent", AIAD_OWNER_USERNAME: "studio-owner", AIAD_OWNER_PASSWORD: PASSWORD,
     DEMO_CLIPS_DIR: clipsDir, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost",
   });
+  if (detector) env.NARRATECUE_OBJECT_DETECTOR = "yolox-tiny";
   const app = spawn(process.execPath, [path.join(ROOT, "node_modules/tsx/dist/cli.mjs"), "server/index.ts"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   const logFile = fs.createWriteStream(path.join(OUT, "server.log"));
   app.stdout.pipe(logFile); app.stderr.pipe(logFile);
@@ -81,28 +89,58 @@ async function run() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   const clipsDir = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-clips-"));
-  log("making demo clips"); makeClips(clipsDir);
+  if (!keyboard) { log("making demo clips"); makeClips(clipsDir); }
   const ai = fakeAi();
   log("starting the app"); const app = await startApp(clipsDir);
-  const browser = await chromium.launch();
+  let browser;
   const shot = (p, name) => p.screenshot({ path: path.join(OUT, name) });
   // Close-ups of new features for the "What's new" deck (never fail the check).
   const feature = async (loc, name) => { try { await loc.first().scrollIntoViewIfNeeded(); await loc.first().screenshot({ path: path.join(OUT, "feature-" + name) }); } catch (e) { log("no close-up", name, e.message); } };
   let page;
   try {
+    browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM_PATH || undefined });
     page = await (await browser.newContext({ viewport: { width: 1400, height: 950 }, deviceScaleFactor: 2 })).newPage();
     page.on("pageerror", (e) => log("page error:", e.message));
-    await page.goto(BASE + "/");
+    await page.goto(BASE + (keyboard ? "/?lang=" + language : "/"));
     await page.fill("input[type=password]", PASSWORD);
     await page.locator("input").first().fill("studio-owner");
     await Promise.all([page.waitForResponse((r) => r.url().includes("/api/auth/login")), page.keyboard.press("Enter")]);
 
     log("one drop: video + WebVTT captions + a PDF");
-    const dropDir = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-drop-"));
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+    const dropDir = clipsDir;
+    const fixture = keyboard && process.env.E2E_VISION === "1"
+      ? "nullsrc=s=1220x180:r=24:d=20,geq=lum='mod(floor(X/10)*floor(Y/10)*19,210)+20':cb='128':cr='128',crop=320:180:'t*44':0"
+      : "testsrc=size=320x180:rate=24";
+    // Optional local interaction check. Intel IoT DevKit sample videos, CC BY 4.0.
+    // Mask the lead-in through 7s so the first selectable cut precedes the paired turn.
+    const input = ["-f", "lavfi", "-i", fixture];
+    if (pair || brows || objects) {
+      const [name, sha] = require("../golden/vision/labels.json").files[objects ? "d" : "c"];
+      const source = path.join(ROOT, "golden/.cache/vision", name);
+      if (require("node:crypto").createHash("sha256").update(fs.readFileSync(source)).digest("hex") !== sha)
+        throw new Error("Unexpected visual review sample");
+      input.splice(0, input.length, "-ss", objects ? "58.5" : brows ? "64" : "115", "-i", source);
+    }
+    const mask = pair || brows || objects ? "lt(t,7)" : "lt(mod(t,2),1)";
+    // Stress fixture only. Overlay separate recorded speech for the local timing check.
+    let sound = ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"];
+    if (detector) {
+      const [name, sha] = require("../golden/vision/detector.json").files.i;
+      const source = path.join(ROOT, "golden/.cache/vision", name);
+      if (require("node:crypto").createHash("sha256").update(fs.readFileSync(source)).digest("hex") !== sha)
+        throw new Error("Unexpected speech sample");
+      sound = ["-i", source];
+    }
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...input, ...sound,
+      ...(pair || brows || objects ? ["-map", "0:v:0", "-map", "1:a:0"] : []),
+      ...(keyboard ? ["-vf", `${objects ? "scale=720:406," : ""}drawbox=color=white:t=fill:enable='${mask}'`] : []),
       "-t", "20", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(dropDir, "drop-test.mp4")]);
     fs.writeFileSync(path.join(dropDir, "drop-test.vtt"), "WEBVTT\n\n00:01.000 --> 00:03.000\n<v Ana>Are you coming?\n\n00:08.000 --> 00:10.000\n<v Ben>In a minute.\n\n00:14.000 --> 00:16.000\n<v Ana>We're late.\n");
     fs.writeFileSync(path.join(dropDir, "drop-test notes.pdf"), "%PDF-1.4 notes");
+    if (keyboard) {
+      const files = ["drop-test.mp4", "drop-test.vtt"].map(n => path.join(dropDir, n));
+      return await require("./keyboard-review.cjs")(page, files, OUT, language);
+    }
     const takeAudioCalls = [], listenCalls = [];
     page.on("request", (r) => {
       if (/\/takes\/\d+\/audio$/.test(r.url())) takeAudioCalls.push(r.url());
@@ -333,7 +371,7 @@ async function run() {
     {
       const before = await page.locator("[data-segment-id]").count();
       await page.getByTestId("insert-line-button").first().click({ force: true });
-      const box = page.locator("[data-segment-id] textarea");
+      const box = page.locator("textarea");
       const grew = () => page.waitForFunction((n) => document.querySelectorAll("[data-segment-id]").length > n, before, { timeout: 20_000 });
       await Promise.race([grew(), page.getByTestId("insert-line-no-room").first().waitFor({ timeout: 20_000 })]);
       if (await page.getByTestId("insert-line-no-room").count()) {
@@ -607,7 +645,7 @@ async function run() {
     if (page) await shot(page, "failed.png").catch(() => {});
     throw e;
   } finally {
-    await browser.close();
+    await browser?.close();
     try { process.kill(-app.pid, "SIGKILL"); } catch { app.kill("SIGKILL"); } // tsx starts a child: stop the whole group
     ai.close();
     fs.rmSync(clipsDir, { recursive: true, force: true });

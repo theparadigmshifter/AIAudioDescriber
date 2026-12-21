@@ -4,6 +4,34 @@ Dec 4, 2026. Builds on `docs/migration-brief.md`. The brief's phase order stands
 this document adds what the code review and a survey of current AI audio
 description (AD) technology turned up, and slots it into that order.
 
+## Local release preparation · 21 December 2026
+
+The [release plan](market-ready/zol10-release.md) explains how to verify a specific NarrateCue commit, review future interface changes and roll back. The [Antigravity handoff](market-ready/antigravity.md) covers a synthetic read-only preview in the existing Zol10 workbench. Production deployment and consumer adoption remain separate decisions.
+
+## Local market readiness update · 19 December 2026
+
+[Sprint 13 object review](market-ready/acquisition.md) recovered all five actions missed on the Sprint 12 challenges. Separate timing probes still missed handoffs and a full tilt. A new webcam example exposed two more misses near window boundaries. Prioritize continuity through release and independently labeled recordings before enabling automated use. The [AI Studio handoff](market-ready/ai-studio.md) keeps the existing Zol10 QC 2 response.
+
+[Sprint 12 temporal review](market-ready/temporal-review.md) adds a two-frame check on either side of an uncertain object detection. It recovered the earlier-playhead withdrawal. The [local validation command](../golden/vision/README.md#testing-additional-recordings) keeps new labeled samples separate from development results. Keep automatic writing gated pending independent evidence.
+
+[Sprint 11 adaptive review](market-ready/adaptive-review.md) rechecks the hand or tilted vessel when an approach lacks a corresponding withdrawal. The editor still requires a person to verify the evidence. NC19 remains open for independent validation. The [AI Studio handoff](market-ready/ai-studio.md) keeps the existing QC 2 response.
+
+[Sprint 10 person and prop review](market-ready/person-props.md) adds a local second look at small objects when a detector loses a hand or a vessel. Keep the worker optional and use the existing three jumps to verify every result. NC19 stays open pending independent footage and listener review.
+
+[Sprint 9 detector comparison](market-ready/detector.md) adds an optional CPU detector behind a local setting. The additional observations recovered earlier misses. Four new misses keep object review out of automated writing. Sprint 10 investigated the four misses.
+
+[Sprint 8 object review](market-ready/object-review.md) adds local checks for possible handoffs and movement near the mouth. The editor offers three frame jumps and flags tracking gaps. Missed actions on additional clips keep NC19 open. A broader evaluation with independently labeled footage comes before automated use.
+
+[Sprint 7 movement QC](market-ready/movement-qc.md) adds separate brow checks for two people, side-view hand tracking and a frame evidence score. The original hand model missed the three labeled movements involving a bottle.
+
+The [local Zol10 API](market-ready/zol10-api.md) now shares a read-only Final review with a versioned reader. The [AI Studio preview](market-ready/ai-studio.md) includes synthetic readiness results. No live connection or export permission is enabled.
+
+The optional [local movement review](market-ready/visual-review.md) adds before-and-after evidence for gestures, facial movement, two people turning toward each other and changes in the view. Editors can preview a possible pause for each suggestion. The [first movement benchmark](market-ready/movement-benchmark.md) found missed turns and redundant suggestions in a two-person shot. [Selective turn analysis](market-ready/turn-refinement.md) now recovers the paired turn and preserves the editor's source times. Human review remains required for all movement suggestions.
+
+The [scene and dialogue check](market-ready/scene-check.md) connects the timing prototype to actual picture changes, captured speech, dialogue rows, sound rises and saved takes. Open a description line's timing controls to run the check. The tool offers possible pauses and leaves editorial decisions to the reviewer.
+
+The [first local sprint](market-ready/sprint-01.md) records fixes, regression checks and open work. The [pilot roadmap](market-ready/README.md) and [25-ticket queue](market-ready/backlog.json) prioritize the next work against Update 100. The [advanced vision and AD quality plan](market-ready/vision-qc.md) adds event-based writing, independent review, protected sounds, measured voice fit, timecoded QC, user thresholds and a separate feedback training proposal. The [Zol10 handoff](market-ready/handoff.md) preserves the existing job contracts. Current approval, privacy and delivery decisions remain in effect. Unattended Final delivery is a later decision.
+
 ## Decisions on record
 
 | Decision | Value | Decided |

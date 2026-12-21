@@ -21,3 +21,13 @@ test("a video with no length gets one measured (Library: no more \"Duration: Unk
   for (let i = 0; i < 50 && !(((await storage.getFile(f.id))!.metadata as any)?.duration); i++) await new Promise((r) => setTimeout(r, 100));
   expect(((await storage.getFile(f.id))!.metadata as any).duration).toBeCloseTo(2.5, 1);
 }, 20_000);
+
+test("local project keys never go to the signed URL resolver", async () => {
+  const project = await storage.createFile({
+    filename: "absent.mp4", originalName: "absent.mp4", fileName: "absent.mp4",
+    size: 1, mimeType: "video/mp4", s3Key: "local/absent.mp4", status: "transcribed",
+  });
+  const sign = jest.fn(async () => "");
+  fillMissingDurations(storage, [project], sign);
+  expect(sign).not.toHaveBeenCalled();
+});

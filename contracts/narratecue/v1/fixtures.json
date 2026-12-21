@@ -1,0 +1,20 @@
+{
+  "jobKinds": ["transcribe","draft_all","ad_track","ad_mix","auto","ai_review","moments","publish_pack","dialogue_stem"],
+  "approvalRequiredForPlanning": ["ad_mix","publish_pack"],
+  "umbrellaVoices": ["Charon","Zephyr","Kore","Puck"],
+  "gap": {"ms":1200,"text":"She turns.","editorUsable":true,"promoUsable":false,"editorMaxChars":15},
+  "localPlan": {"ok":true,"source":"local_manifest","brand":"narratecue","jobKind":"ad_mix","mode":"staged_ready","exportLocked":false},
+  "localVideo": {"ok":true,"source":"local_manifest","status":"dry_run_manifest_ready"},
+  "outputs": {
+    "ad_mix": ["/script/:fileId/described-audio.:format(wav|mp3)"],
+    "publish_pack": ["/script/:fileId/publish-pack/:part(film|podcast|short-1|short-2|short-3)"]
+  },
+  "healthCases": [
+    {"status":200,"body":"<html>Application</html>","compatible":false},
+    {"status":200,"body":{"ok":true,"service":"other","schemaVersion":"1.0","capabilities":["final-summary"]},"compatible":false},
+    {"status":200,"body":{"ok":true,"service":"narratecue","schemaVersion":"2.0","capabilities":["final-summary"]},"compatible":false},
+    {"status":200,"body":{"ok":true,"service":"narratecue","schemaVersion":"1.0","capabilities":[]},"compatible":false},
+    {"status":503,"body":{"ok":true,"service":"narratecue","schemaVersion":"1.0","capabilities":["final-summary"]},"compatible":false},
+    {"status":200,"body":{"ok":true,"service":"narratecue","schemaVersion":"1.0","capabilities":["final-summary"]},"compatible":true}
+  ]
+}
