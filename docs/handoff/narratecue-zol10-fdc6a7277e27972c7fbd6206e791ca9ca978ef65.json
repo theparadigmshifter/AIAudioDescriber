@@ -1,0 +1,489 @@
+{
+  "format": "narratecue-zol10-1",
+  "repository": "theparadigmshifter/AIAudioDescriber",
+  "commit": "fdc6a7277e27972c7fbd6206e791ca9ca978ef65",
+  "versions": {
+    "scene": "1.1",
+    "movement": "visual-review-1",
+    "qc1": "visual-qc-1",
+    "qc2": "visual-qc-2",
+    "final": "1.0",
+    "timing": "1.0"
+  },
+  "surfaces": {
+    "review": "e7ef332cb732d6f273808eeacce1c1743bfbb97e31f79353d0c3546a74683db6",
+    "final": "073cbc1ec9e588ddbc5e87e881c73f73e8f41cbc73054ad9400a8ac8448b0dee",
+    "planning": "dd7b0e5a0769392db63cb83a582f01466ff2744b2acca189aace662a8431d622",
+    "audio": "f04500e356d1260652de07fdd2008460a67f58d04e5f0400bece7ac344658943"
+  },
+  "examples": {
+    "scene": {
+      "schemaVersion": "1.1",
+      "projectRef": "aaaaaaaaaaaaaaaaaaaaaaaa",
+      "revision": "bbbbbbbbbbbbbbbbbbbbbbbb",
+      "segmentId": 7,
+      "timeBasis": "source-ms",
+      "durationMs": 20000,
+      "gap": {
+        "startMs": 10000,
+        "endMs": 14000
+      },
+      "scan": {
+        "startMs": 6000,
+        "endMs": 14000
+      },
+      "speechSource": "programme",
+      "events": [
+        {
+          "eventId": "frame-7500",
+          "kind": "picture_change",
+          "evidence": "uncertain",
+          "startMs": 7500,
+          "endMs": 7750
+        }
+      ],
+      "protected": [
+        {
+          "startMs": 7000,
+          "endMs": 10000,
+          "source": "script",
+          "reason": "speech"
+        }
+      ]
+    },
+    "movement": {
+      "version": "visual-review-1",
+      "projectRef": "aaaaaaaaaaaaaaaaaaaaaaaa",
+      "revision": "bbbbbbbbbbbbbbbbbbbbbbbb",
+      "segmentId": 7,
+      "timeBasis": "source-ms",
+      "anchorMs": 7500,
+      "samplesMs": [
+        7167,
+        7333,
+        7500,
+        7667,
+        7833,
+        8000,
+        8167
+      ],
+      "hints": [
+        {
+          "kind": "face_each_other",
+          "region": "pair",
+          "before": 1,
+          "after": 5
+        }
+      ],
+      "reviewRequired": true
+    },
+    "qc1": {
+      "version": "visual-qc-1",
+      "checks": [
+        {
+          "kind": "face_each_other",
+          "region": "pair",
+          "before": 1,
+          "after": 5,
+          "earlier": true,
+          "later": false
+        }
+      ],
+      "report": {
+        "version": "visual-review-1",
+        "projectRef": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "revision": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "segmentId": 7,
+        "timeBasis": "source-ms",
+        "anchorMs": 7500,
+        "samplesMs": [
+          7167,
+          7333,
+          7500,
+          7667,
+          7833,
+          8000,
+          8167
+        ],
+        "hints": [
+          {
+            "kind": "face_each_other",
+            "region": "pair",
+            "before": 1,
+            "after": 5
+          }
+        ],
+        "reviewRequired": true
+      }
+    },
+    "qc2": {
+      "version": "visual-qc-2",
+      "objects": [
+        {
+          "kind": "possible_handoff",
+          "before": 0,
+          "focus": 3,
+          "after": 6,
+          "gap": true
+        }
+      ],
+      "report": {
+        "version": "visual-review-1",
+        "projectRef": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "revision": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "segmentId": 7,
+        "timeBasis": "source-ms",
+        "anchorMs": 7500,
+        "samplesMs": [
+          7167,
+          7333,
+          7500,
+          7667,
+          7833,
+          8000,
+          8167
+        ],
+        "hints": [
+          {
+            "kind": "face_each_other",
+            "region": "pair",
+            "before": 1,
+            "after": 5
+          }
+        ],
+        "reviewRequired": true
+      },
+      "checks": [
+        {
+          "kind": "face_each_other",
+          "region": "pair",
+          "before": 1,
+          "after": 5,
+          "earlier": true,
+          "later": false
+        }
+      ]
+    },
+    "expectedPreview": {
+      "evidenceScore": 2,
+      "text": "Two people turn toward each other.",
+      "beforeMs": 7333,
+      "afterMs": 8000,
+      "duringSpeech": true,
+      "possibleStartMs": 10000,
+      "maxChars": 57
+    },
+    "interfaces": {
+      "scene": "POST /api/script/:fileId/segments/:segmentId/scene-check",
+      "movement": "POST /api/script/:fileId/segments/:segmentId/visual-check",
+      "sceneRequest": {},
+      "movementRequest": {
+        "revision": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "anchorMs": 7500
+      }
+    },
+    "planning": {
+      "jobKinds": [
+        "transcribe",
+        "draft_all",
+        "ad_track",
+        "ad_mix",
+        "auto",
+        "ai_review",
+        "moments",
+        "publish_pack",
+        "dialogue_stem"
+      ],
+      "approvalRequiredForPlanning": [
+        "ad_mix",
+        "publish_pack"
+      ],
+      "umbrellaVoices": [
+        "Charon",
+        "Zephyr",
+        "Kore",
+        "Puck"
+      ],
+      "gap": {
+        "ms": 1200,
+        "text": "She turns.",
+        "editorUsable": true,
+        "promoUsable": false,
+        "editorMaxChars": 15
+      },
+      "localPlan": {
+        "ok": true,
+        "source": "local_manifest",
+        "brand": "narratecue",
+        "jobKind": "ad_mix",
+        "mode": "staged_ready",
+        "exportLocked": false
+      },
+      "localVideo": {
+        "ok": true,
+        "source": "local_manifest",
+        "status": "dry_run_manifest_ready"
+      },
+      "outputs": {
+        "ad_mix": [
+          "/script/:fileId/described-audio.:format(wav|mp3)"
+        ],
+        "publish_pack": [
+          "/script/:fileId/publish-pack/:part(film|podcast|short-1|short-2|short-3)"
+        ]
+      },
+      "healthCases": [
+        {
+          "status": 200,
+          "body": "<html>Application</html>",
+          "compatible": false
+        },
+        {
+          "status": 200,
+          "body": {
+            "ok": true,
+            "service": "other",
+            "schemaVersion": "1.0",
+            "capabilities": [
+              "final-summary"
+            ]
+          },
+          "compatible": false
+        },
+        {
+          "status": 200,
+          "body": {
+            "ok": true,
+            "service": "narratecue",
+            "schemaVersion": "2.0",
+            "capabilities": [
+              "final-summary"
+            ]
+          },
+          "compatible": false
+        },
+        {
+          "status": 200,
+          "body": {
+            "ok": true,
+            "service": "narratecue",
+            "schemaVersion": "1.0",
+            "capabilities": []
+          },
+          "compatible": false
+        },
+        {
+          "status": 503,
+          "body": {
+            "ok": true,
+            "service": "narratecue",
+            "schemaVersion": "1.0",
+            "capabilities": [
+              "final-summary"
+            ]
+          },
+          "compatible": false
+        },
+        {
+          "status": 200,
+          "body": {
+            "ok": true,
+            "service": "narratecue",
+            "schemaVersion": "1.0",
+            "capabilities": [
+              "final-summary"
+            ]
+          },
+          "compatible": true
+        }
+      ]
+    },
+    "timing": {
+      "schemaVersion": "1.0",
+      "timeBasis": "source-ms",
+      "projectRef": "demo-01",
+      "revision": "cut-02",
+      "segmentId": 7,
+      "durationMs": 900000,
+      "events": [
+        {
+          "eventId": "key",
+          "startMs": 841800,
+          "endMs": 842200,
+          "kind": "action",
+          "evidence": "observed"
+        }
+      ],
+      "gap": {
+        "startMs": 842400,
+        "endMs": 846100
+      },
+      "protected": [
+        {
+          "startMs": 841000,
+          "endMs": 842400,
+          "reason": "speech"
+        },
+        {
+          "startMs": 842400,
+          "endMs": 843000,
+          "reason": "sound"
+        }
+      ],
+      "take": {
+        "startMs": 843000,
+        "durationMs": 2650
+      }
+    },
+    "final": {
+      "projectRef": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "schemaVersion": "1.0",
+      "source": "local_narratecue",
+      "deliveryAuthorized": false,
+      "timeBasis": "source-ms",
+      "lines": 1,
+      "readyText": true,
+      "readyAudio": false,
+      "items": [
+        {
+          "code": "not_locked",
+          "severity": "block",
+          "audioOnly": true,
+          "segmentId": 1,
+          "startMs": 1200
+        },
+        {
+          "code": "title_not_read",
+          "severity": "warn",
+          "audioOnly": false,
+          "segmentId": null,
+          "startMs": null
+        }
+      ]
+    },
+    "finalSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "projectRef": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "schemaVersion": {
+          "type": "string",
+          "const": "1.0"
+        },
+        "source": {
+          "type": "string",
+          "const": "local_narratecue"
+        },
+        "deliveryAuthorized": {
+          "type": "boolean",
+          "const": false
+        },
+        "timeBasis": {
+          "type": "string",
+          "const": "source-ms"
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "readyText": {
+          "type": "boolean"
+        },
+        "readyAudio": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "no_lines",
+                  "not_approved",
+                  "not_locked",
+                  "take_missing",
+                  "too_long",
+                  "open_comments",
+                  "runs_into_dialogue",
+                  "starts_too_early",
+                  "title_not_read",
+                  "audio_dropout",
+                  "audio_click",
+                  "audio_clipping",
+                  "audio_quiet",
+                  "qc_pending"
+                ]
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "block",
+                  "warn"
+                ]
+              },
+              "audioOnly": {
+                "type": "boolean"
+              },
+              "segmentId": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "startMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "severity",
+              "audioOnly",
+              "segmentId",
+              "startMs"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "projectRef",
+        "revision",
+        "schemaVersion",
+        "source",
+        "deliveryAuthorized",
+        "timeBasis",
+        "lines",
+        "readyText",
+        "readyAudio",
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
