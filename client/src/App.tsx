@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
+import DemoWorkbench from "@/pages/demo";
 import EnhancedScriptEditorV2 from "@/pages/enhanced-script-editor-v2";
 import NotFound from "@/pages/not-found";
 import Testers from "@/pages/testers";
@@ -33,9 +34,14 @@ function App() {
         <UpdateNotice />
         {/* The four-colour brand stripe across the top of every page; it stays on top while the page scrolls (owner's iPhone test, Dec 6, 2026) */}
         <div className="brand-stripe sticky top-0 z-40 h-1.5 w-full" aria-hidden="true" />
-        <AuthGate key={i18n.resolvedLanguage}>
-          <Router />
-        </AuthGate>
+        <Switch>
+          <Route path="/demo" component={DemoWorkbench} />
+          <Route>
+            <AuthGate key={i18n.resolvedLanguage}>
+              <Router />
+            </AuthGate>
+          </Route>
+        </Switch>
       </TooltipProvider>
     </QueryClientProvider>
   );

@@ -167,4 +167,72 @@ describe("Track A modular non-AWS staging foundations", () => {
       expect(source).toContain("scaledown_window");
     });
   });
+
+  describe("Modular deployment artifacts & public read-only /demo route", () => {
+    test("includes vercel.json, fly.toml, lightweight Dockerfile.api (excluding Python ML worker), and .env.staging.example", () => {
+      const root = process.cwd();
+      const vercelPath = path.join(root, "vercel.json");
+      const flyPath = path.join(root, "fly.toml");
+      const dockerApiPath = path.join(root, "Dockerfile.api");
+      const envExamplePath = path.join(root, ".env.staging.example");
+
+      expect(fs.existsSync(vercelPath)).toBe(true);
+      expect(fs.existsSync(flyPath)).toBe(true);
+      expect(fs.existsSync(dockerApiPath)).toBe(true);
+      expect(fs.existsSync(envExamplePath)).toBe(true);
+
+      const vercel = JSON.parse(fs.readFileSync(vercelPath, "utf8")) as {
+        outputDirectory?: string;
+        rewrites?: Array<{ source: string; destination: string }>;
+      };
+      expect(vercel.outputDirectory).toBe("dist/public");
+      expect(vercel.rewrites?.some((r) => r.destination === "/index.html")).toBe(true);
+
+      const dockerApi = fs.readFileSync(dockerApiPath, "utf8");
+      expect(dockerApi).toContain("FROM node:22-bookworm-slim");
+      expect(dockerApi).toContain("WORKER_ENABLED=false");
+      expect(dockerApi).not.toContain(".venv-vision");
+      expect(dockerApi).not.toContain("python3");
+
+      const flyToml = fs.readFileSync(flyPath, "utf8");
+      expect(flyToml).toContain('dockerfile = "Dockerfile.api"');
+      expect(flyToml).toContain('path = "/ping"');
+      expect(flyToml).toContain("min_machines_running = 0");
+
+      const envExample = fs.readFileSync(envExamplePath, "utf8");
+      for (const requiredKey of [
+        "DATABASE_URL=",
+        "DATABASE_DIRECT_URL=",
+        "R2_ENDPOINT=",
+        "R2_BUCKET=",
+        "R2_ACCESS_KEY_ID=",
+        "R2_SECRET_ACCESS_KEY=",
+        "WORKER_ENABLED=false",
+        "MODAL_WORKER_URL=",
+        "STRIPE_WEBHOOK_SECRET=",
+        "PUBLIC_DEMO_URL=",
+      ]) {
+        expect(envExample).toContain(requiredKey);
+      }
+    });
+
+    test("mounts public read-only /demo outside AuthGate pre-loaded with synthetic Sprint 13 fixtures", () => {
+      const appTsx = fs.readFileSync(path.join(process.cwd(), "client/src/App.tsx"), "utf8");
+      const demoTsxPath = path.join(process.cwd(), "client/src/pages/demo.tsx");
+      expect(fs.existsSync(demoTsxPath)).toBe(true);
+
+      // /demo must be reachable without signing in (outside AuthGate)
+      const demoRouteIdx = appTsx.indexOf('path="/demo"');
+      const authGateIdx = appTsx.indexOf("<AuthGate");
+      expect(demoRouteIdx).toBeGreaterThan(-1);
+      expect(authGateIdx).toBeGreaterThan(demoRouteIdx);
+
+      const demoSource = fs.readFileSync(demoTsxPath, "utf8");
+      expect(demoSource).toContain("7.167");
+      expect(demoSource).toContain("7.667");
+      expect(demoSource).toContain("8.167");
+      expect(demoSource).toContain("843.000");
+      expect(demoSource).toContain("1.200");
+    });
+  });
 });
