@@ -30,7 +30,7 @@ export async function decodeBurst(media: string, startMs: number, samples: numbe
     "-ss", String(startMs / 1000), "-t", String(Math.min(offset + 111, samples.at(-1)! - startMs) / 1000),
     "-i", media, "-map", "0:v:0", "-frames:v", "33", "-vf",
     `scale=720:540:force_original_aspect_ratio=decrease:force_divisible_by=2,select='gte(scene,0)*between(t,${(offset - 110) / 1000},${(offset + 110) / 1000})',metadata=mode=print:key=lavfi.scene_score,format=rgb24,showinfo`,
-    "-vsync", "0", "-f", "rawvideo", "pipe:1",
+    "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1",
   ], { encoding: "buffer", timeout: 3000, killSignal: "SIGKILL", maxBuffer: 40 * 1024 * 1024 });
   const log = stderr.toString();
   const frames = Array.from(log.matchAll(/pts_time:([\d.e+-]+)[^\n]*\n[^\n]*lavfi\.scene_score=([\d.]+)/g));

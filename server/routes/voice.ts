@@ -18,7 +18,7 @@ import { AD_TIMING } from "@shared/constants";
 import { recordTake, reusableTake, takeAudio } from "../services/take-audio";
 import { draftName } from "@shared/final-check";
 import { visualRequest } from "@shared/visual-review";
-import { localVisionAvailable, reviewRange, reviewVisuals } from "../services/visual-review";
+import { localVisionAvailable, remoteVisionWorkerConfig, reviewRange, reviewVisuals } from "../services/visual-review";
 import { analyzeScene, cueSnapshot } from "../services/scene-check";
 import { storedMoments } from "../services/moments";
 import { packFile, packInput, packKeptName, publishPackInfo, type PackPart } from "../services/publish-pack";
@@ -278,7 +278,7 @@ async function inspectLine(req: Request, res: Response, visual: boolean) {
     if (request && !request.success) return res.sendStatus(400);
     if (request && input.revision !== request.data.revision) return res.sendStatus(409);
     if (request && !reviewRange(input, request.data.anchorMs)) return res.sendStatus(400);
-    if (request && !localVisionAvailable()) return res.sendStatus(503);
+    if (request && !localVisionAvailable() && !remoteVisionWorkerConfig().enabled) return res.sendStatus(503);
     const media = await localMediaPath(file, REQUEST_SCAN_WAIT_MS);
     if (!media) return res.sendStatus(410);
     const version = req.get("X-NarrateCue-Visual-QC");

@@ -12,6 +12,38 @@ const python = () => process.env.NARRATECUE_VISION_PYTHON || join(process.cwd(),
 const worker = () => join(process.cwd(), "server/vision/observe.py");
 export const localVisionAvailable = () => existsSync(python()) && existsSync(worker());
 
+export interface RemoteVisionWorkerConfig {
+  enabled: boolean;
+  url: string | null;
+  timeoutMs: number;
+}
+
+/**
+ * Optional serverless vision worker (Modal.com scale-to-zero).
+ * Safe default: WORKER_ENABLED=false. Never activates unless explicitly set to "true".
+ */
+export function remoteVisionWorkerConfig(env: NodeJS.ProcessEnv = process.env): RemoteVisionWorkerConfig {
+  const timeoutMs = Math.max(1_000, Math.min(60_000, Number(env.WORKER_TIMEOUT_MS) || 30_000));
+  if (env.WORKER_ENABLED?.trim().toLowerCase() !== "true") {
+    return { enabled: false, url: null, timeoutMs };
+  }
+  const rawUrl = env.MODAL_WORKER_URL?.trim();
+  if (!rawUrl) return { enabled: false, url: null, timeoutMs };
+  try {
+    const parsed = new URL(rawUrl);
+    const localHttp = parsed.protocol === "http:" && ["127.0.0.1", "localhost"].includes(parsed.hostname);
+    if (parsed.protocol !== "https:" && !localHttp) {
+      return { enabled: false, url: null, timeoutMs };
+    }
+    return { enabled: true, url: rawUrl, timeoutMs };
+  } catch {
+    return { enabled: false, url: null, timeoutMs };
+  }
+}
+
+export const visionAvailable = (env: NodeJS.ProcessEnv = process.env) =>
+  localVisionAvailable() || remoteVisionWorkerConfig(env).enabled;
+
 interface Context {
   projectRef: string; revision: string; segmentId: number;
   gap: { startMs: number; endMs: number };
@@ -43,7 +75,33 @@ const detectorProfile = z.object({
   baseline: z.array(objectHint).max(4), elapsedMs: z.number().int().nonnegative(), completed: z.boolean(),
 }).strict();
 const response = z.object({ detector: detectorProfile.optional(), objects: z.array(objectHint).max(4), hints: z.array(checkedHint).max(8), refineAt: z.number().int().min(0).max(47).nullable() }).strict();
+async function inferRemoteModal(raw: Buffer, header: object, cfg: RemoteVisionWorkerConfig): Promise<z.infer<typeof response> & { peakKiB?: number }> {
+  if (!cfg.enabled || !cfg.url) throw new Error("Visual analysis unavailable");
+  const token = process.env.WORKER_AUTH_TOKEN?.trim();
+  const res = await fetch(cfg.url, {
+    method: "POST",
+    signal: AbortSignal.timeout(cfg.timeoutMs),
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      header: { ...header, temporal: false },
+      rawBase64: raw.toString("base64"),
+    }),
+  });
+  if (!res.ok) throw new Error("Visual analysis unavailable");
+  const body = (await res.json()) as Record<string, unknown>;
+  const peakKiB = typeof body.peakKiB === "number" ? body.peakKiB : undefined;
+  const { peakKiB: _peak, ...rest } = body;
+  return { ...response.parse(rest), peakKiB };
+}
+
 async function infer(raw: Buffer, header: object, burst?: (index: number) => Promise<Buffer>): Promise<z.infer<typeof response> & { peakKiB?: number }> {
+  if (!localVisionAvailable()) {
+    const remoteCfg = remoteVisionWorkerConfig();
+    if (remoteCfg.enabled) return inferRemoteModal(raw, header, remoteCfg);
+  }
   return new Promise((resolve, reject) => {
     const started = performance.now();
     const child = execFile(python(), ["-I", "-B", worker()], {
@@ -153,7 +211,7 @@ async function inspect(input: Context, media: string, anchorMs: number, range: {
     "-ss", String(range.startMs / 1000), "-t", String((range.endMs - range.startMs) / 1000),
     "-i", media, "-map", "0:v:0", "-frames:v", "49", "-vf",
     `scale=${bounds}:force_original_aspect_ratio=decrease:force_divisible_by=2,select='lt(t,${(range.endMs - range.startMs) / 1000})*(${select})',metadata=mode=print:key=lavfi.scene_score,format=rgb24,showinfo`,
-    "-vsync", "0", "-f", "rawvideo", "pipe:1",
+    "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1",
   ], { encoding: "buffer", timeout: 15_000, killSignal: "SIGKILL", maxBuffer: (mode === "burst" ? 100 : 56) * 1024 * 1024 });
   const log = stderr.toString();
   const size = log.match(/Parsed_showinfo[^\n]*\bs:(\d+)x(\d+)/);

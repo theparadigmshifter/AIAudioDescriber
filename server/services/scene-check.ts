@@ -43,7 +43,7 @@ async function decode(path: string, range: Range, audio: boolean) {
     : ["-map", "0:v:0", "-vf", "scale=96:54,format=gray," +
         // Evaluate scene on every frame, even between the regular samples.
         `select='gt(scene,${CUT_SCENE_SCORE})+isnan(prev_selected_t)+gte(t-prev_selected_t,0.24)',` +
-        "metadata=mode=print:key=lavfi.scene_score", "-vsync", "0", "-f", "rawvideo"];
+        "metadata=mode=print:key=lavfi.scene_score", "-fps_mode", "passthrough", "-f", "rawvideo"];
   return run(process.env.FFMPEG_PATH || "ffmpeg", [
     "-hide_banner", "-nostats", "-nostdin", "-threads", "2", "-filter_threads", "1",
     "-ss", seconds(range.startMs), "-t", seconds(range.endMs - range.startMs), "-i", path, ...args, "pipe:1",

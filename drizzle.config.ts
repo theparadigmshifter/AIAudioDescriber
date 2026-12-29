@@ -1,7 +1,12 @@
 import { defineConfig } from "drizzle-kit";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL, ensure the database is provisioned");
+const migrationUrl =
+  process.env.DATABASE_DIRECT_URL?.trim() ||
+  process.env.DIRECT_URL?.trim() ||
+  process.env.DATABASE_URL?.trim();
+
+if (!migrationUrl) {
+  throw new Error("DATABASE_URL (or DATABASE_DIRECT_URL), ensure the database is provisioned");
 }
 
 export default defineConfig({
@@ -9,6 +14,6 @@ export default defineConfig({
   schema: "./shared/schema.ts",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL,
+    url: migrationUrl,
   },
 });
