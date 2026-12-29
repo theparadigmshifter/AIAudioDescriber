@@ -8,7 +8,7 @@
  * All times are in milliseconds. Output files are 48 kHz / 24-bit WAV and
  * all start at 0:00, so they line up in a DAW.
  */
-import { spawn } from "child_process";
+import { execFileSync, spawn } from "child_process";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -18,6 +18,19 @@ import { readPcm16Mono } from "./tts/trim";
 const FFMPEG = () => process.env.FFMPEG_PATH || "ffmpeg";
 const FFPROBE = () => process.env.FFPROBE_PATH || "ffprobe";
 const WAV24 = ["-ar", "48000", "-c:a", "pcm_s24le"];
+
+let cachedFilterScriptFlag: string | null = null;
+function filterComplexScriptFlag(): string {
+  if (cachedFilterScriptFlag) return cachedFilterScriptFlag;
+  try {
+    const out = execFileSync(FFMPEG(), ["-version"], { encoding: "utf8", timeout: 3000 });
+    const major = Number(out.match(/ffmpeg version (\d+)\./)?.[1] ?? 0);
+    cachedFilterScriptFlag = major >= 7 ? "-/filter_complex" : "-filter_complex_script";
+  } catch {
+    cachedFilterScriptFlag = "-filter_complex_script";
+  }
+  return cachedFilterScriptFlag;
+}
 
 export interface MixLine {
   /** Where the line starts in the programme (ms). */
@@ -187,7 +200,7 @@ export async function mixProgramme(opts: {
       ? clips.map((_, i) => `[${i}:a]aresample=48000,aformat=channel_layouts=mono,adelay=${lines[i].startMs}:all=1[l${i}]`).join(";") +
         `;${clips.map((_, i) => `[l${i}]`).join("")}amix=inputs=${clips.length}:normalize=0:dropout_transition=0,apad,${trim}[ad]`
       : `anullsrc=r=48000:cl=mono,${trim}[ad]`);
-    await ff([...clips.flatMap((c) => ["-i", c]), "-filter_complex_script", place, "-map", "[ad]", ...WAV24, files.adRaw], "Voice placement");
+    await ff([...clips.flatMap((c) => ["-i", c]), filterComplexScriptFlag(), place, "-map", "[ad]", ...WAV24, files.adRaw], "Voice placement");
 
     // 2. Voice bus, then its level: the working level plus the voice offset.
     const busPre = join(work, "bus.wav");
@@ -205,7 +218,7 @@ export async function mixProgramme(opts: {
     writeFileSync(duck,
       `[0:a]${stereo ? `stereotools=mlev=${s.programme.midLevel}` : "anull"},${blocks}[prog];` +
       `[1:a]pan=${layout},${blocks}[key];[prog][key]${duckFilter(s.duck)}[out]`);
-    await ff(["-i", prog, "-i", files.ad, "-filter_complex_script", duck, "-map", "[out]", ...WAV24, files.programme], "Duck");
+    await ff(["-i", prog, "-i", files.ad, filterComplexScriptFlag(), duck, "-map", "[out]", ...WAV24, files.programme], "Duck");
 
     await verifyMixLength(files.programme, opts.durationMs);
 
@@ -213,7 +226,7 @@ export async function mixProgramme(opts: {
     const sum = join(work, "sum.wav"); // 32-bit float: the sum may pass 0 dBFS before mastering
     const sumFilter = join(work, "sum.filter");
     writeFileSync(sumFilter, `[1:a]pan=${layout}[vo];[0:a][vo]amix=inputs=2:normalize=0:duration=first[out]`);
-    await ff(["-i", files.programme, "-i", files.ad, "-filter_complex_script", sumFilter, "-map", "[out]", "-ar", "48000", "-c:a", "pcm_f32le", sum], "Sum");
+    await ff(["-i", files.programme, "-i", files.ad, filterComplexScriptFlag(), sumFilter, "-map", "[out]", "-ar", "48000", "-c:a", "pcm_f32le", sum], "Sum");
     const pending = `${files.mix}.pending.wav`;
     try {
       await master(sum, pending, s.master);
